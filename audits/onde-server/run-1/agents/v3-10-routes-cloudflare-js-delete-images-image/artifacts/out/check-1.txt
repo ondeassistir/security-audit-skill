@@ -1,0 +1,10 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"request":"DELETE /cloudflare/images/logos%2Fteam-33.png","auth":"none","status":200,"upstream":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/logos/team-33.png","whatwg_url_href":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/logos/team-33.png"}]}
+{"request":"DELETE /cloudflare/images/..%2F..%2Fstream%2Fdummyvideo","auth":"none","status":200,"upstream":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/../../stream/dummyvideo","whatwg_url_href":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/stream/dummyvideo"}]}
+{"request":"DELETE /cloudflare/images/..%2F..%2F..%2F..%2Fuser%2Ftokens%2Fdummytoken","auth":"none","status":200,"upstream":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/../../../../user/tokens/dummytoken","whatwg_url_href":"https://api.cloudflare.com/client/v4/user/tokens/dummytoken"}]}
+{"request":"DELETE /cloudflare/images/%2E%2E%2F%2E%2E%2Fworkers%2Fscripts%2Fdummyscript","auth":"none","status":200,"upstream":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/../../workers/scripts/dummyscript","whatwg_url_href":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/workers/scripts/dummyscript"}]}
+{"request":"DELETE /admin/cloudflare/images/..%2F..%2Fstream%2Fdummyvideo","auth":"none","status":401,"upstream":[]}
+{"request":"DELETE /admin/cloudflare/images/..%2F..%2Fstream%2Fdummyvideo","auth":"dummy-basic","status":200,"upstream":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/../../stream/dummyvideo","whatwg_url_href":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/stream/dummyvideo"}]}
