@@ -1,0 +1,9 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+token exp=1796267903 now=1796267901
+1 fresh admin token: status=200 authPassed=true body={"generatedAt":"2026-12-03T03:18:21.739Z","tookMs":2,"groups":[{"id":"futebol","label":{"pt-BR":"Futebol","en":"Football"}},{"id":"broadcasts","label":{"pt-BR": admin_users_lookups_so_far=1
+after expiry: now=1796267905 (> exp), admin_users row removed
+direct verifyAccessToken: rejected invalid_access_token
+2 same token after exp + removal: status=200 authPassed=true body={"generatedAt":"2026-12-03T03:18:21.739Z","tookMs":2,"groups":[{"id":"futebol","label":{"pt-BR":"Futebol","en":"Football"}},{"id":"broadcasts","label":{"pt-BR": admin_users_lookups_so_far=1

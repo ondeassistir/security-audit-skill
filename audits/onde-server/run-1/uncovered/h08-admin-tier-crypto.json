@@ -1,0 +1,14 @@
+[
+  {
+    "surface": "sources/onde-futebol-admin static bundle (VITE_API_USER, VITE_API_PASS, VITE_API_FOOTBALL_KEY, VITE_FIREBASE_SERVER_KEY, VITE_SUPABASE_ANON_KEY build-time variables)",
+    "boundary": "public static admin bundle to server and third-party credentials",
+    "subsystem": "sources/onde-futebol-admin (legacy admin panel copy, also copied into the Docker image)",
+    "attack_class": "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport",
+    "starting_paths": [
+      "sources/onde-futebol-admin/src/App.jsx",
+      "sources/onde-futebol-admin/render.yaml",
+      "sources/onde-futebol-admin/generate-env.js"
+    ],
+    "reason": "The CLIENT-SIDE companion was excluded on the premise that no admin panel source is in the repository, but a legacy copy exists and builds several third-party keys (API-Football, legacy FCM server key) into a public static bundle. No current unit owns client-bundle secret exposure for those non-onde-server keys."
+  }
+]

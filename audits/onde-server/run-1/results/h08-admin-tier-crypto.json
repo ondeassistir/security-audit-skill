@@ -1,0 +1,317 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fnotifications-v2.js%23router%3B%20routes%2Fnotifications.js%23admin%20routes%3B%20routes%2Fops.js%23router%3B%20routes%2Fpage-content.js%23POST%20routes%3B%20routes%2Ffcm.js%23send%20routes::middleware%2Fauth.js%23requireBasicAuth%3B%20middleware%2Fauth.js%23requireAdminOrApiKey%3B%20middleware%2Fops-admin.js%23requireOpsAdmin::middleware%2Badmin%20routes::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "sources/onde-futebol-admin/src/App.jsx",
+        "sources/onde-futebol-admin/render.yaml",
+        "sources/onde-futebol-admin/generate-env.js",
+        "image-generator/INTEGRATION.md",
+        "server.js",
+        "routes/fcm.js",
+        "routes/notifications-v2.js",
+        "routes/notifications.js",
+        "routes/campaign.js",
+        "routes/images.js",
+        "routes/page-content.js",
+        "routes/ops.js",
+        "services/ops/coolify.js",
+        "services/own-auth.js",
+        "services/audience.js",
+        "services/push.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "middleware/auth.js",
+            "middleware/ops-admin.js",
+            "sources/onde-futebol-admin/src/App.jsx",
+            "sources/onde-futebol-admin/render.yaml",
+            "sources/onde-futebol-admin/generate-env.js",
+            "image-generator/INTEGRATION.md"
+          ],
+          "invariant": "The admin-tier credential that authorises push-to-all, campaign sends and user PII must be a secret held only by admins and bound to an admin principal.",
+          "method": "source",
+          "result": "requireBasicAuth (middleware/auth.js:104-133) compares a single static HTTP_USER/HTTP_PASS pair with no principal, session or revocation. The server's own comment (middleware/ops-admin.js:5-7) states these credentials ship inside the admin panel's JavaScript. The legacy admin source in sources/ reads VITE_API_USER/VITE_API_PASS at module scope (App.jsx:34-35), which Vite inlines into a static bundle (render.yaml:32-52 static site; generate-env.js:8 'Credentials should use VITE_ prefix and be built into the bundle'), and the login gate is client-side only (App.jsx:8871). INTEGRATION.md:317 recommends the same pattern for /image. The deployed bundle is not source-visible, so this is a needs_validation candidate.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "server.js",
+            "routes/fcm.js",
+            "routes/notifications-v2.js",
+            "services/audience.js",
+            "services/push.js"
+          ],
+          "invariant": "Knowledge of the shared Basic credential alone (no user identity) should not suffice for broadcast push or user email listing; unauthenticated and non-admin user tokens must be refused.",
+          "method": "local",
+          "result": "With dummy HTTP_USER/HTTP_PASS, the real server.js routes returned: POST /send-to-all no auth -> 401; with a valid signed-in non-admin user token -> 401; with the Basic header -> 200 and one firebase sendEachForMulticast to every audience token; GET /notifications/v2/users no auth -> 401, Basic -> 200 with user email; GET /ops/overview with Basic -> 401 (ops requires JWT + admin_users). The Basic credential is therefore the sole and sufficient authority for broadcast push and PII.",
+          "artifact": "agents/h08-admin-tier-crypto/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "server.js",
+            "routes/notifications-v2.js",
+            "routes/notifications.js",
+            "routes/fcm.js",
+            "routes/campaign.js",
+            "routes/images.js",
+            "routes/page-content.js",
+            "middleware/auth.js"
+          ],
+          "invariant": "Every admin, send and generation route in the assigned files is gated, and no parallel path in these files reaches the same state change with weaker middleware.",
+          "method": "source",
+          "result": "notifications-v2 applies router.use(requireBasicAuth) before every route (line 58) and fails closed with 401 rather than falling through to /notifications. notifications.js rules/logs/stats/test/campaign/send use requireBasicAuth; subscription routes use requireUser (owner binding is peer-owned). fcm.js /send-event, /send-bulk, /send-to-all and campaign.js /campaign use requireAdminOrApiKey, whose Bearer branch returns 401 on mismatch or unset API_SECRET_KEY instead of falling through. /image is mounted behind requireBasicAuth (server.js:169). page-content POST /generate-page-content, /pre-generate-daily and /trigger-build use requireApiSecret, which refuses when API_SECRET is unset (empty token check and undefined comparison). fcm.js GET /stats is anonymous but returns only device counts. Weaker parallel paths to Cloudflare Images (/cloudflare) and the sidecar (/api/social) are peer-owned.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "middleware/ops-admin.js",
+            "services/own-auth.js"
+          ],
+          "invariant": "requireOpsAdmin must refuse expired access tokens and principals removed from admin_users.",
+          "method": "local",
+          "result": "A dummy admin token with exp 2 s ahead was accepted at GET /ops/overview (admin_users lookup 1). After exp passed and the admin_users row was removed, the same token was still accepted (status 200, no new admin_users lookup) while a direct verifyAccessToken call rejected it as invalid_access_token. The per-token cache (ops-admin.js:12-13,21-24,40) ignores exp and admin removal for up to 5 minutes. The exposure is bounded to 5 minutes for a previously authorised admin, so it is recorded as hardening, not a candidate.",
+          "artifact": "agents/h08-admin-tier-crypto/artifacts/out/check-2.txt"
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "routes/ops.js",
+            "services/ops/coolify.js"
+          ],
+          "invariant": "Ops actions must be bound to Coolify resources the overview lists, not arbitrary caller-chosen uuids or paths.",
+          "method": "source",
+          "result": "findJob/findApp (routes/ops.js:50-58) require :app/:task to match entries from getOverview before any coolify call; the Coolify path is built from the listed uuid and deploy encodes it (coolify.js:49). PATCH accepts only a boolean enabled. Actions are audited with the ops user's email. No resource-binding gap found.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "routes/notifications.js",
+            "server.js"
+          ],
+          "invariant": "Admin state-changing routes should not be triggerable cross-site with ambient credentials.",
+          "method": "source",
+          "result": "Admin routes use the Authorization header (Basic or Bearer), sent explicitly by fetch; there are no cookies. GET /notifications/test (notifications.js:592) sends a push to all users on a GET, which would be cross-site triggerable only if an admin's browser cached Basic credentials for the realm and sends them on cross-site subresource requests; that prerequisite is not established, so it is recorded as hardening.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Cryptography%20and%20secrets",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "services/own-auth.js",
+        "services/reel-compose.js",
+        "middleware/auth.js",
+        "reel-encoder/server.js",
+        "routes/cloudflare.js",
+        "services/ops/coolify.js",
+        "services/firebase.js",
+        "routes/page-content.js",
+        "render.yaml"
+      ],
+      "checks": [
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "services/own-auth.js",
+            "services/reel-compose.js"
+          ],
+          "invariant": "Security-critical random values (refresh tokens, one-time codes, state nonces) come from a CSPRNG with adequate entropy.",
+          "method": "source",
+          "result": "Refresh tokens and one-time browser codes use crypto.randomBytes(32) (own-auth.js:51,537); state jti uses randomBytes(12) (line 268). They are stored only as SHA-256 hashes (lines 413,463,539,557). The only Math.random use in scope picks a background music track (reel-compose.js:128). No weak randomness found.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "services/own-auth.js"
+          ],
+          "invariant": "Key derivation and MAC use separate keys per token type, and a crypto failure does not fall back to accepting unauthenticated input.",
+          "method": "source",
+          "result": "The state key is HMAC-SHA256(secret, 'onde-auth-state-v1') with audience 'onde-auth-state' (own-auth.js:262-285), so a state cannot verify as an access token (which uses the raw secret plus audience 'authenticated'). verifyAccessToken pins HS256 and checks aud, sub and role (355-365). A missing secret throws jwt_not_configured, mapped to 500 in requireUser and requireOpsAdmin (auth.js:88-91, ops-admin.js:31), not to acceptance. checkJwtSecret enforces 32 or more characters and a probe verification before issuing tokens. The Facebook appsecret_proof is an HMAC of the user token (line 113). No primitive misuse found.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "middleware/auth.js",
+            "reel-encoder/server.js"
+          ],
+          "invariant": "Shared-secret checks fail closed when unset and do not leak secrets through comparison behaviour.",
+          "method": "source",
+          "result": "requireApiKey, requireApiSecret, requireBasicAuth and requireAdminOrApiKey all refuse when their secret is unset. All of them and reel-encoder authorised() use JavaScript ===/!== rather than crypto.timingSafeEqual; a remotely exploitable timing difference is not demonstrated, so this is recorded as hardening. The reel-encoder accepting requests when REEL_ENCODER_TOKEN is unset (server.js:230) is owned by the peer reachability unit and is not duplicated here.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h08-admin-tier-crypto",
+          "reviewed_paths": [
+            "services/own-auth.js",
+            "routes/cloudflare.js",
+            "services/ops/coolify.js",
+            "services/firebase.js",
+            "routes/page-content.js",
+            "render.yaml"
+          ],
+          "invariant": "Server secrets do not appear in logs, error responses, client-visible bodies or committed config.",
+          "method": "source",
+          "result": "Firebase key diagnostics print only length and shape (firebase.js:105-126,184-186). The Coolify token is sent only in the Authorization header to COOLIFY_API_URL, and error text carries status and message only (coolify.js:14-36). Provider errors in own-auth return codes, not URLs, so the Facebook app token in the debug_token query string (own-auth.js:106, Graph API's documented pattern) is not echoed. /trigger-build returns err.message from axios but not the hook URL. /cloudflare/config reveals the account-id prefix and token length only (non-secret; route access is peer-owned). render.yaml lists secret names with sync:false and no values. coolify.js hardcodes project/environment uuids, which are identifiers, not credentials. No secret disclosure found in in-scope server code.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+      "title": "One shared Basic Auth credential, documented as shipped in the admin panel's JavaScript, alone authorises push to every user and user PII export",
+      "description": "requireBasicAuth checks a single static HTTP_USER/HTTP_PASS pair with no principal binding. That credential is the only authority for broadcast and targeted push (/send-to-all, /send-bulk, /send-event, /api/notifications/campaign, /notifications/campaign, /notifications/send to arbitrary tokens, /notifications/v2 campaigns and journeys), for listing every app user's email and FCM tokens (/notifications/v2/users and /users/:id), and for /image and /admin/cloudflare. onde-server's own comment (middleware/ops-admin.js:5-7) says the credential ships inside the admin panel's JavaScript. The legacy admin source in the repo bakes VITE_API_USER/VITE_API_PASS into a static Vite bundle that is served before the client-side login. If the deployed bundle still carries it, anyone who loads the admin site's assets can push arbitrary notifications to every device and export user emails and push tokens. A local check confirmed that the credential alone is sufficient and that unauthenticated or non-admin user requests are refused.",
+      "claimed_root_cause": "The server authorises its highest-impact non-ops actions (mass push, PII export) with a shared static credential that the admin client is designed to carry in its public JavaScript, instead of an admin-bound identity such as the JWT plus admin_users check already used for /ops.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/fcm.js",
+          "line": 317,
+          "scope": "POST /send-to-all",
+          "description": "Broadcast route, gated only by requireAdminOrApiKey."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 147,
+          "scope": "requireAdminOrApiKey",
+          "description": "A non-Bearer Authorization header is delegated to requireBasicAuth."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 124,
+          "scope": "requireBasicAuth",
+          "description": "Accepts the request when the decoded username and password equal the static HTTP_USER/HTTP_PASS; no user identity, admin_users row or revocation is consulted."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fcm.js",
+          "line": 325,
+          "scope": "POST /send-to-all handler",
+          "description": "Collects every registered FCM token (collectAudience mode all)."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fcm.js",
+          "line": 336,
+          "scope": "POST /send-to-all handler",
+          "description": "sendFcmNotifications sends the caller's title, body and data to every device."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "middleware/ops-admin.js",
+          "line": 5,
+          "description": "Server comment: 'Basic Auth is not enough here: its credentials ship inside the admin's JavaScript'. /ops was moved to JWT plus admin_users, but push and PII routes stayed on Basic Auth."
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 104,
+          "description": "requireBasicAuth: a single shared HTTP_USER/HTTP_PASS, compared directly, with no per-user binding or revocation."
+        },
+        {
+          "file": "sources/onde-futebol-admin/src/App.jsx",
+          "line": 34,
+          "description": "Admin client reads apiUser/apiPass from VITE_API_USER/VITE_API_PASS at module scope. Vite inlines VITE_* values into the built JS."
+        },
+        {
+          "file": "sources/onde-futebol-admin/src/App.jsx",
+          "line": 8871,
+          "description": "The admin login is a client-side Supabase session check; the bundle holding the credential is delivered before and regardless of login."
+        },
+        {
+          "file": "sources/onde-futebol-admin/render.yaml",
+          "line": 50,
+          "description": "The admin panel is a static site (env: static, line 32) built with VITE_API_USER/VITE_API_PASS as build variables."
+        },
+        {
+          "file": "sources/onde-futebol-admin/generate-env.js",
+          "line": 8,
+          "description": "'Credentials should use VITE_ prefix and be built into the bundle.'"
+        },
+        {
+          "file": "image-generator/INTEGRATION.md",
+          "line": 317,
+          "description": "The in-repo integration guide tells the admin panel to build the Basic header from import.meta.env.VITE_HTTP_USER/VITE_HTTP_PASS."
+        },
+        {
+          "file": "routes/notifications-v2.js",
+          "line": 58,
+          "description": "router.use(requireBasicAuth) is the only gate for campaign create/send, journeys and user explorer."
+        },
+        {
+          "file": "routes/notifications-v2.js",
+          "line": 343,
+          "description": "GET /users returns userId and email for every user, paginated."
+        },
+        {
+          "file": "routes/notifications-v2.js",
+          "line": 383,
+          "description": "GET /users/:id returns the user's FCM device tokens, follows, preferences and activity."
+        },
+        {
+          "file": "routes/notifications.js",
+          "line": 652,
+          "description": "POST /notifications/send pushes caller-chosen title and body to caller-supplied FCM tokens, behind Basic Auth only."
+        },
+        {
+          "file": "server.js",
+          "line": 169,
+          "description": "/image (sidecar generation) is mounted behind the same Basic credential, as is /admin/cloudflare (line 161)."
+        }
+      ],
+      "blockers": [
+        "The deployed admin panel's built JavaScript is not in this repository (sources/onde-futebol-admin is a legacy copy), so whether the current public bundle contains the HTTP_USER/HTTP_PASS values cannot be observed from source.",
+        "Whether the admin static site's assets are reachable without authentication at the hosting layer is a deployment fact.",
+        "Whether production HTTP_USER/HTTP_PASS equal the values built into the admin bundle is a deployment and secret fact."
+      ],
+      "validation_plan": {
+        "local": "Already observed in check-1 with dummy values: the Basic header alone gets 200 on POST /send-to-all (one sendEachForMulticast to all audience tokens) and on GET /notifications/v2/users (emails). Without auth, or with a valid non-admin user token, the same requests get 401. Optional owner-side local step: build the admin panel with dummy VITE_API_USER=dummyuser and VITE_API_PASS=dummypass and search dist/assets for 'dummypass' to confirm Vite inlines it.",
+        "deployment": "Owner-observed: without signing in, download the deployed admin panel's index.html and referenced JS assets, then search them for the configured HTTP_USER value or a 'Basic ' header construction with literal credentials. Compare any match with onde-server's HTTP_USER/HTTP_PASS (compare hashes only, never paste the values). Do not send push requests to production."
+      }
+    }
+  ],
+  "hardening": [
+    "requireOpsAdmin's per-token cache (middleware/ops-admin.js:21-24,40) keeps accepting a token for up to 5 minutes after its exp and after the user's admin_users row is removed (check-2). Cap until at min(now + TTL, claims.exp * 1000) and shorten the TTL, or re-check admin_users on mutating ops routes.",
+    "Secret comparisons use ===/!== (middleware/auth.js:39,59,124,144; reel-encoder/server.js:230). Use crypto.timingSafeEqual over SHA-256 digests of both values.",
+    "GET /notifications/test (routes/notifications.js:592) sends a push to all users on a GET. Make it POST-only, so a browser-cached Basic credential can never be replayed by a cross-site subresource. The CORS policy (server.js:75-86) also allows any *.lovable.app or *.lovableproject.com origin with credentials:true.",
+    "requireBasicAuth splits the decoded header on every ':' (middleware/auth.js:120-122), so a configured HTTP_PASS containing ':' can never match. This fails closed but is a functional bug; split on the first ':' only.",
+    "Rate-limit or alert on Basic-authenticated broadcast routes (/send-to-all, /notifications/v2/campaigns/:id/send). The shared credential has no per-user revocation or audit identity, unlike /ops."
+  ],
+  "uncovered": [
+    {
+      "surface": "sources/onde-futebol-admin static bundle (VITE_API_USER, VITE_API_PASS, VITE_API_FOOTBALL_KEY, VITE_FIREBASE_SERVER_KEY, VITE_SUPABASE_ANON_KEY build-time variables)",
+      "boundary": "public static admin bundle to server and third-party credentials",
+      "subsystem": "sources/onde-futebol-admin (legacy admin panel copy, also copied into the Docker image)",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport",
+      "starting_paths": [
+        "sources/onde-futebol-admin/src/App.jsx",
+        "sources/onde-futebol-admin/render.yaml",
+        "sources/onde-futebol-admin/generate-env.js"
+      ],
+      "reason": "The CLIENT-SIDE companion was excluded on the premise that no admin panel source is in the repository, but a legacy copy exists and builds several third-party keys (API-Football, legacy FCM server key) into a public static bundle. No current unit owns client-bundle secret exposure for those non-onde-server keys."
+    }
+  ]
+}

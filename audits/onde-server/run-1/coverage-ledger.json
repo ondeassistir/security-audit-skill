@@ -100,7 +100,8 @@
         ],
         "invariant": "The reel-encoder's public ingress must be protected by a token check that is always enforced, and the token must be required at every layer that fronts the encoder.",
         "method": "source",
-        "result": "README.md:70 and :84 say the encoder is publicly routed at https://api.ondeassistir.tv/reel-encoder through Coolify's proxy, with no other guard ('nothing else guards this URL'). The retired Cloudflare Worker failed closed (worker/index.js:70,88 rejects when env.REEL_ENCODER_TOKEN is empty). The direct server that replaced it fails open (server.js:230). onde-server sends the header only when its own token is set (services/reel.js:394), so a deployment with both sides unset still works and shows no error. Whether production sets the token is a deployment fact the source cannot show."
+        "result": "README.md:70 and :84 say the encoder is publicly routed at https://api.ondeassistir.tv/reel-encoder through Coolify's proxy, with no other guard ('nothing else guards this URL'). The retired Cloudflare Worker failed closed (worker/index.js:70,88 rejects when env.REEL_ENCODER_TOKEN is empty). The direct server that replaced it fails open (server.js:230). onde-server sends the header only when its own token is set (services/reel.js:394), so a deployment with both sides unset still works and shows no error. Whether production sets the token is a deployment fact the source cannot show.",
+        "artifact": null
       },
       {
         "agent_id": "h09-sidecar-encoder",
@@ -114,7 +115,8 @@
         ],
         "invariant": "The unauthenticated Flask sidecar must not give a lower-trust network peer any capability beyond what the internet already has through onde-server.",
         "method": "source",
-        "result": "app.py:386 binds 0.0.0.0 using the Werkzeug development server, with no authentication. Node always calls it on 127.0.0.1 (services/image-generator.js:22). The Dockerfile EXPOSEs only 3000, and the Coolify docs say not to expose 5001. A direct caller gets /preview with background_url (remote fetch or local Image.open), /generate, /generate-summary and /generate-cover. Anonymous internet callers already reach the same sidecar functions through /api/social/template-preview and /api/social/summary-preview, which have no middleware (routes/social.js:613,833; server.js:167). Direct reachability therefore adds no new capability. Recorded as hardening; the anonymous route itself belongs to the peer social-route units."
+        "result": "app.py:386 binds 0.0.0.0 using the Werkzeug development server, with no authentication. Node always calls it on 127.0.0.1 (services/image-generator.js:22). The Dockerfile EXPOSEs only 3000, and the Coolify docs say not to expose 5001. A direct caller gets /preview with background_url (remote fetch or local Image.open), /generate, /generate-summary and /generate-cover. Anonymous internet callers already reach the same sidecar functions through /api/social/template-preview and /api/social/summary-preview, which have no middleware (routes/social.js:613,833; server.js:167). Direct reachability therefore adds no new capability. Recorded as hardening; the anonymous route itself belongs to the peer social-route units.",
+        "artifact": null
       },
       {
         "agent_id": "h09-sidecar-encoder",
@@ -126,7 +128,8 @@
         ],
         "invariant": "Secrets the sidecar inherits must not reach a caller-visible response, a caller-chosen host, process arguments or logs.",
         "method": "source",
-        "result": "spawnFlask copies the whole parent environment except PORT into the child (services/image-generator.js:93-94). The Python code reads only SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and SUPABASE_KEY. It sends the service key only to f'{SUPABASE_URL}/rest/v1/...', which comes from env (remote_config.py:83-89). Logo and background fetches to caller URLs send only User-Agent and Accept headers (soccer_image_generator.py:890-895). Error responses return str(e) from Pillow or requests, which contain no headers or env. I found no disclosure path; the over-broad inheritance is hardening."
+        "result": "spawnFlask copies the whole parent environment except PORT into the child (services/image-generator.js:93-94). The Python code reads only SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and SUPABASE_KEY. It sends the service key only to f'{SUPABASE_URL}/rest/v1/...', which comes from env (remote_config.py:83-89). Logo and background fetches to caller URLs send only User-Agent and Accept headers (soccer_image_generator.py:890-895). Error responses return str(e) from Pillow or requests, which contain no headers or env. I found no disclosure path; the over-broad inheritance is hardening.",
+        "artifact": null
       },
       {
         "agent_id": "h09-sidecar-encoder",
@@ -137,7 +140,8 @@
         ],
         "invariant": "The image build context and runtime user must not move secrets or host capability across a boundary that a lower-trust input can reach.",
         "method": "source",
-        "result": ".dockerignore excludes .git, .env and .env.*. Recon found only placeholders in the tree, and COPY . . adds no secret. Neither the main image nor the reel-encoder image sets USER, so node, Python and ffmpeg run as root inside the container. No privileged mode, host mount or socket is declared in the repo. Running as root is hardening with no reachable crossing that the source shows. render.yaml is legacy and was not treated as active."
+        "result": ".dockerignore excludes .git, .env and .env.*. Recon found only placeholders in the tree, and COPY . . adds no secret. Neither the main image nor the reel-encoder image sets USER, so node, Python and ffmpeg run as root inside the container. No privileged mode, host mount or socket is declared in the repo. Running as root is hardening with no reachable crossing that the source shows. render.yaml is legacy and was not treated as active.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -550,12 +554,122 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h08-admin-tier-crypto",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "image-generator/INTEGRATION.md",
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/campaign.js",
+      "routes/fcm.js",
+      "routes/images.js",
+      "routes/notifications-v2.js",
+      "routes/notifications.js",
+      "routes/ops.js",
+      "routes/page-content.js",
+      "server.js",
+      "services/audience.js",
+      "services/ops/coolify.js",
+      "services/own-auth.js",
+      "services/push.js",
+      "sources/onde-futebol-admin/generate-env.js",
+      "sources/onde-futebol-admin/render.yaml",
+      "sources/onde-futebol-admin/src/App.jsx"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol-admin/render.yaml",
+          "sources/onde-futebol-admin/generate-env.js",
+          "image-generator/INTEGRATION.md"
+        ],
+        "invariant": "The admin-tier credential that authorises push-to-all, campaign sends and user PII must be a secret held only by admins and bound to an admin principal.",
+        "method": "source",
+        "result": "requireBasicAuth (middleware/auth.js:104-133) compares a single static HTTP_USER/HTTP_PASS pair with no principal, session or revocation. The server's own comment (middleware/ops-admin.js:5-7) states these credentials ship inside the admin panel's JavaScript. The legacy admin source in sources/ reads VITE_API_USER/VITE_API_PASS at module scope (App.jsx:34-35), which Vite inlines into a static bundle (render.yaml:32-52 static site; generate-env.js:8 'Credentials should use VITE_ prefix and be built into the bundle'), and the login gate is client-side only (App.jsx:8871). INTEGRATION.md:317 recommends the same pattern for /image. The deployed bundle is not source-visible, so this is a needs_validation candidate.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "server.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "services/audience.js",
+          "services/push.js"
+        ],
+        "invariant": "Knowledge of the shared Basic credential alone (no user identity) should not suffice for broadcast push or user email listing; unauthenticated and non-admin user tokens must be refused.",
+        "method": "local",
+        "result": "With dummy HTTP_USER/HTTP_PASS, the real server.js routes returned: POST /send-to-all no auth -> 401; with a valid signed-in non-admin user token -> 401; with the Basic header -> 200 and one firebase sendEachForMulticast to every audience token; GET /notifications/v2/users no auth -> 401, Basic -> 200 with user email; GET /ops/overview with Basic -> 401 (ops requires JWT + admin_users). The Basic credential is therefore the sole and sufficient authority for broadcast push and PII.",
+        "artifact": "agents/h08-admin-tier-crypto/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "server.js",
+          "routes/notifications-v2.js",
+          "routes/notifications.js",
+          "routes/fcm.js",
+          "routes/campaign.js",
+          "routes/images.js",
+          "routes/page-content.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "Every admin, send and generation route in the assigned files is gated, and no parallel path in these files reaches the same state change with weaker middleware.",
+        "method": "source",
+        "result": "notifications-v2 applies router.use(requireBasicAuth) before every route (line 58) and fails closed with 401 rather than falling through to /notifications. notifications.js rules/logs/stats/test/campaign/send use requireBasicAuth; subscription routes use requireUser (owner binding is peer-owned). fcm.js /send-event, /send-bulk, /send-to-all and campaign.js /campaign use requireAdminOrApiKey, whose Bearer branch returns 401 on mismatch or unset API_SECRET_KEY instead of falling through. /image is mounted behind requireBasicAuth (server.js:169). page-content POST /generate-page-content, /pre-generate-daily and /trigger-build use requireApiSecret, which refuses when API_SECRET is unset (empty token check and undefined comparison). fcm.js GET /stats is anonymous but returns only device counts. Weaker parallel paths to Cloudflare Images (/cloudflare) and the sidecar (/api/social) are peer-owned.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "middleware/ops-admin.js",
+          "services/own-auth.js"
+        ],
+        "invariant": "requireOpsAdmin must refuse expired access tokens and principals removed from admin_users.",
+        "method": "local",
+        "result": "A dummy admin token with exp 2 s ahead was accepted at GET /ops/overview (admin_users lookup 1). After exp passed and the admin_users row was removed, the same token was still accepted (status 200, no new admin_users lookup) while a direct verifyAccessToken call rejected it as invalid_access_token. The per-token cache (ops-admin.js:12-13,21-24,40) ignores exp and admin removal for up to 5 minutes. The exposure is bounded to 5 minutes for a previously authorised admin, so it is recorded as hardening, not a candidate.",
+        "artifact": "agents/h08-admin-tier-crypto/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "routes/ops.js",
+          "services/ops/coolify.js"
+        ],
+        "invariant": "Ops actions must be bound to Coolify resources the overview lists, not arbitrary caller-chosen uuids or paths.",
+        "method": "source",
+        "result": "findJob/findApp (routes/ops.js:50-58) require :app/:task to match entries from getOverview before any coolify call; the Coolify path is built from the listed uuid and deploy encodes it (coolify.js:49). PATCH accepts only a boolean enabled. Actions are audited with the ops user's email. No resource-binding gap found.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "routes/notifications.js",
+          "server.js"
+        ],
+        "invariant": "Admin state-changing routes should not be triggerable cross-site with ambient credentials.",
+        "method": "source",
+        "result": "Admin routes use the Authorization header (Basic or Bearer), sent explicitly by fetch; there are no cookies. GET /notifications/test (notifications.js:592) sends a push to all users on a GET, which would be cross-site triggerable only if an admin's browser cached Basic credentials for the realm and sends them on cross-site subresource requests; that prerequisite is not established, so it is recorded as hardening.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "requireOpsAdmin's per-token cache (middleware/ops-admin.js:21-24,40) keeps accepting a token for up to 5 minutes after its exp and after the user's admin_users row is removed (check-2). Cap until at min(now + TTL, claims.exp * 1000) and shorten the TTL, or re-check admin_users on mutating ops routes.",
+        "Secret comparisons use ===/!== (middleware/auth.js:39,59,124,144; reel-encoder/server.js:230). Use crypto.timingSafeEqual over SHA-256 digests of both values.",
+        "GET /notifications/test (routes/notifications.js:592) sends a push to all users on a GET. Make it POST-only, so a browser-cached Basic credential can never be replayed by a cross-site subresource. The CORS policy (server.js:75-86) also allows any *.lovable.app or *.lovableproject.com origin with credentials:true.",
+        "requireBasicAuth splits the decoded header on every ':' (middleware/auth.js:120-122), so a configured HTTP_PASS containing ':' can never match. This fails closed but is a functional bug; split on the first ':' only.",
+        "Rate-limit or alert on Basic-authenticated broadcast routes (/send-to-all, /notifications/v2/campaigns/:id/send). The shared credential has no per-user revocation or audit identity, unlike /ops."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fown-auth.js%23createOwnAuthRouter::services%2Fown-auth.js%23ownAuth::services%2Fown-auth.js%2Bsql%2Fown-auth::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
@@ -1005,12 +1119,79 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "h08-admin-tier-crypto",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "reel-encoder/server.js",
+      "render.yaml",
+      "routes/cloudflare.js",
+      "routes/page-content.js",
+      "services/firebase.js",
+      "services/ops/coolify.js",
+      "services/own-auth.js",
+      "services/reel-compose.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "Security-critical random values (refresh tokens, one-time codes, state nonces) come from a CSPRNG with adequate entropy.",
+        "method": "source",
+        "result": "Refresh tokens and one-time browser codes use crypto.randomBytes(32) (own-auth.js:51,537); state jti uses randomBytes(12) (line 268). They are stored only as SHA-256 hashes (lines 413,463,539,557). The only Math.random use in scope picks a background music track (reel-compose.js:128). No weak randomness found.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "services/own-auth.js"
+        ],
+        "invariant": "Key derivation and MAC use separate keys per token type, and a crypto failure does not fall back to accepting unauthenticated input.",
+        "method": "source",
+        "result": "The state key is HMAC-SHA256(secret, 'onde-auth-state-v1') with audience 'onde-auth-state' (own-auth.js:262-285), so a state cannot verify as an access token (which uses the raw secret plus audience 'authenticated'). verifyAccessToken pins HS256 and checks aud, sub and role (355-365). A missing secret throws jwt_not_configured, mapped to 500 in requireUser and requireOpsAdmin (auth.js:88-91, ops-admin.js:31), not to acceptance. checkJwtSecret enforces 32 or more characters and a probe verification before issuing tokens. The Facebook appsecret_proof is an HMAC of the user token (line 113). No primitive misuse found.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "reel-encoder/server.js"
+        ],
+        "invariant": "Shared-secret checks fail closed when unset and do not leak secrets through comparison behaviour.",
+        "method": "source",
+        "result": "requireApiKey, requireApiSecret, requireBasicAuth and requireAdminOrApiKey all refuse when their secret is unset. All of them and reel-encoder authorised() use JavaScript ===/!== rather than crypto.timingSafeEqual; a remotely exploitable timing difference is not demonstrated, so this is recorded as hardening. The reel-encoder accepting requests when REEL_ENCODER_TOKEN is unset (server.js:230) is owned by the peer reachability unit and is not duplicated here.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h08-admin-tier-crypto",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "routes/cloudflare.js",
+          "services/ops/coolify.js",
+          "services/firebase.js",
+          "routes/page-content.js",
+          "render.yaml"
+        ],
+        "invariant": "Server secrets do not appear in logs, error responses, client-visible bodies or committed config.",
+        "method": "source",
+        "result": "Firebase key diagnostics print only length and shape (firebase.js:105-126,184-186). The Coolify token is sent only in the Authorization header to COOLIFY_API_URL, and error text carries status and message only (coolify.js:14-36). Provider errors in own-auth return codes, not URLs, so the Facebook app token in the debug_token query string (own-auth.js:106, Graph API's documented pattern) is not echoed. /trigger-build returns err.message from axios but not the hook URL. /cloudflare/config reveals the account-id prefix and token length only (non-secret; route access is peer-owned). render.yaml lists secret names with sync:false and no values. coolify.js hardcodes project/environment uuids, which are identifiers, not credentials. No secret disclosure found in in-scope server code.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "requireOpsAdmin's per-token cache (middleware/ops-admin.js:21-24,40) keeps accepting a token for up to 5 minutes after its exp and after the user's admin_users row is removed (check-2). Cap until at min(now + TTL, claims.exp * 1000) and shorten the TTL, or re-check admin_users on mutating ops routes.",
+        "Secret comparisons use ===/!== (middleware/auth.js:39,59,124,144; reel-encoder/server.js:230). Use crypto.timingSafeEqual over SHA-256 digests of both values.",
+        "GET /notifications/test (routes/notifications.js:592) sends a push to all users on a GET. Make it POST-only, so a browser-cached Basic credential can never be replayed by a cross-site subresource. The CORS policy (server.js:75-86) also allows any *.lovable.app or *.lovableproject.com origin with credentials:true.",
+        "requireBasicAuth splits the decoded header on every ':' (middleware/auth.js:120-122), so a configured HTTP_PASS containing ':' can never match. This fails closed but is a functional bug; split on the first ':' only.",
+        "Rate-limit or alert on Basic-authenticated broadcast routes (/send-to-all, /notifications/v2/campaigns/:id/send). The shared credential has no per-user revocation or audit identity, unlike /ops."
+      ]
+    }
   },
   {
     "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Obvious%20things",

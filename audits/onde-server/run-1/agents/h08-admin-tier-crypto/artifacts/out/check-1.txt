@@ -1,0 +1,22 @@
+Firebase Admin initialized
+[reel] ffmpeg binary: ffmpeg
+A no-auth: POST /send-to-all -> 401 "Authentication required." fcm=[]
+B user-token: POST /send-to-all -> 401 {"error":"Unauthorized","message":"Invalid API key"} fcm=[]
+Broadcasting to all users: Dummy broadcast
+Notification complete: Success=1, Failure=0, Invalid=0
+C basic: POST /send-to-all -> 200 {"success_count":1,"failure_count":0,"message":"Sent to 1 devices","invalid_tokens":[]} fcm=[{"kind":"fcm","m":"sendEachForMulticast","tokens":["tok-dummy-1"],"title":"Dummy broadcast"}]
+D no-auth: GET /notifications/v2/users -> 401 "Authentication required." fcm=[]
+E basic: GET /notifications/v2/users -> 200 {"total":1,"page":0,"pageSize":50,"teamNames":{},"items":[{"userId":"u-dummy-1","email":"dummy1@example.test","createdAt":"2026-01-01","devices":1,"platforms":["android"],"teamIds":[]}]} fcm=[]
+F basic: GET /ops/overview -> 401 {"error":"Sign in to the admin panel to use this."} fcm=[]
+[notifications-v2] POST /notifications/v2/test: TypeError: Cannot read properties of null (reading 'id')
+    at openSendLog (file:///home/user/onde-server/services/push.js:231:15)
+    at async deliverToAudience (file:///home/user/onde-server/services/push.js:258:17)
+    at async file:///home/user/onde-server/routes/notifications-v2.js:627:18
+    at async file:///home/user/onde-server/routes/notifications-v2.js:69:5
+    at async nextHandler (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:78:15)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+G basic: POST /notifications/v2/test -> 500 {"error":"Cannot read properties of null (reading 'id')"} fcm=[]

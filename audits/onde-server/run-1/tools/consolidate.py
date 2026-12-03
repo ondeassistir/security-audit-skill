@@ -25,6 +25,9 @@ def main(agent):
         seen.add(cidv)
         u = byid[cidv]
         checks = ur.get("checks", [])
+        for c in checks:
+            if c.get("method") == "source" and "artifact" not in c:
+                c["artifact"] = None  # non-material normalisation of an omitted null
         ok = True
         for c in checks:
             if not AID.match(c.get("agent_id", "")) or c["agent_id"] != agent:

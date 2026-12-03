@@ -1,0 +1,117 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+    "title": "One shared Basic Auth credential, documented as shipped in the admin panel's JavaScript, alone authorises push to every user and user PII export",
+    "description": "requireBasicAuth checks a single static HTTP_USER/HTTP_PASS pair with no principal binding. That credential is the only authority for broadcast and targeted push (/send-to-all, /send-bulk, /send-event, /api/notifications/campaign, /notifications/campaign, /notifications/send to arbitrary tokens, /notifications/v2 campaigns and journeys), for listing every app user's email and FCM tokens (/notifications/v2/users and /users/:id), and for /image and /admin/cloudflare. onde-server's own comment (middleware/ops-admin.js:5-7) says the credential ships inside the admin panel's JavaScript. The legacy admin source in the repo bakes VITE_API_USER/VITE_API_PASS into a static Vite bundle that is served before the client-side login. If the deployed bundle still carries it, anyone who loads the admin site's assets can push arbitrary notifications to every device and export user emails and push tokens. A local check confirmed that the credential alone is sufficient and that unauthenticated or non-admin user requests are refused.",
+    "claimed_root_cause": "The server authorises its highest-impact non-ops actions (mass push, PII export) with a shared static credential that the admin client is designed to carry in its public JavaScript, instead of an admin-bound identity such as the JWT plus admin_users check already used for /ops.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/fcm.js",
+        "line": 317,
+        "scope": "POST /send-to-all",
+        "description": "Broadcast route, gated only by requireAdminOrApiKey."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 147,
+        "scope": "requireAdminOrApiKey",
+        "description": "A non-Bearer Authorization header is delegated to requireBasicAuth."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 124,
+        "scope": "requireBasicAuth",
+        "description": "Accepts the request when the decoded username and password equal the static HTTP_USER/HTTP_PASS; no user identity, admin_users row or revocation is consulted."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fcm.js",
+        "line": 325,
+        "scope": "POST /send-to-all handler",
+        "description": "Collects every registered FCM token (collectAudience mode all)."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/fcm.js",
+        "line": 336,
+        "scope": "POST /send-to-all handler",
+        "description": "sendFcmNotifications sends the caller's title, body and data to every device."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "middleware/ops-admin.js",
+        "line": 5,
+        "description": "Server comment: 'Basic Auth is not enough here: its credentials ship inside the admin's JavaScript'. /ops was moved to JWT plus admin_users, but push and PII routes stayed on Basic Auth."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 104,
+        "description": "requireBasicAuth: a single shared HTTP_USER/HTTP_PASS, compared directly, with no per-user binding or revocation."
+      },
+      {
+        "file": "sources/onde-futebol-admin/src/App.jsx",
+        "line": 34,
+        "description": "Admin client reads apiUser/apiPass from VITE_API_USER/VITE_API_PASS at module scope. Vite inlines VITE_* values into the built JS."
+      },
+      {
+        "file": "sources/onde-futebol-admin/src/App.jsx",
+        "line": 8871,
+        "description": "The admin login is a client-side Supabase session check; the bundle holding the credential is delivered before and regardless of login."
+      },
+      {
+        "file": "sources/onde-futebol-admin/render.yaml",
+        "line": 50,
+        "description": "The admin panel is a static site (env: static, line 32) built with VITE_API_USER/VITE_API_PASS as build variables."
+      },
+      {
+        "file": "sources/onde-futebol-admin/generate-env.js",
+        "line": 8,
+        "description": "'Credentials should use VITE_ prefix and be built into the bundle.'"
+      },
+      {
+        "file": "image-generator/INTEGRATION.md",
+        "line": 317,
+        "description": "The in-repo integration guide tells the admin panel to build the Basic header from import.meta.env.VITE_HTTP_USER/VITE_HTTP_PASS."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 58,
+        "description": "router.use(requireBasicAuth) is the only gate for campaign create/send, journeys and user explorer."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 343,
+        "description": "GET /users returns userId and email for every user, paginated."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 383,
+        "description": "GET /users/:id returns the user's FCM device tokens, follows, preferences and activity."
+      },
+      {
+        "file": "routes/notifications.js",
+        "line": 652,
+        "description": "POST /notifications/send pushes caller-chosen title and body to caller-supplied FCM tokens, behind Basic Auth only."
+      },
+      {
+        "file": "server.js",
+        "line": 169,
+        "description": "/image (sidecar generation) is mounted behind the same Basic credential, as is /admin/cloudflare (line 161)."
+      }
+    ],
+    "blockers": [
+      "The deployed admin panel's built JavaScript is not in this repository (sources/onde-futebol-admin is a legacy copy), so whether the current public bundle contains the HTTP_USER/HTTP_PASS values cannot be observed from source.",
+      "Whether the admin static site's assets are reachable without authentication at the hosting layer is a deployment fact.",
+      "Whether production HTTP_USER/HTTP_PASS equal the values built into the admin bundle is a deployment and secret fact."
+    ],
+    "validation_plan": {
+      "local": "Already observed in check-1 with dummy values: the Basic header alone gets 200 on POST /send-to-all (one sendEachForMulticast to all audience tokens) and on GET /notifications/v2/users (emails). Without auth, or with a valid non-admin user token, the same requests get 401. Optional owner-side local step: build the admin panel with dummy VITE_API_USER=dummyuser and VITE_API_PASS=dummypass and search dist/assets for 'dummypass' to confirm Vite inlines it.",
+      "deployment": "Owner-observed: without signing in, download the deployed admin panel's index.html and referenced JS assets, then search them for the configured HTTP_USER value or a 'Basic ' header construction with literal credentials. Compare any match with onde-server's HTTP_USER/HTTP_PASS (compare hashes only, never paste the values). Do not send push requests to production."
+    }
+  }
+]
