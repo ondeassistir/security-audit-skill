@@ -1,0 +1,15 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎬 Generating combined reel "verifier-a" from 2 slide(s)...
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+slide-00 bytes written = 16777216 (16 MiB = 16777216 )
+fetch calls = [{"url":"http://big.verifier.invalid/a.jpg","signal":false,"optsKeys":[]},{"url":"http://trickle.verifier.invalid/b.jpg","signal":false,"optsKeys":[]}]
+t~1000ms trickled=4B A pending=true B multi->429 C single->429
+t~3000ms trickled=14B A pending=true B multi->429 C single->429
+t~5000ms trickled=24B A pending=true B multi->429 C single->429
+  🖼  2 slide(s) ready (url) [5.0s]
+after trickle body completes: A settled = false 
+C2 generate-reel after release -> 429 {"error":"A reel is already being generated. Reels render one at a time — wait for it to finish and try again."}

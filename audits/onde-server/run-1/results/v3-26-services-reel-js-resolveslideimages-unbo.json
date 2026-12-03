@@ -1,0 +1,144 @@
+{
+  "decision": "confirmed",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+    "title": "Anonymous slide_urls download has no size cap or deadline and holds the process-wide reel lock, blocking all reel generation",
+    "description": "Anyone can call POST /api/social/generate-reel-multi without authentication and pass up to 10 slide_urls of their choosing. In services/reel.js, resolveSlideImages fetches each URL with no AbortSignal, no total deadline and no byte limit. It buffers the whole body with resp.arrayBuffer() and writes it into a per-job directory under os.tmpdir(). This runs inside the process-wide withReelLock, after reelInFlight has been set to true. The flag is cleared only when the whole job settles. Both reel routes answer 429 while the flag is set. So a caller who points one slide at a server that keeps sending a byte now and then holds the lock and the flag for as long as that body keeps flowing, and every other operator's /generate-reel and /generate-reel-multi request is refused for that whole time. Undici's default body timeout only measures the gap between chunks, so it does not end a trickle. A caller who points a slide at a large body makes Node buffer all of it and write it to tmp. Two things were demonstrated locally: the lock was held for the whole length of the trickled body, and a 16 MiB body was written in full with no length check. Process-wide memory exhaustion, Content-Encoding decode amplification and ffmpeg cost from oversized images were not demonstrated, and the severity does not rely on them.",
+    "root_cause": "resolveSlideImages (services/reel.js:246) calls fetch(slide.url) with no options, so there is no signal or deadline. It then reads the whole body with resp.arrayBuffer() and passes it to fs.writeFile (services/reel.js:251) with no Content-Length check and no streamed byte check. generateMultiReel calls it inside withReelLock right after reelInFlight=true (services/reel.js:663-664), and the flag is reset only in finally (services/reel.js:699). The routes use isReelInFlight() (services/reel.js:573) to refuse every other caller with 429 (routes/social.js:685, 1132). The only bounds visible in source are the slide count (routes/social.js:1115, MAX_REEL_SLIDES=10) and, outside the repo, undici's per-chunk idle timeouts. Neither limits total bytes or total time.",
+    "intended_behavior": "Each caller-supplied slide download should have a short total deadline and a streamed byte cap close to what a slide needs. The sibling encoder already rejects request bodies over 64 MiB (reel-encoder/server.js:87). A slow or oversized source should fail only that job, quickly, and release the reel lock and flag so other operators are not blocked.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 167,
+        "scope": "app.use('/api/social', socialRouter)",
+        "description": "Social router mounted with no authentication middleware; routes/social.js has no router.use auth either"
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1102,
+        "scope": "router.post('/generate-reel-multi')",
+        "description": "slide_urls taken from the anonymous request body; only the combined count is checked (line 1115)"
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1191,
+        "scope": "router.post('/generate-reel-multi')",
+        "description": "Slides of the form {url} passed to generateMultiReel"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 664,
+        "scope": "generateMultiReel",
+        "description": "reelInFlight=true inside the process-wide withReelLock; cleared only in the finally block at line 699 when the whole job settles"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 246,
+        "scope": "resolveSlideImages",
+        "description": "fetch(slide.url) called with no options: no AbortSignal, no deadline, no size limit"
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel.js",
+        "line": 251,
+        "scope": "resolveSlideImages",
+        "description": "Whole body buffered with arrayBuffer() and written to the os.tmpdir() job directory with no byte cap; the lock and flag stay held until the body completes"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/reel.js",
+        "line": 246,
+        "description": "const resp = await fetch(slide.url); no options object, so no AbortSignal or total deadline"
+      },
+      {
+        "file": "services/reel.js",
+        "line": 251,
+        "description": "await fs.writeFile(imagePath, Buffer.from(await resp.arrayBuffer())); full-body buffering with no Content-Length or streamed length check"
+      },
+      {
+        "file": "services/reel.js",
+        "line": 573,
+        "description": "isReelInFlight() exposes the process-wide flag that both routes use to refuse every other caller"
+      },
+      {
+        "file": "services/reel.js",
+        "line": 699,
+        "description": "reelInFlight=false only in finally, after slide download, composition and upload all settle"
+      },
+      {
+        "file": "routes/social.js",
+        "line": 1132,
+        "description": "generate-reel-multi returns 429 while any reel is in flight; generate-reel does the same at line 685"
+      },
+      {
+        "file": "routes/social.js",
+        "line": 1115,
+        "description": "Only the slide count is bounded (MAX_REEL_SLIDES=10, services/reel-compose.js:302); nothing bounds the bytes or time per slide"
+      },
+      {
+        "file": "reel-encoder/server.js",
+        "line": 87,
+        "description": "Sibling control: the encoder caps its request body at 64 MiB, but the Node-side download that feeds it has no cap"
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: /api/social is mounted without auth at server.js:167 (tracked separately as the unauthenticated /api/social mount)"
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "The caller controls an HTTP server reachable from the onde-server instance that can send a large body or trickle bytes slowly enough to stay under undici's per-chunk body timeout"
+      },
+      {
+        "kind": "data_state",
+        "description": "No other reel is in flight when the request arrives, so this request passes the isReelInFlight check and takes the lock"
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Anonymous internet client that can host a slow or large HTTP response",
+      "payloads": [
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://big.verifier.invalid/a.jpg\",\"http://trickle.verifier.invalid/b.jpg\"],\"slug\":\"verifier-a\"}; fixtures: a.jpg = 16 MiB stream, b.jpg = 1 byte every 200 ms until released",
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://other.verifier.invalid/x.jpg\"],\"slug\":\"verifier-b\"}",
+        "POST /api/social/generate-reel {\"api_football_id\":1}"
+      ],
+      "instructions": [
+        "Run in the parent sandbox (no external network, uid 65534, 64 MiB tmpfs, AS 2 GiB, CPU 60s, timeout 90s). Import the real server.js, then replace globalThis.fetch with in-process fixtures that return real Response streams for the two fixture hosts and record the options passed",
+        "Send request A without awaiting it, then wait for slide-00.jpg under TMPDIR/reel-multi-verifier-a-*. At about 1s, 3s and 5s, send requests B and C with no auth headers. Then end the trickled body and watch for the 'slide(s) ready' log",
+        "Run: tools/sandbox.sh v3-26-services-reel-js-resolveslideimages-unbo v1.mjs check-1 TMPDIR=<scratch>/run; output in agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt"
+      ],
+      "observed_result": "From agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt: slide-00 bytes written = 16777216 (all 16 MiB). Both fixture fetches were called with no options (signal=false, optsKeys=[]). At about 1s, 3s and 5s, with 4, 14 and 24 bytes trickled, request A was still pending, B generate-reel-multi got 429 and C generate-reel got 429. The '2 slide(s) ready' log appeared only after the trickled body was ended, at 5.0s, so the lock was held for exactly as long as the caller-controlled body kept flowing. This matches the hunter's independent check-2, which used a 12 MiB body and a body that never finishes."
+    },
+    "remediation": {
+      "strategy": "Download each slide with a total deadline and a streamed byte cap, and check Content-Length first. Reject non-image or oversized content before ffmpeg. Move reelInFlight=true and mkdtemp inside the try so the flag is always cleared. Downloading caller URLs before taking the lock, or giving the whole job a deadline, also stops one slow source from blocking other operators. Optionally restrict slide_urls to the project's own R2/CDN origin.",
+      "code_changes": [
+        {
+          "file_name": "services/reel.js",
+          "fixed_code": "const SLIDE_MAX_BYTES = 15 * 1024 * 1024;\nconst SLIDE_FETCH_TIMEOUT_MS = 20_000;\n\nasync function downloadSlide(url, dest) {\n  const ctrl = new AbortController();\n  const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(SLIDE_FETCH_TIMEOUT_MS)]);\n  const resp = await fetch(url, { signal });\n  if (!resp.ok) throw new Error(`could not fetch ${url} (HTTP ${resp.status})`);\n  if (Number(resp.headers.get('content-length')) > SLIDE_MAX_BYTES) { ctrl.abort(); throw new Error(`${url} exceeds ${SLIDE_MAX_BYTES} bytes`); }\n  const chunks = []; let total = 0;\n  for await (const chunk of resp.body) {\n    total += chunk.byteLength;\n    if (total > SLIDE_MAX_BYTES) { ctrl.abort(); throw new Error(`${url} exceeds ${SLIDE_MAX_BYTES} bytes`); }\n    chunks.push(chunk);\n  }\n  await fs.writeFile(dest, Buffer.concat(chunks));\n}\n// in resolveSlideImages: if (slide.url) { const imagePath = path.join(tmpDir, filename); await downloadSlide(slide.url, imagePath); imagePaths.push(imagePath); sources.add('url'); continue; }\n// in generateReel/generateMultiReel: let tmpDir; try { reelInFlight = true; tmpDir = await fs.mkdtemp(...); ... } finally { reelInFlight = false; if (tmpDir) fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {}); }"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "The route is unauthenticated. One request plus one slow HTTP response that the attacker controls is enough, and it costs the attacker almost nothing."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Reel generation, both single and combined, is refused to every operator for as long as the attacker keeps the slide body trickling. Recovery may need the source to stop or a process restart. Uncapped bodies are written to shared tmp. The effect is limited to the reel feature. Process-wide memory exhaustion was not demonstrated."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Two independent sandbox runs went through the real route and middleware, using real Response bodies, and both match a direct reading of the source. The real socket path was not exercised: fetch was replaced by in-process fixtures. Undici's default body timeout measures idle time between chunks, so it does not limit a trickling response."
+    }
+  }
+}

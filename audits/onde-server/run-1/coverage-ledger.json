@@ -3464,6 +3464,32 @@
         "method": "source",
         "result": "needs_validation: The sidecar's Python code cannot run in the parent-approved sandbox runner: Flask and pytz are missing, and the host's Pillow and requests are not exposed through tools/sandbox.sh. Running target Python outside the runner is not permitted, so no bounded local check of peak memory was possible.; Shared impact depends on deployment facts outside the repository: the Coolify container memory limit for onde-server, whether Node and the Python sidecar share one cgroup, which process the OOM killer selects, the installed Pillow version, and whether any runtime setting changes Image.MAX_IMAGE_PIXELS.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-26-services-reel-js-resolveslideimages-unbo",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent verification of services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+        "method": "source",
+        "result": "confirmed: From agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt: slide-00 bytes written = 16777216 (all 16 MiB). Both fixture fetches were called with no options (signal=false, optsKeys=[]). At about 1s, 3s and 5s, with 4, 14 and 24 bytes trickled, request A was still pending, B generate-reel-multi got 429 and C generate-reel got 429. The '2 slide(s) ready' log appeared only after the trickled body was ended, at 5.0s, so the lock was held for exactly as long as the caller-controlled body kept flowing. This matches the hunter's independent check-2, which used a 12 MiB body and a body that never finishes.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-26-services-reel-js-resolveslideimages-unbo",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+        "method": "local",
+        "result": "confirmed: From agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt: slide-00 bytes written = 16777216 (all 16 MiB). Both fixture fetches were called with no options (signal=false, optsKeys=[]). At about 1s, 3s and 5s, with 4, 14 and 24 bytes trickled, request A was still pending, B generate-reel-multi got 429 and C generate-reel got 429. The '2 slide(s) ready' log appeared only after the trickled body was ended, at 5.0s, so the lock was held for exactly as long as the caller-controlled body kept flowing. This matches the hunter's independent check-2, which used a 12 MiB body and a body that never finishes.",
+        "artifact": "agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -3484,6 +3510,11 @@
           "verifier": "v3-03-image-generator-soccer-image-generator-p",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+        },
+        "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock": {
+          "verifier": "v3-26-services-reel-js-resolveslideimages-unbo",
+          "decision": "confirmed",
+          "record_fingerprint": "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock"
         }
       }
     }
