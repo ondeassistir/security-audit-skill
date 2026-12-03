@@ -170,6 +170,20 @@
         "method": "local",
         "result": "needs_validation: Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment is a deployment setting not present in the repository; with a non-empty token the /compose path returns 401 to callers without the secret.; Whether https://api.ondeassistir.tv/reel-encoder (or another externally reachable address) actually routes to the reel-encoder container in production is an owner-observed proxy/domain fact; the README states it but no proxy configuration is committed.",
         "artifact": "agents/v3-09-reel-encoder-server-js-authorised-token/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-09-reel-encoder-server-js-authorised-token",
+        "reviewed_paths": [
+          "reel-encoder/README.md",
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of reel-encoder/server.js:authorised:token-fail-open",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -190,6 +204,13 @@
           "verifier": "v3-09-reel-encoder-server-js-authorised-token",
           "decision": "needs_validation",
           "record_fingerprint": "reel-encoder/server.js:authorised:token-fail-open"
+        }
+      },
+      "phase5": {
+        "reel-encoder/server.js:authorised:token-fail-open": {
+          "verifier": "v5-09-reel-encoder-server-js-authorised-token",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -361,6 +382,19 @@
         "method": "local",
         "result": "confirmed: Every anonymous /cloudflare request returned 200:\n- GET /config returned {configured:true, accountId:'acctdumm...', tokenLength:19} and made no upstream call.\n- GET /images and GET /folders each made an upstream GET to .../accounts/acctdummy42/images/v1?page=1&per_page=100 carrying the server bearer token, and returned the image id promo/banner-1 and the folder promo.\n- POST /images made an upstream POST to .../images/v1 carrying the server bearer and the caller's Content-Type.\n- DELETE /images/promo%2Fbanner-1 made an upstream DELETE to .../images/v1/promo/banner-1 carrying the server bearer.\nThe same anonymous GET, POST and DELETE on /admin/cloudflare/* returned 401 'Authentication required.' and made no upstream call. With valid dummy Basic credentials, DELETE /admin/cloudflare/... made the same upstream DELETE. So the anonymous mount reaches exactly the admin-only operation (agents/v3-24-server-js-app-use-cloudflare-missing-req/artifacts/out/check-1.txt). This matches the hunter's independent result in agents/h04-unauth-admin-routes/artifacts/out/check-1.txt. Routing ran through the parent's Express stand-in, and the Cloudflare side was stubbed, so the actual deletion at Cloudflare was not observed.",
         "artifact": "agents/v3-24-server-js-app-use-cloudflare-missing-req/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-10-routes-cloudflare-js-delete-images-image",
+        "reviewed_paths": [
+          "routes/cloudflare.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -385,6 +419,13 @@
           "verifier": "v3-24-server-js-app-use-cloudflare-missing-req",
           "decision": "confirmed",
           "record_fingerprint": "server.js:app.use:/cloudflare:missing-requireBasicAuth"
+        }
+      },
+      "phase5": {
+        "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation": {
+          "verifier": "v5-10-routes-cloudflare-js-delete-images-image",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -587,6 +628,49 @@
         "method": "local",
         "result": "confirmed: Result in agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt. With no token or a tampered token, the GET returns 401. With A's token:\n- GET ?user_id=B returned 200 with B's row {user_id:B, team_id:'50'}. The supabase chain was select('*').eq('user_id', B).\n- POST returned 201 with upsert {user_id:B, team_id:'777'}.\n- DELETE returned 200 with delete().eq('user_id', B).eq('team_id','50').\n- After these calls, B's follows were only team 777.\n- The match-subscribe control ignored the body user_id B and upserted the row for user_id A.",
         "artifact": "agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-11-routes-fcm-js-app-heartbeat-anonymous-us",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "server.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/fcm.js:app-heartbeat-anonymous-user-id",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-12-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "services/audience.js",
+          "services/push.js",
+          "workers/sport-notifications.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-16-routes-notifications-js-team-subscriptio",
+        "reviewed_paths": [
+          "db.js",
+          "middleware/auth.js",
+          "routes/notifications.js",
+          "server.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/notifications.js:team-subscription-user-id-from-request",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -618,6 +702,23 @@
           "verifier": "v3-16-routes-notifications-js-team-subscriptio",
           "decision": "confirmed",
           "record_fingerprint": "routes/notifications.js:team-subscription-user-id-from-request"
+        }
+      },
+      "phase5": {
+        "routes/fcm.js:app-heartbeat-anonymous-user-id": {
+          "verifier": "v5-11-routes-fcm-js-app-heartbeat-anonymous-us",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": {
+          "verifier": "v5-12-routes-fcm-js-register-fcm-token-anonymo",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "routes/notifications.js:team-subscription-user-id-from-request": {
+          "verifier": "v5-16-routes-notifications-js-team-subscriptio",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -879,6 +980,24 @@
         "method": "local",
         "result": "confirmed: agents/v3-28-services-youtube-js-match-videos-refresh/artifacts/out/check-1.txt: Control without refresh and with a fresh BR cache row: 200 cached, 0 YouTube calls. With refresh=true and the same fresh cache row: 28 search calls over 7 channels plus 4 videos calls, at both /match-videos and /videos/match-videos. All regions with results: 80 search calls over 20 distinct channels. All regions with no results: 400 search calls (40,000 units at the code's 100 units per call). Without refresh, a new region key (all regions plus 'q1') missed the cache and made 80 search calls. The match_details fallback with a non-year season made 28 calls. An unknown match returned 404 with 0 calls. Every search call carried the server key, and each refresh upserted a cache row keyed by the raw region string.",
         "artifact": "agents/v3-28-services-youtube-js-match-videos-refresh/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-18-routes-public-proxies-anonymous-api-foot",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "routes/leagues.js",
+          "routes/players.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "server.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -916,6 +1035,13 @@
           "verifier": "v3-28-services-youtube-js-match-videos-refresh",
           "decision": "confirmed",
           "record_fingerprint": "services/youtube.js:match-videos-refresh-search-fanout"
+        }
+      },
+      "phase5": {
+        "routes/public-proxies:anonymous-api-football-no-rate-limit": {
+          "verifier": "v5-18-routes-public-proxies-anonymous-api-foot",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1236,6 +1362,27 @@
         "method": "local",
         "result": "needs_validation: The deployed admin panel's built JavaScript is not in this repository. sources/onde-futebol-admin is a legacy copy, so source cannot show whether the current public bundle (or its runtime env-config.js) contains HTTP_USER/HTTP_PASS values.; Whether the admin static site's index.html, env-config.js and JS assets can be fetched without authentication at the hosting layer is a deployment fact.; Whether production HTTP_USER/HTTP_PASS on onde-server equal the values built into or injected into the admin bundle is a deployment and secret fact.",
         "artifact": "agents/v3-04-middleware-auth-js-requirebasicauth-shar/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-04-middleware-auth-js-requirebasicauth-shar",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "image-generator/INTEGRATION.md",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "routes/notifications.js",
+          "server.js",
+          "sources/onde-futebol-admin/generate-env.js",
+          "sources/onde-futebol-admin/render.yaml",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/CLOUDFLARE_PROXY_UPDATE.md"
+        ],
+        "invariant": "Phase 5 independent record verification of middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1255,6 +1402,13 @@
           "verifier": "v3-04-middleware-auth-js-requirebasicauth-shar",
           "decision": "needs_validation",
           "record_fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+        }
+      },
+      "phase5": {
+        "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle": {
+          "verifier": "v5-04-middleware-auth-js-requirebasicauth-shar",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1427,6 +1581,20 @@
         "method": "local",
         "result": "needs_validation: The repository does not show whether production api.ondeassistir.tv is proxied by Cloudflare, or whether the Vultr origin (Coolify's proxy on 443, or a published host port 3000) accepts direct connections from the internet.; The repository holds no Coolify proxy (Traefik/Caddy) configuration. So it is not known whether the deployed ingress passes, overwrites or strips a client-supplied CF-Connecting-IP header before it reaches Express. That decides whether the limiter key is caller-controlled in production.",
         "artifact": "agents/v3-17-routes-own-auth-js-clientkey-uncondition/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-17-routes-own-auth-js-clientkey-uncondition",
+        "reviewed_paths": [
+          "docs/coolify-deploy.md",
+          "routes/own-auth.js",
+          "server.js",
+          "services/own-auth.js",
+          "test/own-auth.test.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1446,6 +1614,13 @@
           "verifier": "v3-17-routes-own-auth-js-clientkey-uncondition",
           "decision": "needs_validation",
           "record_fingerprint": "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust"
+        }
+      },
+      "phase5": {
+        "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust": {
+          "verifier": "v5-17-routes-own-auth-js-clientkey-uncondition",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1640,6 +1815,48 @@
         "method": "local",
         "result": "needs_validation: Whether the shipped Android app or the website (client code that is not in this repository) ever calls onde-server POST /auth/logout while still holding a Supabase Auth refresh token, instead of Supabase's own /auth/v1/logout or first refreshing through onde's /auth/refresh. The only in-repo clients (the admin panels) use supabase.auth.signOut(), which does not reach this path. Without such a client call, no user's sign-out is actually left incomplete.; Whether Supabase Auth (GoTrue) /logout is still deployed. If it has been removed, as docs/own-auth.md plans, then onde's /auth/logout is the only sign-out endpoint available for a not-yet-migrated Supabase token. This is a deployment fact.",
         "artifact": "agents/v3-08-own-auth-signout-supabase-refresh-token/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-06-own-auth-onde-auth-sign-in-email-link-to",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 5 independent record verification of own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-07-own-auth-onde-auth-sign-in-identity-bran",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 5 independent record verification of own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-08-own-auth-signout-supabase-refresh-token",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 5 independent record verification of own-auth/signOut/supabase-refresh-token-not-revoked",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1672,6 +1889,23 @@
           "verifier": "v3-08-own-auth-signout-supabase-refresh-token",
           "decision": "needs_validation",
           "record_fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked"
+        }
+      },
+      "phase5": {
+        "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account": {
+          "verifier": "v5-06-own-auth-onde-auth-sign-in-email-link-to",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at": {
+          "verifier": "v5-07-own-auth-onde-auth-sign-in-identity-bran",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "own-auth/signOut/supabase-refresh-token-not-revoked": {
+          "verifier": "v5-08-own-auth-signout-supabase-refresh-token",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1882,6 +2116,18 @@
         "method": "local",
         "result": "confirmed: (agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt)\n\nPayload 1: status 200. One POST to https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128 carried the operator key and all 50,999 trimmed characters. One encoder post followed, and the public video_url was returned.\n\nPayload 2: status 200. The raw URL .../v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128 was normalized by native Request to https://api.elevenlabs.io/v1/sound-generation; the fragment is not sent. It was POSTed with the operator key and the caller's text.\n\nPayload 3: the effective request was /v1/text-to-speech/abc?enable_logging=false, with output_format pushed into the unsent fragment.\n\nPayload 4: /generate-reel-multi sent 50,999 characters with the operator key to the normalized /v1/sound-generation URL, and returned 200 with a video_url.\n\nWhat ElevenLabs actually does with these requests was not observed, because it is an external service.",
         "artifact": "agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-19-routes-social-js-anthropic-generation-an",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/social.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1914,6 +2160,13 @@
           "verifier": "v3-25-services-reel-js-generatevoiceover-unbou",
           "decision": "confirmed",
           "record_fingerprint": "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId"
+        }
+      },
+      "phase5": {
+        "routes/social.js:anthropic-generation:anonymous-unmetered-spend": {
+          "verifier": "v5-19-routes-social-js-anthropic-generation-an",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2302,6 +2555,22 @@
         "method": "local",
         "result": "confirmed: Case A: one recorded GET to http://10.0.0.7:2375/version with the default redirect mode, sent anonymously. The route returned 500 {\"error\":\"Failed to generate combined reel: slide 1: could not fetch http://10.0.0.7:2375/version (HTTP 404)\"}. Case B: a recorded GET to http://127.0.0.1:5001/health, then a POST to the encoder. Its form had key='day-2026-12-05', slideCount='1', image0 of type image/jpeg whose content equalled the fetched marker bytes. The route returned 200 with slug 'day-2026-12-05' (agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt).",
         "artifact": "agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-02-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "Dockerfile",
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/soccer_image_generator.py",
+          "routes/social.js",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material correction. All trace and evidence paths and lines match commit e794c3a: routes/social.js 617/631/641/832/855/871, services/image-generator.js 188/307/351, image-generator/app.py 148/187/201-203/364, soccer_image_generator.py 211-238/271/289, matchday_summary.py 98/408, server.js 62/167, and Dockerfile 45 with no USER line. Neither social.js nor its mount in server.js adds any auth middleware. The blockers are decisive: Flask and pytz are missing and Python is not exposed through sandbox.sh. The fingerprint matches the Phase 3 records. The only defect is in validation_plan.local: it specified positions={}. image-generator/app.py:133 runs `if not positions or not match_data: return 400`, and an empty dict is falsy in Python. Every planned /preview case would therefore return 400 'positions and match_data are required' and never reach _open_template. Node passes {} through, because !{} is false in JS. I replaced it with a non-empty positions dict, gave the dummy summary match an exact shape, and changed nothing else. Root cause, trace, evidence, observed result, impact and verdict are unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2326,6 +2595,13 @@
           "verifier": "v3-27-services-reel-js-resolveslideimages-unre",
           "decision": "confirmed",
           "record_fingerprint": "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch"
+        }
+      },
+      "phase5": {
+        "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url": {
+          "verifier": "v5-02-image-generator-soccer-image-generator-p",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
@@ -2480,6 +2756,36 @@
         "method": "local",
         "result": "confirmed: The control GET /admin/cloudflare/images returned 401 'Authentication required.' and recorded no calls. Every /admin/standings/* and /fixtures-rounds/admin/* request returned 200 with no credentials:\n- The cache endpoints returned the inventory rows.\n- DELETE /admin/standings/purge/all recorded standings_cache.delete().neq('league_id',-1).\n- DELETE /fixtures-rounds/admin/purge/all recorded rounds_cache.delete().neq('league_id',-1).\n- The targeted purges recorded delete().eq('league_id','39').eq('season','2024') on each table.\n- POST /admin/standings/refresh recorded a fetch to https://v3.football.api-sports.io/standings?league=39&season=2024 and a standings_cache upsert. The public GET /standings?ttl=0 recorded the same calls.\nSource: agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt.",
         "artifact": "agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-15-routes-fixtures-js-ensureadmin-no-op",
+        "reviewed_paths": [
+          "db.js",
+          "routes/fixtures.js",
+          "routes/social.js",
+          "server.js",
+          "sources/onde-futebol/fixtures_router.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/fixtures.js:ensureAdmin:no-op",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-23-server-js-routes-fixtures-rounds-js-admi",
+        "reviewed_paths": [
+          "db.js",
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2504,6 +2810,18 @@
           "verifier": "v3-31-server-js-routes-fixtures-rounds-js-admi",
           "decision": "confirmed",
           "record_fingerprint": "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth"
+        }
+      },
+      "phase5": {
+        "routes/fixtures.js:ensureAdmin:no-op": {
+          "verifier": "v5-15-routes-fixtures-js-ensureadmin-no-op",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth": {
+          "verifier": "v5-23-server-js-routes-fixtures-rounds-js-admi",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2641,6 +2959,20 @@
         "method": "local",
         "result": "needs_validation: The RapidAPI tennis plan's request quota (daily or monthly), and whether calls beyond it are blocked (hard cap) or billed as per-request overage, are not in the repository. This fact decides whether the impact is operator spend or denial of the admin tournament-import feature.; Whether TENNIS_API_KEY (or VITE_TENNIS_API_KEY) is actually set in the current Coolify deployment is not visible: render.yaml is legacy, and without the key the route returns 500 with no upstream call.; Whether an edge layer in front of the Coolify deployment (Cloudflare, or Traefik middleware) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source.",
         "artifact": "agents/v3-21-routes-tennis-js-tournament-proxy-anonym/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-21-routes-tennis-js-tournament-proxy-anonym",
+        "reviewed_paths": [
+          ".env.example",
+          "middleware/auth.js",
+          "routes/tennis.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2663,6 +2995,13 @@
           "verifier": "v3-21-routes-tennis-js-tournament-proxy-anonym",
           "decision": "needs_validation",
           "record_fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+        }
+      },
+      "phase5": {
+        "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend": {
+          "verifier": "v5-21-routes-tennis-js-tournament-proxy-anonym",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -3157,6 +3496,20 @@
         "method": "local",
         "result": "confirmed: With real qs parsing (agents/v3-13-routes-filmes-js-cachekey-unescaped-quer/artifacts/out/check-1.txt), the crafted rails request parsed as {country:'br','limit=20&type':'movie'}. Its cacheKey was /filmes/v1/rails/trending?country=br&limit=20&type=movie, and it returned DUMMY-ALL-TYPES with limit 29 (no movie filter, default size). The honest request {country:'br',limit:'20',type:'movie'} produced the identical key. It received the same DUMMY-ALL-TYPES/limit 29 answer with no new DB call and Cache-Control public, max-age=300, s-maxage=600. The control honest request returned DUMMY-MOVIE-ONLY with limit 20. For search, the crafted request cached [] under /filmes/v1/search?country=br&limit=30&q=abc, and the honest q=abc request then received [] with no new DB call (the control returned DUMMY-SEARCH-abc). Negative: when the honest entry was cached first, the crafted request received the honest answer.",
         "artifact": "agents/v3-13-routes-filmes-js-cachekey-unescaped-quer/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-13-routes-filmes-js-cachekey-unescaped-quer",
+        "reviewed_paths": [
+          "docs/filmes-api.md",
+          "routes/filmes.js",
+          "server.js",
+          "services/filmes/cache.js",
+          "services/filmes/params.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/filmes.js:cacheKey:unescaped-query-key-collision",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3179,6 +3532,13 @@
           "verifier": "v3-13-routes-filmes-js-cachekey-unescaped-quer",
           "decision": "confirmed",
           "record_fingerprint": "routes/filmes.js:cacheKey:unescaped-query-key-collision"
+        }
+      },
+      "phase5": {
+        "routes/filmes.js:cacheKey:unescaped-query-key-collision": {
+          "verifier": "v5-13-routes-filmes-js-cachekey-unescaped-quer",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -3490,6 +3850,22 @@
         "method": "local",
         "result": "confirmed: From agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt: slide-00 bytes written = 16777216 (all 16 MiB). Both fixture fetches were called with no options (signal=false, optsKeys=[]). At about 1s, 3s and 5s, with 4, 14 and 24 bytes trickled, request A was still pending, B generate-reel-multi got 429 and C generate-reel got 429. The '2 slide(s) ready' log appeared only after the trickled body was ended, at 5.0s, so the lock was held for exactly as long as the caller-controlled body kept flowing. This matches the hunter's independent check-2, which used a 12 MiB body and a body that never finishes.",
         "artifact": "agents/v3-26-services-reel-js-resolveslideimages-unbo/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-03-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/requirements.txt",
+          "image-generator/soccer_image_generator.py",
+          "routes/social.js",
+          "services/image-generator.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material wording and line corrections only. I rechecked the current source at e794c3a and it supports the record. Both anonymous routes (server.js:167, routes/social.js:617 and 832) pass background_url unchanged to Flask through services/image-generator.js:351 and 307. It reaches app.py:148 and 190, and app.py:364, then render_preview and _render_page:364, then _summary_canvas:408 in the subclass MatchdaySummaryGenerator. Both paths end in _open_template. That function calls requests.get(tpl, timeout=15) at line 223 with no stream and no size check, buffers response.content (225-226), and decodes at line 231. There is no MAX_IMAGE_PIXELS override anywhere under image-generator/. Flask's app.run defaults to threaded=True at app.py:386; an INTEGRATION.md note calling it single-threaded is wrong. The Node 60s abort at line 175 only stops Node's wait. The restart cap (lines 29-30, 76-81, 118) leaves imageGeneratorReady=false after a give-up, so later calls return 503. The blockers are decisive, and both validation-plan fields are bounded and non-destructive. Corrections: (1) the 512MB comment in soccer_image_generator.py is at line 43, not 41; (2) the services/reel.js:16 comment names a Render 512MB instance, so the evidence wording now says so; (3) the local plan said to confirm the cache does not retain the image. A sub-1MB encoded body is in fact cached, because its cost is below the 48MB budget, so a repeat request with the same URL skips the download and decodes again. The plan now checks for exactly that. Root cause, trace, blockers, impact and verdict are unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3515,6 +3891,13 @@
           "verifier": "v3-26-services-reel-js-resolveslideimages-unbo",
           "decision": "confirmed",
           "record_fingerprint": "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock"
+        }
+      },
+      "phase5": {
+        "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode": {
+          "verifier": "v5-03-image-generator-soccer-image-generator-p",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
@@ -3914,6 +4297,23 @@
         "method": "local",
         "result": "needs_validation: The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration grants 'authenticated' INSERT/UPDATE/DELETE. Whether onde-futebol-admin database/migrations/20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked against the owner's database or that repository.; The body of notif_claim_due_campaigns (which statuses, scheduled_at condition and server_scope values it claims, and whether it accepts legacy rows with a NULL audience) is not in this repository. The NULL-scope claim is documented only by the comment at workers/campaign-scheduler.js:11-13.; Impact only, not the trust gap: whether the mobile app opens data.url/data.link with non-https schemes depends on app code that is not in this repository.",
         "artifact": "agents/v3-30-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-05-onde-server-services-campaigns-js-execut",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "services/audience.js",
+          "services/campaigns.js",
+          "services/own-auth.js",
+          "services/push.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "sources/onde-futebol-admin/src/NotificationsDashboard.jsx",
+          "workers/campaign-scheduler.js"
+        ],
+        "invariant": "Phase 5 independent record verification of onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3931,6 +4331,13 @@
           "verifier": "v3-30-onde-server-services-campaigns-js-execut",
           "decision": "needs_validation",
           "record_fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+        }
+      },
+      "phase5": {
+        "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation": {
+          "verifier": "v5-05-onde-server-services-campaigns-js-execut",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }

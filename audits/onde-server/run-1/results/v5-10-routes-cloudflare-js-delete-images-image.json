@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation"
+}

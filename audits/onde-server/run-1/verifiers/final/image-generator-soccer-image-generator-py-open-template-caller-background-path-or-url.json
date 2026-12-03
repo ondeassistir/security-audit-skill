@@ -1,0 +1,113 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+  "title": "Anonymous background_url on /api/social/template-preview and /summary-preview reaches the sidecar's _open_template, which opens any local path and fetches any http(s) URL",
+  "description": "POST /api/social/template-preview and POST /api/social/summary-preview need no authentication (routes/social.js has no middleware, and server.js:167 mounts it bare). Both take background_url from the request body and pass it, unchanged, through previewImage/previewSummary to the Python sidecar's /preview and /preview-summary. The sidecar uses that value as the template (app.py:148/187 and app.py:364, which reaches matchday_summary.py:408) and calls EnhancedSoccerImageGenerator._open_template on it. For an http(s) value, _open_template calls requests.get(tpl, timeout=15). There is no host allowlist and no redirect restriction. The whole response is held in memory and cached in template_cache, then decoded as an image. For any other value it calls os.path.exists and then Image.open(tpl), as the container's root user (the Dockerfile has no USER line). From source, the expected effects are: (1) A readable image-format file anywhere on the server is composited into the JPEG returned to the caller. (2) An image-typed response from an internal HTTP endpoint is read back the same way. (3) Any other internal URL is hit blind: download and decode errors are swallowed and the card falls back to a generated background. (4) The local-path branch is a file-existence oracle. An existing non-image file or a directory raises an exception that _open_template does not catch, and app.py:201-203 returns str(e), for example \"cannot identify image file '<path>'\". Node relays that text as a 502 (routes/social.js:641, 871). A missing path renders normally with a 200. A local sandbox check (check-1) observed the Node half for both routes: verbatim forwarding of local-path and internal-URL values, and relay of a sidecar error string. The Python half has not been observed locally.",
+  "claimed_root_cause": "Neither routes/social.js nor services/image-generator.js nor image-generator/app.py validates background_url. EnhancedSoccerImageGenerator._open_template (soccer_image_generator.py:211-238) fetches any string starting with http:// or https:// and treats every other string as a filesystem path to open. It should accept only bundled files under image-generator/templates/ or the app's own Cloudflare Images delivery origin.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "routes/social.js",
+      "line": 617,
+      "scope": "POST /api/social/template-preview",
+      "description": "Anonymous route (no router-level or mount-level auth; server.js:167). background_url is destructured from req.body at lines 618-621 with no validation."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 631,
+      "scope": "POST /api/social/template-preview",
+      "description": "background_url is passed unchanged to previewImage."
+    },
+    {
+      "kind": "propagation",
+      "file": "services/image-generator.js",
+      "line": 351,
+      "scope": "previewImage",
+      "description": "postToFlask('/preview', {..., background_url: background_url ?? null, ...}) POSTs it to the sidecar on 127.0.0.1:5001."
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/app.py",
+      "line": 148,
+      "scope": "preview",
+      "description": "background = body.get('background_url'). Fallbacks apply only when the value is empty."
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/app.py",
+      "line": 187,
+      "scope": "preview",
+      "description": "generator.create_match_image(..., template_path=background, ...)."
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 289,
+      "scope": "EnhancedSoccerImageGenerator.create_match_image",
+      "description": "tpl = template_path when it is not None (line 271), then img = self._open_template(tpl). The result is resized and composited into the output JPEG."
+    },
+    {
+      "kind": "sink",
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 237,
+      "scope": "EnhancedSoccerImageGenerator._open_template",
+      "description": "After os.path.exists(tpl) (line 236), Image.open(tpl).convert('RGBA') opens an arbitrary caller-chosen local path. Exceptions here are not caught. For http(s) values, line 219 branches to requests.get(tpl, timeout=15) at line 223."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 223,
+      "description": "requests.get(tpl, timeout=15) on any http(s) string: no host allowlist, redirects followed by default, full body read and cached. Download and decode failures are caught (lines 227-234) and return None, so URL fetches are blind unless the response decodes as an image."
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 203,
+      "description": "The preview handler returns jsonify({'error': str(e)}), 500 for any exception, including Pillow's 'cannot identify image file ...' raised from the uncaught Image.open."
+    },
+    {
+      "file": "services/image-generator.js",
+      "line": 188,
+      "description": "postToFlask turns a non-OK sidecar response into Error(json.error) with status 502, so the sidecar's error text is carried back."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 641,
+      "description": "template-preview relays error.message to the anonymous caller (status 502)."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 855,
+      "description": "summary-preview (route at line 832) passes the body's background_url unchanged to previewSummary (services/image-generator.js:307 posts it to /preview-summary). Errors are relayed at line 871."
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 364,
+      "description": "preview_summary passes background=body.get('background_url') or None to summary_generator.render_preview."
+    },
+    {
+      "file": "image-generator/matchday_summary.py",
+      "line": 408,
+      "description": "_summary_canvas calls the inherited _open_template(background) on the caller value (MatchdaySummaryGenerator subclasses EnhancedSoccerImageGenerator, line 98). The image is composited into the returned page."
+    },
+    {
+      "file": "server.js",
+      "line": 167,
+      "description": "app.use('/api/social', socialRouter) with no auth middleware. CORS allows requests with no Origin header (server.js:62), so non-browser callers are unrestricted."
+    },
+    {
+      "file": "Dockerfile",
+      "line": 45,
+      "description": "COPY . . puts the whole repository (including sources/) in the image. There is no USER directive, so the Node process and the Python child it spawns run as root."
+    }
+  ],
+  "blockers": [
+    "The Python sidecar cannot run in the parent-approved sandbox (Flask and pytz are missing; Python is not exposed through tools/sandbox.sh). So three decisive sidecar-side results remain unobserved: Pillow opening a caller-chosen local path and compositing it into the returned JPEG; the uncaught 'cannot identify image file' error for an existing non-image file versus a normal render for a missing path; and requests.get being issued for a caller URL. Only the Node half was observed locally: agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt shows verbatim forwarding of '/app/sources/dummy-fixture.png', 'http://127.0.0.1:9999/internal-dummy', '/app/.env' and '/app/package.json' to /preview and /preview-summary, and a stubbed sidecar 500 error string relayed to the anonymous caller as a 502 with that exact text.",
+    "Deployment-side reachability and impact are not source-visible. It is not known whether the deployed Coolify container exposes /api/social publicly, which internal HTTP services are reachable from the container, and whether the container runs as root with readable image files outside templates/."
+  ],
+  "validation_plan": {
+    "local": "In an isolated, network-less fixture container with Flask, pytz, Pillow and requests installed, an empty environment and dummy data only, start image-generator/app.py bound to loopback. Create dummy fixtures: a small solid-colour PNG at /fixture/outside.png (outside templates/), a text file at /fixture/note.txt, and no file at /fixture/missing.png. Also start a loopback HTTP stub on 127.0.0.1:9999 that records requests and returns a PNG at /img and HTTP 403 at /deny. POST /preview with a non-empty positions dict, positions={'home_name': {'x': 250, 'y': 530}}, because app.py:133 rejects an empty or falsy positions with 400. Use match_data={'league_id': 71, 'kickoff': '2026-12-05T19:00:00Z', 'home_team': 'Home', 'away_team': 'Away'} and send each background_url in turn. Expected: (a) /fixture/outside.png gives 200, and the decoded JPEG shows the fixture colour as its background. (b) /fixture/note.txt gives 500 with error containing \"cannot identify image file '/fixture/note.txt'\". (c) /fixture/missing.png gives 200 with the generated gradient background. (d) http://127.0.0.1:9999/img gives a recorded GET, and the stub PNG is visible in the JPEG. (e) http://127.0.0.1:9999/deny gives a recorded GET and a 200 with the fallback background (blind). Repeat (a)-(c) against /preview-summary with matches=[{'league_id': 71, 'kickoff': '2026-12-05T19:00:00Z', 'home_team': 'Home', 'away_team': 'Away'}] and format='feed'. Optionally put Node server.js in front (sandboxed, dummy env) to confirm the end-to-end 200 data URL and 502 error relay through /api/social/template-preview.",
+    "deployment": "The owner, not the auditor, should check on the deployed Coolify app without probing third parties: whether /api/social/template-preview and /api/social/summary-preview are reachable from the internet with no credentials; the effective container user (id inside the running container); and whether any image-format files outside image-generator/templates/ (for example under sources/) or image-typed internal HTTP services exist that the container can read or reach. Do this non-destructively: one request with background_url set to a bundled template's absolute path, which should render that template, and one with a nonexistent absolute path, which should render the fallback. The sidecar's own log line 'Using Figma template: <path>' confirms which branch ran."
+  }
+}

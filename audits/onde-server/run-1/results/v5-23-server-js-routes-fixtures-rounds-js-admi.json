@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth"
+}

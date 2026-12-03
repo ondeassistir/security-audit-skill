@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+}
