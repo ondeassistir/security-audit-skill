@@ -395,6 +395,20 @@
         "method": "source",
         "result": "verified: verified. record checks passed",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-24-server-js-app-use-cloudflare-missing-req",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/cloudflare.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of server.js:app.use:/cloudflare:missing-requireBasicAuth",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -424,6 +438,11 @@
       "phase5": {
         "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation": {
           "verifier": "v5-10-routes-cloudflare-js-delete-images-image",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "server.js:app.use:/cloudflare:missing-requireBasicAuth": {
+          "verifier": "v5-24-server-js-app-use-cloudflare-missing-req",
           "decision": "verified",
           "applied": "verified"
         }
@@ -998,6 +1017,18 @@
         "method": "source",
         "result": "verified: verified. record checks passed",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-14-routes-fixtures-rounds-js-rounds-cache-k",
+        "reviewed_paths": [
+          "HANDOFF.md",
+          "routes/fixtures-rounds.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/fixtures-rounds.js:rounds-cache-key-ignores-current",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material wording correction only. The verdict, root cause, trace, payloads, observed result, impact score and severity are unchanged. Source matches every cited line (routes/fixtures-rounds.js:16,26,36-45,50,53-58,81-87,124; server.js:148 with no auth/limiter middleware; HANDOFF.md:58). The independent local runs (agents/v5-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-1.txt..check-3.txt) reproduced the 1-round result under PK, surrogate, and surrogate-plus-unique schemas. Correction: supabase-js upsert without onConflict resolves conflicts on the primary key only, so a non-PK unique (league_id, season) constraint does not give an overwrite. The ttl=0 overwrite then fails silently, but the cold path and the purge path still poison the row. In that case a ttl=0 full refetch does not restore the DB row (check-3: recover-ttl0-full left 61/2025 at 1 round). The conditions, description, owner-check instruction and impact recovery wording are corrected to match.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1042,6 +1073,11 @@
           "verifier": "v5-18-routes-public-proxies-anonymous-api-foot",
           "decision": "verified",
           "applied": "verified"
+        },
+        "routes/fixtures-rounds.js:rounds-cache-key-ignores-current": {
+          "verifier": "v5-14-routes-fixtures-rounds-js-rounds-cache-k",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
@@ -2128,6 +2164,22 @@
         "method": "source",
         "result": "verified: verified. record checks passed",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-01-image-generator-app-py-preview-unbounded",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/soccer_image_generator.py",
+          "routes/social.js",
+          "server.js",
+          "services/image-generator.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/app.py:preview:unbounded-canvas-size",
+        "method": "source",
+        "result": "replace: pending_material. Treat this as material. The verdict, fingerprint, root cause, trace, impact framing and severity are unchanged, but the change adds a new local observed result and removes a blocker. Every cited source location was rechecked at e794c3a and matches: server.js:167 and :90, routes/social.js:832-858, services/image-generator.js:26/174-175/315/351, image-generator/app.py:144/354/386, matchday_summary.py:366/385/386/410 (MatchdaySummaryGenerator extends EnhancedSoccerImageGenerator), and soccer_image_generator.py:437/444/460/471. The ellipse count max(size)//10 and the cubic fill cost are correct. Flask>=3.1 app.run is threaded by default. previewImage does not forward a canvas size. Blocker 2 was not decisive: it could be answered locally without running any Python. In the parent sandbox, the harness replaced child_process.spawn with an inert stand-in and the fetch stub answered /health, so the real startImageGenerator/waitForFlask set the ready flag. Anonymous POST /api/social/summary-preview, dispatched through the real server.js chain, returned 200 with no Supabase call. The sidecar request body carried canvas_width/canvas_height 8000/8000 (numbers) and '20000'/'20000' (strings) unchanged, with background_url null (agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt). The replacement removes that blocker, adds the result as evidence, and drops the now-done Node step from the local plan. Blockers 1 and 3 remain decisive, so the verdict stays needs_validation.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2167,6 +2219,11 @@
           "verifier": "v5-19-routes-social-js-anthropic-generation-an",
           "decision": "verified",
           "applied": "verified"
+        },
+        "image-generator/app.py:preview:unbounded-canvas-size": {
+          "verifier": "v5-01-image-generator-app-py-preview-unbounded",
+          "decision": "replace",
+          "applied": "pending_material"
         }
       }
     }
@@ -2315,6 +2372,21 @@
         "method": "local",
         "result": "confirmed: agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt shows the following. /image/generate returned 401 'Authentication required.' with no credentials and 401 'Authentication failed.' with wrong Basic credentials, with no outbound calls either time. Anonymous POST /api/social/generate-summary with only a date returned 200 with slug '2026-12-04'. It sent the sidecar a body with title 'V3 DUMMY TITLE' and subtitle 'v3 dummy sub', then recorded S3 PutObjectCommand to Bucket=v3-bucket for Key=social-media/summary/2026-12-04/feed-1.jpg, vertical-1.jpg and manifest.json. Anonymous POST /api/social/generate-reel returned 200. It first POSTed to api.elevenlabs.io/v1/text-to-speech/... with the server's xi-api-key header and text 'v3 dummy narration', then POSTed to the encoder http://127.0.0.1:9/compose with the server's X-Reel-Token header and apiFootballId=202. The encoder-side R2 write of social-media/reels/202.mp4 happens in the separate encoder process. Locally it is source-traced (reel-compose.js:563), not observed.",
         "artifact": "agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-20-routes-social-js-router-unauthenticated",
+        "reviewed_paths": [
+          "middleware/ops-admin.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js",
+          "services/short-video.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/social.js:router:unauthenticated-mount-api-social",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2332,6 +2404,13 @@
           "verifier": "v3-20-routes-social-js-router-unauthenticated",
           "decision": "confirmed",
           "record_fingerprint": "routes/social.js:router:unauthenticated-mount-api-social"
+        }
+      },
+      "phase5": {
+        "routes/social.js:router:unauthenticated-mount-api-social": {
+          "verifier": "v5-20-routes-social-js-router-unauthenticated",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2571,6 +2650,20 @@
         "method": "source",
         "result": "replace: replaced_nonmaterial. Non-material correction. All trace and evidence paths and lines match commit e794c3a: routes/social.js 617/631/641/832/855/871, services/image-generator.js 188/307/351, image-generator/app.py 148/187/201-203/364, soccer_image_generator.py 211-238/271/289, matchday_summary.py 98/408, server.js 62/167, and Dockerfile 45 with no USER line. Neither social.js nor its mount in server.js adds any auth middleware. The blockers are decisive: Flask and pytz are missing and Python is not exposed through sandbox.sh. The fingerprint matches the Phase 3 records. The only defect is in validation_plan.local: it specified positions={}. image-generator/app.py:133 runs `if not positions or not match_data: return 400`, and an empty dict is falsy in Python. Every planned /preview case would therefore return 400 'positions and match_data are required' and never reach _open_template. Node passes {} through, because !{} is false in JS. I replaced it with a non-empty positions dict, gave the dummy summary match an exact shape, and changed nothing else. Root cause, trace, evidence, observed result, impact and verdict are unchanged.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-27-services-reel-js-resolveslideimages-unre",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2602,6 +2695,11 @@
           "verifier": "v5-02-image-generator-soccer-image-generator-p",
           "decision": "replace",
           "applied": "replaced_nonmaterial"
+        },
+        "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch": {
+          "verifier": "v5-27-services-reel-js-resolveslideimages-unre",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -4110,6 +4208,26 @@
         "method": "source",
         "result": "needs_validation: Main project's pg_default_acl for the restoring role in schema public is a deployment fact not visible in the repository. Supabase's usual setting grants ALL on tables to anon, authenticated and service_role.; The relrowsecurity flag and policies of each Wiki table at dump time are not visible in source. If every copied table had RLS enabled with no permissive write policy for anon or authenticated, the end state is safe.; Which of match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos and the fixtures_league_* tables were actually MIGRATE is decided by wiki_mig.compare_report and to_regclass at run time. Only those tables went through this path; MERGE and SKIP tables kept main's existing access state.; Any later REVOKE or ENABLE ROW LEVEL SECURITY applied through the Supabase dashboard or an MCP migration outside this repository would close the exposure, and cannot be seen here.; Postgres 16 server binaries exist on the host (/usr/lib/postgresql/16/bin), but the approved OS-enforced execution facility (tools/sandbox.sh) runs only Node harnesses. No approved sandboxed way exists to start a disposable Postgres and observe pg_dump section placement and default-ACL inheritance. Such a local check would only confirm generic pg_dump behaviour, not the decisive deployment state.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-29-sql-wiki-migration-03-copy-tables-sh-pg",
+        "reviewed_paths": [
+          "db.js",
+          "docs/notifications.md",
+          "server.js",
+          "sources/onde-futebol/db.js",
+          "sources/onde-futebol/fixtures_fetcher.js",
+          "sql/fixtures-single-table/README.md",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/wiki-migration/03_copy_tables.sh",
+          "sql/wiki-migration/04_verify.sql",
+          "sql/wiki-migration/05_cleanup.sql",
+          "sql/wiki-migration/README.md"
+        ],
+        "invariant": "Phase 5 independent record verification of sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -4129,6 +4247,13 @@
           "verifier": "v3-29-sql-wiki-migration-03-copy-tables-sh-pg",
           "decision": "needs_validation",
           "record_fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+        }
+      },
+      "phase5": {
+        "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants": {
+          "verifier": "v5-29-sql-wiki-migration-03-copy-tables-sh-pg",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }

@@ -33,7 +33,7 @@
     "docs/ (read as context only)"
   ],
   "budget": 96,
-  "agents_spent": 84,
+  "agents_spent": 85,
   "execution_policy": "sandboxed-source-and-local-only",
   "sandbox_capability": "unshare -n -m (no network, ro bind mounts) + prlimit available as root; node v22 present; target node_modules and Python deps ABSENT and must not be installed, so most target code cannot execute",
   "selected_companions": [
@@ -85,7 +85,7 @@
     "post_wave_3_critic": 1,
     "final_clean_critic": 1,
     "phase3_verifiers": 31,
-    "phase5_verifiers": 29
+    "phase5_verifiers": 30
   },
   "coverage_loop": "complete: post-wave-3 critic and distinct final-clean critic both returned no accepted work",
   "phase": "phase5",
@@ -95,5 +95,8 @@
     "needs_validation": 15,
     "rejected": 0,
     "validators": "both PASS"
-  }
+  },
+  "budget_notes": [
+    "v5-30: fresh independent verifier for v5-01 material replacement (image-generator/app.py:preview:unbounded-canvas-size)"
+  ]
 }

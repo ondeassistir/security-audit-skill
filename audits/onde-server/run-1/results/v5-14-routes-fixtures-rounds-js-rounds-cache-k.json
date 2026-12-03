@@ -1,0 +1,126 @@
+{
+  "decision": "replace",
+  "reason": "Non-material wording correction only. The verdict, root cause, trace, payloads, observed result, impact score and severity are unchanged. Source matches every cited line (routes/fixtures-rounds.js:16,26,36-45,50,53-58,81-87,124; server.js:148 with no auth/limiter middleware; HANDOFF.md:58). The independent local runs (agents/v5-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-1.txt..check-3.txt) reproduced the 1-round result under PK, surrogate, and surrogate-plus-unique schemas. Correction: supabase-js upsert without onConflict resolves conflicts on the primary key only, so a non-PK unique (league_id, season) constraint does not give an overwrite. The ttl=0 overwrite then fails silently, but the cold path and the purge path still poison the row. In that case a ttl=0 full refetch does not restore the DB row (check-3: recover-ttl0-full left 61/2025 at 1 round). The conditions, description, owner-check instruction and impact recovery wording are corrected to match.",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "routes/fixtures-rounds.js:rounds-cache-key-ignores-current",
+    "title": "Anonymous current=true request replaces the shared rounds_cache row for a league/season with only the current round",
+    "description": "GET /fixtures-rounds is public. getCachedRounds keys its in-memory cache by league, season and current. The shared Supabase rounds_cache row, however, is read and written by league_id and season only. A request with current=true writes the one-round response into that league/season row. Two paths do this: a single request with ttl=0, or any request for a league/season that has no row yet. Later full-list requests that miss the memory cache read that row. That happens for a new memory key, on another instance, or after a restart or deploy. They get the current round instead of the whole list and keep it in memory for one year, with no upstream call. The other branch of the tested schema is a surrogate primary key with no unique (league_id, season) constraint. There the upsert adds a second row, and maybeSingle errors and falls through to a fresh fetch. An attacker can still get the same result: first call the anonymous DELETE /fixtures-rounds/admin/purge, which removes both the DB rows and the `<league>_<season>_all` memory entry, then send current=true&ttl=0. The reverse also holds: a current=true reader with no memory entry gets the full-list row. The impact is integrity of shared, publicly served rounds data. It lasts until the row is replaced with the full list. When (league_id, season) is the primary key, a ttl=0 refetch without current does that. Otherwise it takes a purge followed by a full-list request. Anyone can do either.",
+    "root_cause": "getCachedRounds builds the memory key from current (routes/fixtures-rounds.js:26), but the DB cache lookup filters only league_id and season (lines 36-41). The upsert (lines 53-58) stores the payload fetched with current (line 50 -> line 16) under that same league/season identity, with no current column and no check that current is unset. A DB hit is accepted with no freshness or shape check and is pinned in memory for ONE_YEAR_MS (lines 43-45).",
+    "intended_behavior": "The shared rounds_cache row for a league/season should hold only the full rounds list that full-list readers expect. Responses fetched with current should either be cached under a key that includes current or not be written to the shared row. Cache reads should not mix the two variants.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 148,
+        "scope": "app.use('/fixtures-rounds', fixturesRoundsRouter)",
+        "description": "The router is mounted with no authentication or rate-limit middleware, so anonymous internet callers can reach it."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fixtures-rounds.js",
+        "line": 65,
+        "scope": "router.get('/')",
+        "description": "league, season, current and ttl come straight from the anonymous query string. ttl === '0' sets forceFresh (line 69), which skips both cache reads."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fixtures-rounds.js",
+        "line": 50,
+        "scope": "getCachedRounds",
+        "description": "fetchRoundsFromAPI forwards current to API-Football (line 16), so the payload contains only the current round."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/fixtures-rounds.js",
+        "line": 53,
+        "scope": "getCachedRounds",
+        "description": "Upserts rounds_cache {league_id, season, payload, updated_at} with no current column. This is the same row that full-list readers select by league_id and season at lines 36-41."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 26,
+        "description": "The memory key includes current (`${league}_${season}_${current || 'all'}`), so a full-list reader misses the attacker's memory entry and falls through to the DB row."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 39,
+        "description": "The DB lookup filters only on league_id (line 39) and season (line 40), with maybeSingle and no current filter."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 43,
+        "description": "Any DB row is returned with no TTL or shape check and pinned in memory under the full-list key for ONE_YEAR_MS (lines 44-45, 30)."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 81,
+        "description": "DELETE /fixtures-rounds/admin/purge is reachable anonymously (no middleware at line 124 or server.js:148). It deletes the league/season rows and the _all memory entry (lines 86-87), so an attacker can force the next current=true write to be the only row whatever the table's key."
+      },
+      {
+        "file": "HANDOFF.md",
+        "line": 58,
+        "description": "The repository's handoff notes record full-list usage `GET /fixtures-rounds?league=71&season=2025` (no current). That is the reader that gets the wrong payload."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None. Anonymous HTTP GET (plus an anonymous DELETE to /fixtures-rounds/admin/purge when the table has no unique (league_id, season) key)."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "The deployed rounds_cache table must accept the upsert as written (league_id, season, payload, updated_at, with no onConflict, so PostgREST resolves conflicts on the primary key only). With a primary key on (league_id, season), the upsert overwrites an existing row. With a surrogate primary key, it inserts. If (league_id, season) also has a non-primary unique constraint, inserting over an existing row fails with a duplicate-key error that the code ignores. Under either surrogate-key variant the attacker first calls the anonymous purge, so the current=true insert becomes the only row. The real DDL is not in the repository. If upserts always fail, the DB cache never stores anything and this path does nothing."
+      },
+      {
+        "kind": "data_state",
+        "description": "The victim instance has no warm memory entry for `<league>_<season>_all`. Examples: a league/season not yet requested on that instance, another instance, a process restart or deploy, or an entry cleared by the anonymous purge."
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "API-Football returns a successful response for the current=true request (the server key is used)."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Unauthenticated internet client with no credentials, sending ordinary HTTP requests to the public API.",
+      "payloads": [
+        "GET /fixtures-rounds?league=39&season=2025&current=true&ttl=0",
+        "GET /fixtures-rounds?league=140&season=2025&current=true",
+        "DELETE /fixtures-rounds/admin/purge?league=61&season=2025"
+      ],
+      "instructions": [
+        "The local harness ran the real server.js routing in the parent sandbox, with API-Football stubbed: current=true returns ['Regular Season - 30'], otherwise 38 rounds. rounds_cache was emulated in memory under two schemas.",
+        "Unique (league_id, season) schema, agents/v3-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-1.txt: (a) cold league 140 with current=true and no ttl, then a plain full-list GET; (b) league 39 pre-seeded with the full 38-round row, then current=true&ttl=0, then a plain full-list GET.",
+        "Surrogate-id schema with no unique key, agents/v3-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-2.txt: league 61 pre-seeded with a full row, then current=true&ttl=0 (adds a second row; the full-list read errors and refetches correctly), then anonymous DELETE /fixtures-rounds/admin/purge?league=61&season=2025, then current=true&ttl=0, then a plain full-list GET twice.",
+        "Owner check, non-destructive, on a staging copy only: \\d rounds_cache to see the key, then repeat the sequence on a test league/season, and restore it with the purge followed by a plain GET without current. A ttl=0 refetch without current is enough only when (league_id, season) is the primary key."
+      ],
+      "observed_result": "check-1, unique schema: after GET ?league=140&season=2025&current=true, a plain GET ?league=140&season=2025 returned 1 round ('Regular Season - 30') instead of 38, from the DB row with no upstream call. A repeat was served from memory. With league 39 pre-seeded with 38 rounds, current=true&ttl=0 overwrote the row to 1 round, and the next plain GET returned 1 round with no upstream call. check-2, surrogate schema: current=true&ttl=0 alone added a second row, and the full-list read fell through to a correct 38-round fetch. After the anonymous DELETE /fixtures-rounds/admin/purge (200 {purged:true}) and current=true&ttl=0, the only row held 1 round. The next plain GET returned 1 round from the DB and the repeat was served from memory."
+    },
+    "remediation": {
+      "strategy": "Keep current-scoped responses out of the shared full-list row: skip the DB cache when current is set, or give rounds_cache a current dimension and use it in both the select and the upsert with an explicit onConflict. Separately, put authentication on /fixtures-rounds/admin/*.",
+      "code_changes": [
+        {
+          "file_name": "routes/fixtures-rounds.js",
+          "fixed_code": "async function getCachedRounds(league, season, current, forceFresh = false) {\n  const variant = current ? String(current) : 'all';\n  const key = `${league}_${season}_${variant}`;\n  const now = Date.now();\n  if (!forceFresh && memoryCache[key] && (now - memoryCache[key].ts < ONE_YEAR_MS)) {\n    return memoryCache[key].payload;\n  }\n  // Only the full rounds list is shared through the DB cache.\n  if (!forceFresh && variant === 'all') {\n    const { data } = await supabase\n      .from('rounds_cache')\n      .select('*')\n      .eq('league_id', league)\n      .eq('season', season)\n      .maybeSingle();\n    if (data) {\n      memoryCache[key] = { payload: data.payload, ts: now };\n      return data.payload;\n    }\n  }\n  const payload = await fetchRoundsFromAPI(league, season, current);\n  memoryCache[key] = { payload, ts: now };\n  if (variant === 'all') {\n    await supabase.from('rounds_cache').upsert({\n      league_id: league,\n      season,\n      payload,\n      updated_at: new Date().toISOString(),\n    }, { onConflict: 'league_id,season' });\n  }\n  return payload;\n}\n\n// and: router.use('/admin', requireBasicAuth, adminRouter);"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "One anonymous GET is enough, and no auth or limiter is present. Even normal client use of current=true on a cold league/season triggers it. Serving the wrong payload needs a memory-cache miss on the reading instance, which a restart, deploy, new instance or the anonymous purge provides."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Integrity of public, non-sensitive fixture-round listings for every reader of the affected league/season. It persists across restarts in the shared DB row and is pinned in memory for a year, but anyone can recover it with a purge followed by a full-list request, or with a single ttl=0 refetch without current when (league_id, season) is the primary key. No confidentiality, auth or cross-user data exposure."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Source shows the key mismatch directly. Bounded local runs through the real routing reproduced the wrong list under both a unique (league_id, season) schema and a surrogate-key schema (via the anonymous purge). The only unverified fact is the deployed table DDL, and the result holds whenever the upsert works at all."
+    }
+  }
+}

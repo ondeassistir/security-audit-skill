@@ -1,0 +1,14 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"schema":"surrogate_unique","step":"cold-current","method":"GET","url":"/fixtures-rounds?league=140&season=2025&current=true","status":200,"rounds":1,"upstream":1,"db":["select.eq.eq.maybeSingle","upsert"],"rows":["140/2025:1"]}
+{"schema":"surrogate_unique","step":"cold-full","method":"GET","url":"/fixtures-rounds?league=140&season=2025","status":200,"rounds":1,"upstream":0,"db":["select.eq.eq.maybeSingle"],"rows":["140/2025:1"]}
+{"schema":"surrogate_unique","step":"cold-full-repeat","method":"GET","url":"/fixtures-rounds?league=140&season=2025","status":200,"rounds":1,"upstream":0,"db":[],"rows":["140/2025:1"]}
+{"schema":"surrogate_unique","step":"warm-current-ttl0","method":"GET","url":"/fixtures-rounds?league=39&season=2025&current=true&ttl=0","status":200,"rounds":1,"upstream":1,"db":["upsert"],"rows":["140/2025:1","39/2025:38"]}
+{"schema":"surrogate_unique","step":"warm-full","method":"GET","url":"/fixtures-rounds?league=39&season=2025","status":200,"rounds":38,"upstream":0,"db":["select.eq.eq.maybeSingle"],"rows":["140/2025:1","39/2025:38"]}
+{"schema":"surrogate_unique","step":"purge","method":"DELETE","url":"/fixtures-rounds/admin/purge?league=61&season=2025","status":200,"rounds":{"purged":true,"league":"61","season":"2025"},"upstream":0,"db":["delete.eq.eq"],"rows":["140/2025:1","39/2025:38"]}
+{"schema":"surrogate_unique","step":"purge-current-ttl0","method":"GET","url":"/fixtures-rounds?league=61&season=2025&current=true&ttl=0","status":200,"rounds":1,"upstream":1,"db":["upsert"],"rows":["140/2025:1","39/2025:38","61/2025:1"]}
+{"schema":"surrogate_unique","step":"purge-full","method":"GET","url":"/fixtures-rounds?league=61&season=2025","status":200,"rounds":1,"upstream":0,"db":["select.eq.eq.maybeSingle"],"rows":["140/2025:1","39/2025:38","61/2025:1"]}
+{"schema":"surrogate_unique","step":"purge-full-repeat","method":"GET","url":"/fixtures-rounds?league=61&season=2025","status":200,"rounds":1,"upstream":0,"db":[],"rows":["140/2025:1","39/2025:38","61/2025:1"]}
+{"schema":"surrogate_unique","step":"recover-ttl0-full","method":"GET","url":"/fixtures-rounds?league=61&season=2025&ttl=0","status":200,"rounds":38,"upstream":1,"db":["upsert"],"rows":["140/2025:1","39/2025:38","61/2025:1"]}

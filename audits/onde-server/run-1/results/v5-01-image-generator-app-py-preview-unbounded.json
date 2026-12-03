@@ -1,0 +1,93 @@
+{
+  "decision": "replace",
+  "reason": "Treat this as material. The verdict, fingerprint, root cause, trace, impact framing and severity are unchanged, but the change adds a new local observed result and removes a blocker. Every cited source location was rechecked at e794c3a and matches: server.js:167 and :90, routes/social.js:832-858, services/image-generator.js:26/174-175/315/351, image-generator/app.py:144/354/386, matchday_summary.py:366/385/386/410 (MatchdaySummaryGenerator extends EnhancedSoccerImageGenerator), and soccer_image_generator.py:437/444/460/471. The ellipse count max(size)//10 and the cubic fill cost are correct. Flask>=3.1 app.run is threaded by default. previewImage does not forward a canvas size. Blocker 2 was not decisive: it could be answered locally without running any Python. In the parent sandbox, the harness replaced child_process.spawn with an inert stand-in and the fetch stub answered /health, so the real startImageGenerator/waitForFlask set the ready flag. Anonymous POST /api/social/summary-preview, dispatched through the real server.js chain, returned 200 with no Supabase call. The sidecar request body carried canvas_width/canvas_height 8000/8000 (numbers) and '20000'/'20000' (strings) unchanged, with background_url null (agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt). The replacement removes that blocker, adds the result as evidence, and drops the now-done Node step from the local plan. Blockers 1 and 3 remain decisive, so the verdict stays needs_validation.",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "image-generator/app.py:preview:unbounded-canvas-size",
+    "title": "Anonymous /api/social/summary-preview passes unbounded canvas dimensions to the shared Pillow sidecar",
+    "description": "POST /api/social/summary-preview has no authentication: server.js:167 mounts socialRouter with no middleware. A caller can supply a non-empty matches[] array, which skips the database lookup, along with canvas_width and canvas_height. Node forwards both values unchanged to the in-container Flask sidecar at /preview-summary; the only Node check is that both are truthy. This forwarding was observed locally through the real middleware chain. With no auth headers, the request returned 200, made no database call, and sent canvas_width/canvas_height 8000/8000, and '20000'/'20000' as strings, verbatim to the sidecar (agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt). Flask int()-casts the values with no upper bound and passes the size to MatchdaySummaryGenerator.render_preview. With no background_url, the base canvas comes from _create_beautiful_background(size). That function allocates Image.new('RGBA', size), draws about max(w,h)/10 filled ellipses at full canvas scale, so CPU grows roughly with the cube of the side length, then allocates a second full-size RGBA pattern buffer and composites the two. _render_page then allocates a full-size RGBA overlay, alpha-composites again and allocates a full-size RGB final buffer. Several w*h*4-byte buffers are alive at once: for 8000x8000 each RGBA buffer is about 256 MB. Node's 60 s AbortController only ends Node's wait. The Flask worker keeps rendering, and app.run uses Flask's default threaded server, so concurrent renders pile up. Possible shared effects: memory exhaustion or CPU monopolisation of the sidecar that also serves the admin's card and reel rendering, and an OOM kill that could reach the Node API in the same container. These depend on deployment memory limits and OOM topology that the source does not show. Corrections to the hunter's wording: /template-preview does not reach the unclamped size. previewImage (services/image-generator.js:351-359) does not forward canvas_width/canvas_height, and neither does /image/preview, which sits behind Basic Auth. The unclamped size at app.py:144 is reachable only by a direct request to the sidecar port, which binds 0.0.0.0:5001 and is a separate network-reachability fact. The 512 MB comment in services/reel.js describes the legacy Render instance, not the current Coolify container.",
+    "claimed_root_cause": "No upper bound or type check is applied to canvas_width/canvas_height anywhere on the summary-preview path: routes/social.js:832-858, services/image-generator.js:315 and image-generator/app.py:354. The caller-chosen size goes straight into Image.new and the ellipse loop in soccer_image_generator.py:437-460, and into the overlay and final buffers in matchday_summary.py:366 and :386. app.py:144 has the same unclamped pattern for /preview, but no Node route forwards a size to it.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 832,
+        "scope": "POST /api/social/summary-preview",
+        "description": "Anonymous handler (server.js:167 mounts socialRouter with no middleware). A non-empty req.body.matches is used as-is with no DB lookup. canvas_width and canvas_height are destructured from req.body with no validation and passed to previewSummary at line 857."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/image-generator.js",
+        "line": 315,
+        "scope": "previewSummary",
+        "description": "Forwards canvas_width/canvas_height verbatim to the Flask /preview-summary endpoint whenever both are truthy. postToFlask (line 175) aborts only Node's fetch after GENERATE_TIMEOUT_MS."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 354,
+        "scope": "preview_summary",
+        "description": "size = (int(width), int(height)) if width and height else None; no clamp. The size is passed to summary_generator.render_preview with background=body.get('background_url') or None."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/matchday_summary.py",
+        "line": 410,
+        "scope": "_summary_canvas",
+        "description": "_open_template(None) returns None, so this returns self._create_beautiful_background(size).convert('RGBA') at the caller's size."
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 437,
+        "scope": "_create_beautiful_background",
+        "description": "Image.new('RGBA', size) allocates w*h*4 bytes. The loop at line 444 draws max(size)//10 filled ellipses at full scale, a second full-size RGBA pattern buffer is allocated at line 460, and the two are alpha-composited."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/social.js",
+        "line": 857,
+        "description": "Local check agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt, run through the parent sandbox. child_process.spawn was replaced by an inert stand-in, so no Python ran, and the fetch stub answered /health. The real startImageGenerator/waitForFlask then set the ready flag. Anonymous POST /api/social/summary-preview, dispatched through the real server.js middleware with no headers and {matches:[{dummy}], canvas_width:8000, canvas_height:8000}, returned 200 with no Supabase call. The body sent to http://127.0.0.1:5001/preview-summary carried canvas_width=8000, canvas_height=8000 and background_url=null. String values '20000'/'20000' were also forwarded unchanged."
+      },
+      {
+        "file": "image-generator/matchday_summary.py",
+        "line": 366,
+        "description": "_render_page allocates a further full-size RGBA overlay. Line 385 alpha-composites it and line 386 allocates a full-size RGB final buffer, so several caller-sized buffers are alive at once."
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 26,
+        "description": "GENERATE_TIMEOUT_MS = 60_000 is used only by Node's AbortController (lines 174-175). Nothing cancels the running Python render."
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 386,
+        "description": "app.run(host='0.0.0.0', port=port, debug=False) uses the Flask development server, which is threaded by default (Flask>=3.1 per requirements), so concurrent oversized renders run in parallel in one process."
+      },
+      {
+        "file": "server.js",
+        "line": 90,
+        "description": "Only upstream bound is the 15 MB express.json body limit. It does not limit the numeric canvas size, and there is no route-level auth or rate limit on /api/social."
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 351,
+        "description": "previewImage (used by /api/social/template-preview and Basic-Auth /image/preview) does not forward canvas_width/canvas_height, so the unclamped size at app.py:144 is not reachable through Node. Only a direct request to the sidecar port could reach it. This narrows the hunter's sibling-path claim."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 15,
+        "description": "Source comment says the 512 MB instance hosting both Node and the Python generator is Render's (legacy render.yaml). The current Coolify container's memory limit is not visible in the repo (Dockerfile sets none)."
+      }
+    ],
+    "blockers": [
+      "The real growth of memory and CPU for render_preview at increasing caller sizes was not observed. Python target code cannot run through the approved sandbox runner, which runs only Node and lacks Flask/pytz. Running it on the host outside the runner is prohibited.",
+      "The shared impact depends on deployment facts outside the repository: the memory limit of the Coolify onde-server container (the Dockerfile sets none), whether the Node process and the Python child share one cgroup and OOM domain, which process the kernel OOM killer chooses, and Coolify's restart behaviour. Recovery inside the source is limited: services/image-generator.js restarts the sidecar at most 5 times per 60 s and then gives up."
+    ],
+    "validation_plan": {
+      "local": "In an isolated sandbox with no network, a read-only target, Python 3, Pillow>=11 and pytz installed, ulimit -v 2 GiB and a 60 s CPU limit: import image-generator/matchday_summary.py and call MatchdaySummaryGenerator().render_preview([one dummy match dict], '<tmp>/out.jpg', is_vertical=False, layout={}, size=(n, n), background=None) for n = 1000, 2000, 4000. Record peak RSS (resource.getrusage ru_maxrss) and wall time for each, and stop once the growth trend (memory roughly 4 bytes x n^2 x number of live buffers, CPU superlinear) is clear. Do not go beyond 4000. The Node side, verbatim forwarding of the anonymous route, is already observed in agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt.",
+      "deployment": "The owner reads the onde-server Coolify service's configured memory limit and confirms whether the Node process and the /opt/venv/bin/python3 app.py child share that one container cgroup. In staging only, the owner sends one /api/social/summary-preview request with a single dummy match, no background_url, and canvas_width=canvas_height=3000. They watch the sidecar's RSS (for example with docker stats or /proc/<pid>/status VmHWM) and its render time, and abort before the container approaches its limit. They also confirm that no reverse proxy or WAF in front of port 3000 requires authentication or rate-limits /api/social/*."
+    }
+  }
+}

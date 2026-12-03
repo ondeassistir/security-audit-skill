@@ -71,6 +71,11 @@ def main(vid, apply_material, parent_nonmaterial=False):
         if set(res) != {"decision", "reason", "record"} or not isinstance(res.get("record"), dict):
             malformed(vid, [f"replace keys {sorted(res)}"])
         rec = res["record"]
+        for n in range(1, 6):
+            rel = f"out/check-{n}.txt"
+            if os.path.lexists(f"{RUN}/agents/{vid}/scratch/{rel}") and not os.path.exists(f"{RUN}/agents/{vid}/artifacts/{rel}"):
+                p = subprocess.run(["python3", "-I", f"{RUN}/tools/promote.py", vid, rel], capture_output=True, text=True)
+                print(p.stdout.strip(), p.stderr.strip())
         tmp = f"{RUN}/verifiers/.schema-check.json"
         json.dump([rec], open(tmp, "w"))
         v = subprocess.run(["node", f"{SKILL}/validate-findings.cjs", tmp], capture_output=True, text=True)

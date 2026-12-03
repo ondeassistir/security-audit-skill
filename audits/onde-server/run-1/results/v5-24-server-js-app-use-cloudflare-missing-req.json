@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "server.js:app.use:/cloudflare:missing-requireBasicAuth"
+}

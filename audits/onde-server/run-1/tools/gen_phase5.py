@@ -22,6 +22,12 @@ CORE_RULES = re.search(r"#### Core validation rules.*?```text\n(.*?)\n```", HUNT
 ledger = json.load(open(f"{RUN}/coverage-ledger.json"))
 findings = {r["fingerprint"]: r for r in json.load(open(f"{RUN}/findings.json"))}
 
+PENDING = "--pending" in sys.argv
+if PENDING:
+    sys.argv.remove("--pending")
+    for f in os.listdir(f"{RUN}/verifiers/pending"):
+        pend = json.load(open(f"{RUN}/verifiers/pending/{f}"))
+        findings[pend["record"]["fingerprint"]] = dict(pend["record"], _pending=pend)
 plan_path = f"{RUN}/verifiers/phase5-plan.json"
 plan = json.load(open(plan_path)) if os.path.exists(plan_path) else {}
 want = sys.argv[1:] or [fp for fp in sorted(findings)
@@ -32,7 +38,8 @@ def slug(fp):
 
 n = len(plan)
 for fp in want:
-    rec = findings[fp]
+    rec = dict(findings[fp])
+    pend = rec.pop("_pending", None)
     n += 1
     vid = f"v5-{n:02d}-{slug(fp)}"[:64].rstrip("-")
     units = [u for u in ledger if fp in (u.get("result_fingerprints") or [])]
@@ -46,6 +53,12 @@ for fp in want:
         "perform its Phase 3 validation, and did not write this record. Check the structured record below against the "
         "current source with fresh eyes; do not rely on any hunter write-up.",
         "# Phase 5 contract (verbatim from VALIDATION-AND-REPORTING.md)\n\n" + P5,
+        (("# This is a proposed MATERIAL replacement\n\nAn earlier Phase 5 verifier (" + pend["from"] + ") proposed the record below "
+          "as a material replacement. Reason given: " + pend["reason"] + "\n\nFlagged material changes: " + "; ".join(pend["material"])
+          + "\n\nYou are the new independent verifier the contract requires: recheck the current source and independently "
+          "reproduce any decisive local result it cites (write your own harness in your scratch; you may read the proposer's "
+          "harness and artifact but must not rely on them). Return verified only if the replacement is correct as written.")
+         if pend else "Prior state: this is the final Phase 4 record."),
         f"# Final record under review (verdict: {rec['verdict']})\n\n```json\n"
         + json.dumps(rec, indent=2, ensure_ascii=False) + "\n```",
         "# Linked coverage-unit checks and artifact paths\n\nArtifact paths are relative to " + RUN
