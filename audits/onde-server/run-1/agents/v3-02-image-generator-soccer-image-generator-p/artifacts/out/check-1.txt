@@ -1,0 +1,64 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+[image-generator] spawning /nonexistent-python-for-v302 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+CASE ok /api/social/template-preview bg= "/app/sources/dummy-fixture.png" -> 200 {"image":"data:image/jpeg;base64,QUFBQQ=="}
+[image-generator] failed to spawn python process: spawn /nonexistent-python-for-v302 ENOENT
+[image-generator] spawning /nonexistent-python-for-v302 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+CASE ok /api/social/template-preview bg= "http://127.0.0.1:9999/internal-dummy" -> 200 {"image":"data:image/jpeg;base64,QUFBQQ=="}
+[image-generator] failed to spawn python process: spawn /nonexistent-python-for-v302 ENOENT
+[image-generator] spawning /nonexistent-python-for-v302 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+Template preview error: Error: cannot identify image file '/app/.env'
+    at postToFlask (file:///home/user/onde-server/services/image-generator.js:188:19)
+    at async file:///home/user/onde-server/routes/social.js:631:23
+    at async nextHandler (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:78:15)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async Function.dispatch (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:130:7) {
+  status: 502,
+  upstreamStatus: 500,
+  upstreamBody: { error: "cannot identify image file '/app/.env'" }
+}
+CASE err /api/social/template-preview bg= "/app/.env" -> 502 {"error":"cannot identify image file '/app/.env'"}
+[image-generator] failed to spawn python process: spawn /nonexistent-python-for-v302 ENOENT
+[image-generator] spawning /nonexistent-python-for-v302 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+CASE ok /api/social/summary-preview bg= "/app/sources/dummy-fixture.png" -> 200 {"image":"data:image/jpeg;base64,QUFBQQ==","page":1,"pages":1,"match_count":1}
+[image-generator] failed to spawn python process: spawn /nonexistent-python-for-v302 ENOENT
+[image-generator] spawning /nonexistent-python-for-v302 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+Summary preview error: Error: cannot identify image file '/app/package.json'
+    at postToFlask (file:///home/user/onde-server/services/image-generator.js:188:19)
+    at async file:///home/user/onde-server/routes/social.js:855:20
+    at async nextHandler (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:78:15)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async Function.dispatch (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:130:7) {
+  status: 502,
+  upstreamStatus: 500,
+  upstreamBody: { error: "cannot identify image file '/app/package.json'" }
+}
+CASE err /api/social/summary-preview bg= "/app/package.json" -> 502 {"error":"cannot identify image file '/app/package.json'"}
+SIDECAR_REQUEST http://127.0.0.1:5001/preview background_url= "/app/sources/dummy-fixture.png"
+SIDECAR_REQUEST http://127.0.0.1:5001/preview background_url= "http://127.0.0.1:9999/internal-dummy"
+SIDECAR_REQUEST http://127.0.0.1:5001/preview background_url= "/app/.env"
+SIDECAR_REQUEST http://127.0.0.1:5001/preview-summary background_url= "/app/sources/dummy-fixture.png"
+SIDECAR_REQUEST http://127.0.0.1:5001/preview-summary background_url= "/app/package.json"
+[image-generator] sending SIGTERM to Flask child
