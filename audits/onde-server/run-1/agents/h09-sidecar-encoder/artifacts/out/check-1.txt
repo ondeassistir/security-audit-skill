@@ -1,0 +1,15 @@
+server.js copy: only import specifier rewritten; bytes 11041 -> 11069
+[reel] ffmpeg binary: /usr/bin/ffmpeg
+[reel-encoder] listening on 8080
+[reel-encoder] REEL_ENCODER_TOKEN is unset — requests are unauthenticated
+A0 GET /reel-encoder/health -> {"status":200,"body":"{\"status\":\"ok\",\"busy\":false,\"features\":[\"single\",\"multi\",\"cover\"]}"}
+🎬 Encoding reel multi/day-2026-09-05 (3s)...
+  🎞  encoded 3s video [2.4s]
+  ☁️  uploaded to R2 [2.4s]
+🎬 Reel ready: https://pub.example.invalid/social-media/reels/multi/day-2026-09-05.mp4?v=1796267988144 (0.1 MB)
+A1 POST /reel-encoder/compose (no X-Reel-Token, apiFootballId=multi/day-2026-09-05) -> 200 {"video_url":"https://pub.example.invalid/social-media/reels/multi/day-2026-09-05.mp4?v=1796267988144","thumbnail_url":"https://pub.example.invalid/social-media/reels/multi/day-2026-09-05.jpg?v=1796267988144","duration":3,"cover_seconds":0,"size":88548,"image_source":null,"audio":null}
+A1 s3 calls: ["PutObjectCommand Key=social-media/reels/multi/day-2026-09-05.mp4 ContentType=video/mp4","PutObjectCommand Key=social-media/reels/multi/day-2026-09-05.jpg ContentType=image/jpeg"]
+[reel-encoder] listening on 8080
+B1 POST /compose token set, no header -> 401 {"error":"unauthorized"}
+B2 POST /compose token set, wrong header -> 401 {"error":"unauthorized"}
+B s3 calls: []

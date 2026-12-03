@@ -56,12 +56,104 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h09-sidecar-encoder",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      ".dockerignore",
+      "Dockerfile",
+      "docs/coolify-deploy.md",
+      "image-generator/app.py",
+      "image-generator/remote_config.py",
+      "image-generator/soccer_image_generator.py",
+      "reel-encoder/Dockerfile",
+      "reel-encoder/README.md",
+      "reel-encoder/server.js",
+      "reel-encoder/worker/index.js",
+      "render.yaml",
+      "routes/images.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h09-sidecar-encoder",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "POST /compose on the reel-encoder must reject a caller that does not present the shared X-Reel-Token before any encode or R2 write, including when REEL_ENCODER_TOKEN is unset or empty.",
+        "method": "local",
+        "result": "I loaded a verbatim copy of reel-encoder/server.js, changing only the './services/reel-compose.js' import to match the image's COPY layout. I called its captured http handler in the sandbox with a stub S3 client. With REEL_ENCODER_TOKEN unset, POST /reel-encoder/compose with no X-Reel-Token returned 200. It ran a real ffmpeg encode and issued PutObject for social-media/reels/multi/day-2026-09-05.mp4 and .jpg. The single-card path puts apiFootballId into the R2 key without sanitising it. With REEL_ENCODER_TOKEN=dummy-token, a request with no header and one with a wrong header each returned 401, with no S3 calls.",
+        "artifact": "agents/h09-sidecar-encoder/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h09-sidecar-encoder",
+        "reviewed_paths": [
+          "reel-encoder/Dockerfile",
+          "reel-encoder/README.md",
+          "reel-encoder/worker/index.js",
+          "docs/coolify-deploy.md",
+          "services/reel.js"
+        ],
+        "invariant": "The reel-encoder's public ingress must be protected by a token check that is always enforced, and the token must be required at every layer that fronts the encoder.",
+        "method": "source",
+        "result": "README.md:70 and :84 say the encoder is publicly routed at https://api.ondeassistir.tv/reel-encoder through Coolify's proxy, with no other guard ('nothing else guards this URL'). The retired Cloudflare Worker failed closed (worker/index.js:70,88 rejects when env.REEL_ENCODER_TOKEN is empty). The direct server that replaced it fails open (server.js:230). onde-server sends the header only when its own token is set (services/reel.js:394), so a deployment with both sides unset still works and shows no error. Whether production sets the token is a deployment fact the source cannot show."
+      },
+      {
+        "agent_id": "h09-sidecar-encoder",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "services/image-generator.js",
+          "Dockerfile",
+          "routes/social.js",
+          "routes/images.js",
+          "server.js"
+        ],
+        "invariant": "The unauthenticated Flask sidecar must not give a lower-trust network peer any capability beyond what the internet already has through onde-server.",
+        "method": "source",
+        "result": "app.py:386 binds 0.0.0.0 using the Werkzeug development server, with no authentication. Node always calls it on 127.0.0.1 (services/image-generator.js:22). The Dockerfile EXPOSEs only 3000, and the Coolify docs say not to expose 5001. A direct caller gets /preview with background_url (remote fetch or local Image.open), /generate, /generate-summary and /generate-cover. Anonymous internet callers already reach the same sidecar functions through /api/social/template-preview and /api/social/summary-preview, which have no middleware (routes/social.js:613,833; server.js:167). Direct reachability therefore adds no new capability. Recorded as hardening; the anonymous route itself belongs to the peer social-route units."
+      },
+      {
+        "agent_id": "h09-sidecar-encoder",
+        "reviewed_paths": [
+          "services/image-generator.js",
+          "image-generator/remote_config.py",
+          "image-generator/soccer_image_generator.py",
+          "image-generator/app.py"
+        ],
+        "invariant": "Secrets the sidecar inherits must not reach a caller-visible response, a caller-chosen host, process arguments or logs.",
+        "method": "source",
+        "result": "spawnFlask copies the whole parent environment except PORT into the child (services/image-generator.js:93-94). The Python code reads only SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and SUPABASE_KEY. It sends the service key only to f'{SUPABASE_URL}/rest/v1/...', which comes from env (remote_config.py:83-89). Logo and background fetches to caller URLs send only User-Agent and Accept headers (soccer_image_generator.py:890-895). Error responses return str(e) from Pillow or requests, which contain no headers or env. I found no disclosure path; the over-broad inheritance is hardening."
+      },
+      {
+        "agent_id": "h09-sidecar-encoder",
+        "reviewed_paths": [
+          "Dockerfile",
+          ".dockerignore",
+          "render.yaml"
+        ],
+        "invariant": "The image build context and runtime user must not move secrets or host capability across a boundary that a lower-trust input can reach.",
+        "method": "source",
+        "result": ".dockerignore excludes .git, .env and .env.*. Recon found only placeholders in the tree, and COPY . . adds no secret. Neither the main image nor the reel-encoder image sets USER, so node, Python and ffmpeg run as root inside the container. No privileged mode, host mount or socket is declared in the repo. Running as root is hardening with no reachable crossing that the source shows. render.yaml is legacy and was not treated as active."
+      }
+    ],
+    "result_fingerprints": [
+      "reel-encoder/server.js:authorised:token-fail-open"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "image-generator/app.py:386 runs Flask's development server bound to 0.0.0.0 with no authentication, although Node calls it only on 127.0.0.1. Bind to 127.0.0.1 so other containers on the Coolify network cannot reach it. Through the anonymous /api/social preview routes it currently grants no capability beyond what the internet already has.",
+        "services/image-generator.js:93 hands the Python child the whole parent environment (Firebase, R2, Anthropic, HTTP_PASS, API secrets), but the sidecar needs only SUPABASE_URL plus a Supabase key. Pass an explicit allowlist to limit the damage if the sidecar is ever compromised.",
+        "Neither Dockerfile nor reel-encoder/Dockerfile sets USER, so node, Python/Pillow and ffmpeg process caller-supplied media as root inside the container. Add a non-root USER.",
+        "reel-encoder/server.js:230 compares the token with ===, which is not constant-time; use crypto.timingSafeEqual on equal-length buffers.",
+        "reel-encoder/server.js:164-184 checks busy before buffering up to 64 MiB and sets it only after parsing. Concurrent authorised requests can all pass the check and run several ffmpeg encodes at once, against the one-at-a-time design. Set busy before readBody.",
+        "services/reel-compose.js:563 should run apiFootballId through sanitiseReelKey (or a strict numeric check) as the multi path does at line 663. Keys from the token holder would then also stay inside social-media/reels/."
+      ]
+    }
   },
   {
     "coverage_id": "melhores-momentos::outside%20run%20scope::melhores-momentos::ATTACK-CLASSES.md%23Wildcard",
