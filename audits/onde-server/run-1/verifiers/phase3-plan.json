@@ -27,5 +27,6 @@
   "v3-26-services-reel-js-resolveslideimages-unbo": "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
   "v3-27-services-reel-js-resolveslideimages-unre": "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
   "v3-28-services-youtube-js-match-videos-refresh": "services/youtube.js:match-videos-refresh-search-fanout",
-  "v3-29-sql-wiki-migration-03-copy-tables-sh-pg": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+  "v3-29-sql-wiki-migration-03-copy-tables-sh-pg": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+  "v3-30-onde-server-services-campaigns-js-execut": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
 }

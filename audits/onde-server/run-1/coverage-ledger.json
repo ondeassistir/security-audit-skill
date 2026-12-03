@@ -460,6 +460,36 @@
         "method": "local",
         "result": "needs_validation: The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (for example an upsert of app_user_activity.last_seen_at, or a first-heartbeat flag), whether it checks that the id exists, and whether passing both p_user_id and p_fcm_token binds or moves that token to the user.; How notif_audience_page and the inactive-journey selection read app_user_activity (inactiveForDays, activeWithinDays, require_heartbeat) is not source-visible here. The effect on which users get or are left out of pushes therefore cannot be traced end to end.; The route side is reproduced locally: anonymous 200 with the victim's p_user_id and a caller-chosen p_fcm_token forwarded to the RPC; the limiter keys on the caller-chosen id (21st call 429, another id 200); a missing RPC returns 202. See agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt, pending parent promotion. The database effect cannot be observed without the external migration.",
         "artifact": "agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-12-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "services/audience.js",
+          "services/push.js",
+          "workers/sport-notifications.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "source",
+        "result": "confirmed: Anonymous /register-fcm-token returned 201 'Token registered successfully', and B now had two token rows. Before the attack, /send-bulk for [B] called sendEachForMulticast with ['victim-device-token']. After it, the same call used ['victim-device-token','attacker-device-token']. The anonymous rebind of 'other-user-token' also returned 201 and moved that row from A to B (agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt).",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-12-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "services/audience.js",
+          "services/push.js",
+          "workers/sport-notifications.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "local",
+        "result": "confirmed: Anonymous /register-fcm-token returned 201 'Token registered successfully', and B now had two token rows. Before the attack, /send-bulk for [B] called sendEachForMulticast with ['victim-device-token']. After it, the same call used ['victim-device-token','attacker-device-token']. The anonymous rebind of 'other-user-token' also returned 201 and moved that row from A to B (agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt).",
+        "artifact": "agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -481,6 +511,11 @@
           "verifier": "v3-11-routes-fcm-js-app-heartbeat-anonymous-us",
           "decision": "needs_validation",
           "record_fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id"
+        },
+        "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": {
+          "verifier": "v3-12-routes-fcm-js-register-fcm-token-anonymo",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding"
         }
       }
     }
@@ -549,6 +584,7 @@
     "status": "candidate",
     "agent_id": "h05-public-proxies",
     "reviewed_paths": [
+      "HANDOFF.md",
       "middleware/auth.js",
       "routes/fixtures-rounds.js",
       "routes/fixtures.js",
@@ -615,6 +651,42 @@
         "method": "source",
         "result": "middleware/auth.js:158 defines rateLimit, but no route or app.use mounts it; a grep finds no other caller. The 400 ms throttle in services/api-football.js applies only to callers of that module (workers/live-sync.js), not to the routes, which call fetch or axios directly with the same API_FOOTBALL_KEY. The route traffic therefore shares the daily quota with the live-sync worker (workers/live-sync.js:7,36,119). The standings and rounds memoryCache objects (routes/standings.js:16, routes/fixtures-rounds.js:9) take keys from arbitrary caller strings and are never evicted, but an entry is added only after a successful upstream response, so their growth is limited by upstream calls (hardening). Also uncached per request: /leagues?id= (routes/leagues.js:150-153), the leaderboard fallback for untracked league and season pairs (routes/players.js:359), and /fixtures/{rounds,events,lineups,players,statistics,predictions,odds} (routes/fixtures.js:216-445).",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-14-routes-fixtures-rounds-js-rounds-cache-k",
+        "reviewed_paths": [
+          "HANDOFF.md",
+          "routes/fixtures-rounds.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/fixtures-rounds.js:rounds-cache-key-ignores-current",
+        "method": "source",
+        "result": "confirmed: check-1, unique schema: after GET ?league=140&season=2025&current=true, a plain GET ?league=140&season=2025 returned 1 round ('Regular Season - 30') instead of 38, from the DB row with no upstream call. A repeat was served from memory. With league 39 pre-seeded with 38 rounds, current=true&ttl=0 overwrote the row to 1 round, and the next plain GET returned 1 round with no upstream call. check-2, surrogate schema: current=true&ttl=0 alone added a second row, and the full-list read fell through to a correct 38-round fetch. After the anonymous DELETE /fixtures-rounds/admin/purge (200 {purged:true}) and current=true&ttl=0, the only row held 1 round. The next plain GET returned 1 round from the DB and the repeat was served from memory.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-14-routes-fixtures-rounds-js-rounds-cache-k",
+        "reviewed_paths": [
+          "HANDOFF.md",
+          "routes/fixtures-rounds.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fixtures-rounds.js:rounds-cache-key-ignores-current",
+        "method": "local",
+        "result": "confirmed: check-1, unique schema: after GET ?league=140&season=2025&current=true, a plain GET ?league=140&season=2025 returned 1 round ('Regular Season - 30') instead of 38, from the DB row with no upstream call. A repeat was served from memory. With league 39 pre-seeded with 38 rounds, current=true&ttl=0 overwrote the row to 1 round, and the next plain GET returned 1 round with no upstream call. check-2, surrogate schema: current=true&ttl=0 alone added a second row, and the full-list read fell through to a correct 38-round fetch. After the anonymous DELETE /fixtures-rounds/admin/purge (200 {purged:true}) and current=true&ttl=0, the only row held 1 round. The next plain GET returned 1 round from the DB and the repeat was served from memory.",
+        "artifact": "agents/v3-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-14-routes-fixtures-rounds-js-rounds-cache-k",
+        "reviewed_paths": [
+          "HANDOFF.md",
+          "routes/fixtures-rounds.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fixtures-rounds.js:rounds-cache-key-ignores-current",
+        "method": "local",
+        "result": "confirmed: check-1, unique schema: after GET ?league=140&season=2025&current=true, a plain GET ?league=140&season=2025 returned 1 round ('Regular Season - 30') instead of 38, from the DB row with no upstream call. A repeat was served from memory. With league 39 pre-seeded with 38 rounds, current=true&ttl=0 overwrote the row to 1 round, and the next plain GET returned 1 round with no upstream call. check-2, surrogate schema: current=true&ttl=0 alone added a second row, and the full-list read fell through to a correct 38-round fetch. After the anonymous DELETE /fixtures-rounds/admin/purge (200 {purged:true}) and current=true&ttl=0, the only row held 1 round. The next plain GET returned 1 round from the DB and the repeat was served from memory.",
+        "artifact": "agents/v3-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-2.txt"
       }
     ],
     "result_fingerprints": [
@@ -631,7 +703,14 @@
         "routes/standings.js:93 builds the API-Football URL with unencoded league and season, allowing extra query parameters on /standings. Use URL.searchParams as fixtures-rounds.js does, and validate both as integers before caching or upserting.",
         "routes/standings.js:16 and routes/fixtures-rounds.js:9 memoryCache objects use arbitrary caller strings as keys (up to the request-line size) and never evict entries. Growth is limited only by successful upstream calls. Validate integer league and season and use a bounded LRU.",
         "routes/videos.js:212 returns the process-wide youtubeService.quotaUsed counter to anonymous callers, and services/youtube.js:502 creates a cache row per arbitrary region string. Normalise regions to the allowed set before using them as a cache key."
-      ]
+      ],
+      "phase3": {
+        "routes/fixtures-rounds.js:rounds-cache-key-ignores-current": {
+          "verifier": "v3-14-routes-fixtures-rounds-js-rounds-cache-k",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/fixtures-rounds.js:rounds-cache-key-ignores-current"
+        }
+      }
     }
   },
   {
@@ -1261,6 +1340,32 @@
         "method": "source",
         "result": "needs_validation: The account-deletion mechanism used in production is not in this repository: no route, service or SQL here sets deleted_at or deletes users. With GoTrue's admin soft-delete (should_soft_delete), identities.provider_id is obfuscated, and with a hard delete the identities rows are removed by cascade. Either way the identity lookup at sql 02:46-48 would not match, and the flaw could not be reached. The issue is reachable only if deletion sets auth.users.deleted_at (or otherwise marks the account deleted) and leaves the original Google or Facebook identity row intact, for example through the admin panel, a direct SQL update, or a custom job. Which of these is used cannot be determined from source or local observation.; The local behaviour is already observed in the promoted hunter artifact agents/h07-own-auth/artifacts/out/check-1.txt, section B (lines 17-23), on an isolated Postgres 16 with a minimal auth.* stand-in schema. That run cannot show that real GoTrue-managed deletions leave identities in that state.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-06-own-auth-onde-auth-sign-in-email-link-to",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent verification of own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+        "method": "source",
+        "result": "confirmed: agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt. V1: the attacker's Discord sign-in created user e3171314-... with email victim@example.test and email_confirmed_at NULL. V2: the victim's Google sign-in returned the same user id (same as attacker: true), which now has identities discord:910000000000000001 and google:g-victim-9. email_confirmed_at is still NULL after the link. V3: the attacker's next Discord sign-in returned the same user. The attacker's GET /auth/user listed [discord mallory#0, google g-victim-9 'Victim Person'], and the victim's and attacker's access tokens carry the same sub. Controls: a verified->verified link joins the same user (intended). An unverified newcomer for an existing email is refused (database_error), not linked. With the lookup requiring email_confirmed_at and the unverified email not stored, attacker and victim got separate user ids.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-06-own-auth-onde-auth-sign-in-email-link-to",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent local reproduction for own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+        "method": "local",
+        "result": "confirmed: agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt. V1: the attacker's Discord sign-in created user e3171314-... with email victim@example.test and email_confirmed_at NULL. V2: the victim's Google sign-in returned the same user id (same as attacker: true), which now has identities discord:910000000000000001 and google:g-victim-9. email_confirmed_at is still NULL after the link. V3: the attacker's next Discord sign-in returned the same user. The attacker's GET /auth/user listed [discord mallory#0, google g-victim-9 'Victim Person'], and the victim's and attacker's access tokens carry the same sub. Controls: a verified->verified link joins the same user (intended). An unverified newcomer for an existing email is refused (database_error), not linked. With the lookup requiring email_confirmed_at and the unverified email not stored, attacker and victim got separate user ids.",
+        "artifact": "agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1283,6 +1388,11 @@
           "verifier": "v3-07-own-auth-onde-auth-sign-in-identity-bran",
           "decision": "needs_validation",
           "record_fingerprint": "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at"
+        },
+        "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account": {
+          "verifier": "v3-06-own-auth-onde-auth-sign-in-email-link-to",
+          "decision": "confirmed",
+          "record_fingerprint": "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account"
         }
       }
     }
@@ -1857,8 +1967,10 @@
     "status": "candidate",
     "agent_id": "h04-unauth-admin-routes",
     "reviewed_paths": [
+      "db.js",
       "routes/fixtures-rounds.js",
       "routes/fixtures.js",
+      "routes/social.js",
       "routes/standings.js",
       "server.js",
       "sources/onde-futebol/fixtures_rounds_router.js",
@@ -1896,6 +2008,36 @@
         "method": "local",
         "result": "Imported the real server.js in the sandbox and sent each request with no Authorization header. Every request returned 200. GET /admin/standings/cache returned the cache inventory. DELETE /admin/standings/purge/all ran standings_cache.delete().neq('league_id',-1) through supabase. DELETE /admin/standings/purge?league=39&season=2024 ran a targeted delete. POST /admin/standings/refresh made an API-Football fetch and a standings_cache upsert. GET /fixtures-rounds/admin/cache returned the inventory. DELETE /fixtures-rounds/admin/purge/all ran rounds_cache.delete().neq('league_id',-1). GET /fixtures/search-matches made an axios call with the server x-apisports-key. POST /fixtures/add-match made an axios call and matches.upsert({fixture,league}). POST /fixtures/refresh-match/1 ran matches.update({fixture,league}).eq('match_id','1').",
         "artifact": "agents/h04-unauth-admin-routes/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "v3-15-routes-fixtures-js-ensureadmin-no-op",
+        "reviewed_paths": [
+          "db.js",
+          "routes/fixtures.js",
+          "routes/social.js",
+          "server.js",
+          "sources/onde-futebol/fixtures_router.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/fixtures.js:ensureAdmin:no-op",
+        "method": "source",
+        "result": "needs_validation: The matches table DDL is not in the repository. Only sources/onde-futebol/database/migration_new_notification_events.sql:17 alters it, adding lineups_available_at. Source alone cannot show whether PostgREST accepts an upsert or update whose top-level keys are fixture, league, teams, goals and score. If any key is not a column, PostgREST rejects the whole request (PGRST204) and nothing is written. The upsert also has no match_id or onConflict, so required-column constraints cannot be determined from source.; Local sandbox evidence cannot settle this. In agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt, anonymous POST /fixtures/add-match and POST /fixtures/refresh-match/1 reached matches.upsert and matches.update with the nested payload and returned 200 {success:true}. They returned the same 200 {success:true} when the stubbed client returned a PGRST204 unknown-column error. So the HTTP response does not show whether a row was written, and the stub applies no schema.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-15-routes-fixtures-js-ensureadmin-no-op",
+        "reviewed_paths": [
+          "db.js",
+          "routes/fixtures.js",
+          "routes/social.js",
+          "server.js",
+          "sources/onde-futebol/fixtures_router.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fixtures.js:ensureAdmin:no-op",
+        "method": "local",
+        "result": "needs_validation: The matches table DDL is not in the repository. Only sources/onde-futebol/database/migration_new_notification_events.sql:17 alters it, adding lineups_available_at. Source alone cannot show whether PostgREST accepts an upsert or update whose top-level keys are fixture, league, teams, goals and score. If any key is not a column, PostgREST rejects the whole request (PGRST204) and nothing is written. The upsert also has no match_id or onConflict, so required-column constraints cannot be determined from source.; Local sandbox evidence cannot settle this. In agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt, anonymous POST /fixtures/add-match and POST /fixtures/refresh-match/1 reached matches.upsert and matches.update with the nested payload and returned 200 {success:true}. They returned the same 200 {success:true} when the stubbed client returned a PGRST204 unknown-column error. So the HTTP response does not show whether a row was written, and the stub applies no schema.",
+        "artifact": "agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1909,7 +2051,14 @@
         "routes/standings.js:93 puts league and season into the API-Football URL without encoding, and the cache keys and the standings_cache upsert use the raw strings. Today non-integer values only create junk keys or failed upserts. URLSearchParams plus integer validation would remove the ambiguity.",
         "The handlers in routes/fixtures.js:447-482 have no try/catch, so an upstream failure leaves the request hanging. The process survives because server.js:209 logs unhandled rejections. Wrap the handlers and return 502.",
         "GET /cloudflare/config (routes/cloudflare.js:22) reveals the account id prefix and the token length. Keep it behind the admin tier once the anonymous mount is removed."
-      ]
+      ],
+      "phase3": {
+        "routes/fixtures.js:ensureAdmin:no-op": {
+          "verifier": "v3-15-routes-fixtures-js-ensureadmin-no-op",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/fixtures.js:ensureAdmin:no-op"
+        }
+      }
     }
   },
   {
@@ -2498,6 +2647,34 @@
         "method": "source",
         "result": "returnTarget (services/own-auth.js:246-252) accepts only 'app' or exact OWN_AUTH_WEB_REDIRECTS entries. getJson never echoes the debug_token URL that carries appId|appSecret (services/own-auth.js:141-153). Ops log masking is reachable only after requireOpsAdmin, and that cache keys on the full token. The sidecar's inherited environment is owned by the CLOUD peer unit.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-13-routes-filmes-js-cachekey-unescaped-quer",
+        "reviewed_paths": [
+          "docs/filmes-api.md",
+          "routes/filmes.js",
+          "server.js",
+          "services/filmes/cache.js",
+          "services/filmes/params.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/filmes.js:cacheKey:unescaped-query-key-collision",
+        "method": "source",
+        "result": "confirmed: With real qs parsing (agents/v3-13-routes-filmes-js-cachekey-unescaped-quer/artifacts/out/check-1.txt), the crafted rails request parsed as {country:'br','limit=20&type':'movie'}. Its cacheKey was /filmes/v1/rails/trending?country=br&limit=20&type=movie, and it returned DUMMY-ALL-TYPES with limit 29 (no movie filter, default size). The honest request {country:'br',limit:'20',type:'movie'} produced the identical key. It received the same DUMMY-ALL-TYPES/limit 29 answer with no new DB call and Cache-Control public, max-age=300, s-maxage=600. The control honest request returned DUMMY-MOVIE-ONLY with limit 20. For search, the crafted request cached [] under /filmes/v1/search?country=br&limit=30&q=abc, and the honest q=abc request then received [] with no new DB call (the control returned DUMMY-SEARCH-abc). Negative: when the honest entry was cached first, the crafted request received the honest answer.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-13-routes-filmes-js-cachekey-unescaped-quer",
+        "reviewed_paths": [
+          "docs/filmes-api.md",
+          "routes/filmes.js",
+          "server.js",
+          "services/filmes/cache.js",
+          "services/filmes/params.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/filmes.js:cacheKey:unescaped-query-key-collision",
+        "method": "local",
+        "result": "confirmed: With real qs parsing (agents/v3-13-routes-filmes-js-cachekey-unescaped-quer/artifacts/out/check-1.txt), the crafted rails request parsed as {country:'br','limit=20&type':'movie'}. Its cacheKey was /filmes/v1/rails/trending?country=br&limit=20&type=movie, and it returned DUMMY-ALL-TYPES with limit 29 (no movie filter, default size). The honest request {country:'br',limit:'20',type:'movie'} produced the identical key. It received the same DUMMY-ALL-TYPES/limit 29 answer with no new DB call and Cache-Control public, max-age=300, s-maxage=600. The control honest request returned DUMMY-MOVIE-ONLY with limit 20. For search, the crafted request cached [] under /filmes/v1/search?country=br&limit=30&q=abc, and the honest q=abc request then received [] with no new DB call (the control returned DUMMY-SEARCH-abc). Negative: when the honest entry was cached first, the crafted request received the honest answer.",
+        "artifact": "agents/v3-13-routes-filmes-js-cachekey-unescaped-quer/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2514,7 +2691,14 @@
         "process.on('uncaughtException') (server.js:204-206) logs and continues, so the process keeps running in an undefined state after any unexpected throw.",
         "routes/tennis.js:19 falls back to VITE_TENNIS_API_KEY, and the legacy admin .env.example lists VITE_API_USER/VITE_API_PASS/VITE_API_FOOTBALL_KEY. The VITE_ prefix means these were bundled into browser JavaScript, so treat them as public and rotate them (a deployment fact, not source-verifiable).",
         "The dependency CVE status was not checked against an advisory database (network disallowed). The lockfile pins exact versions; run `npm audit` owner-side."
-      ]
+      ],
+      "phase3": {
+        "routes/filmes.js:cacheKey:unescaped-query-key-collision": {
+          "verifier": "v3-13-routes-filmes-js-cachekey-unescaped-quer",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/filmes.js:cacheKey:unescaped-query-key-collision"
+        }
+      }
     }
   },
   {

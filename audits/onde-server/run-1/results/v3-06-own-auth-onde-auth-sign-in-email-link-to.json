@@ -1,0 +1,155 @@
+{
+  "decision": "confirmed",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+    "title": "An account pre-registered with an unverified email captures a later verified sign-in for that email",
+    "description": "An attacker can sign in with Discord (verified:false) or with Google (email_verified:false) using an email address the provider has not verified. That sign-in creates an auth.users row holding the email, with email_confirmed_at = NULL. Later the real owner of the address signs in with a provider that asserts the email is verified. onde_auth_sign_in then finds the attacker's row by email equality alone and attaches the owner's identity to it. The attacker's own identity stays on the account, so both people sign in to the same user id. The attacker sees the owner's identities and profile metadata, and anything later stored under that user id: follows, subscriptions, FCM tokens, and any admin_users grant made to that id later. Linking into the account does not set email_confirmed_at, so the account keeps showing as unconfirmed.",
+    "root_cause": "In sql/own-auth/02_discord_and_supabase_sessions.sql, onde_auth_sign_in picks the account to link to with `lower(u.email) = v_email and u.deleted_at is null and not u.is_anonymous` (line 58). It never requires u.email_confirmed_at, so a verified identity can link into an account that has never proved it owns the email. The new-user branch (lines 65-77) also stores an unverified provider email in auth.users.email (line 72). GoTrue's baseline has RemoveUnconfirmedIdentities; nothing here strips the other identities from an unconfirmed account when a verified identity links in.",
+    "intended_behavior": "Email-based linking should attach a new identity only to an account that has proved it owns the email (email_confirmed_at is not null). An unverified provider email must never become a link target. Either do not store it in auth.users.email, or remove the unconfirmed account's other identities when a verified identity links in, as GoTrue does.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/own-auth.js",
+        "line": 106,
+        "scope": "GET /auth/discord/callback",
+        "description": "Anonymous attacker completes a Discord browser sign-in with their own Discord account. That account's email is set to the victim's address but is not verified. The router is mounted at /auth with no auth middleware (server.js:143)."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 204,
+        "scope": "verifyDiscord",
+        "description": "emailVerified = me.verified === true && !!email evaluates to false. The unverified email is still returned in the identity (line 203)."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 536,
+        "scope": "ownAuth.browserCallback",
+        "description": "signInUser(identity) calls onde_auth_sign_in with p_email set to the victim's address and p_email_verified = false (services/own-auth.js:421-428)."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 72,
+        "scope": "onde_auth_sign_in new-user insert",
+        "description": "The new auth.users row stores email = victim's address, with email_confirmed_at NULL. The attacker's Discord identity is inserted at line 88."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/own-auth.js",
+        "line": 79,
+        "scope": "POST /auth/google",
+        "description": "Later the victim signs in with Google. ownAuth.signIn (services/own-auth.js:446-447) verifies the ID token, which asserts email_verified=true for the same address, and calls signInUser."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 58,
+        "scope": "onde_auth_sign_in email lookup",
+        "description": "No identity exists yet for this Google sub, and the email is verified. The account to link to is chosen by email equality, deleted_at and is_anonymous only, with no email_confirmed_at check, so the attacker-created user is selected."
+      },
+      {
+        "kind": "sink",
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 88,
+        "scope": "onde_auth_sign_in identity insert",
+        "description": "The victim's Google identity is inserted with user_id = the attacker's account. The attacker's Discord identity stays, so both credentials produce access tokens for the same sub."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 58,
+        "description": "`where lower(u.email) = v_email and u.deleted_at is null and not u.is_anonymous`: does not require the target account's email to be confirmed."
+      },
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 72,
+        "description": "An unverified v_email is written to auth.users.email. email_confirmed_at is set only when p_email_verified is true."
+      },
+      {
+        "file": "services/own-auth.js",
+        "line": 203,
+        "description": "verifyDiscord keeps me.email whatever me.verified says. verifyGoogle (line 78) likewise keeps payload.email when email_verified is false."
+      },
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 80,
+        "description": "The link branch only appends the provider to raw_app_meta_data.providers. It neither confirms the email nor removes the unconfirmed account's other identities (no RemoveUnconfirmedIdentities equivalent)."
+      },
+      {
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 122,
+        "description": "The original definition has the same lookup predicate. 02 replaces it."
+      },
+      {
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 58,
+        "description": "onde_auth_user_json returns every identity on the user, including the provider_id and identity_data (name, email, avatar), to whoever holds a token for that user via GET /auth/user."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "The attacker needs only a Discord account, or a Google account, whose email is set to the victim's address but not verified. No onde credentials are needed."
+      },
+      {
+        "kind": "data_state",
+        "description": "No auth.users row with the victim's email exists yet; the victim registers after the attacker. If one already exists, the attacker's unverified sign-in fails on the unique email index (observed as database_error)."
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "The provider returns an unverified email together with a verified=false or email_verified=false flag. Discord's /users/@me exposes email and verified as separate fields, and the code explicitly handles both flags."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "Discord (DISCORD_CLIENT_ID/SECRET) or Google (GOOGLE_CLIENT_IDS) sign-in is configured, and sql/own-auth/02 is deployed."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "The victim later signs in for the first time with a provider that asserts a verified email for that address (Google, verified Discord, or Facebook)."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Anonymous internet user with a third-party account that carries the victim's email unverified, signing up before the victim does.",
+      "payloads": [
+        "Discord /users/@me fixture: {\"id\":\"910000000000000001\",\"username\":\"mallory\",\"discriminator\":\"0\",\"email\":\"Victim@Example.test\",\"verified\":false}",
+        "Google ID token claims (HS256 test key standing in for JWKS): {\"iss\":\"https://accounts.google.com\",\"aud\":\"dummy-google-client\",\"sub\":\"g-victim-9\",\"email\":\"victim@example.test\",\"email_verified\":true,\"name\":\"Victim Person\"}"
+      ],
+      "instructions": [
+        "Run inside the parent sandbox (tools/sandbox.sh): no network namespace route, read-only target, uid 65534. Start a throwaway Postgres 16 with its data dir in the sandbox tmpfs, listening only on an abstract unix socket in the private network namespace. Create a minimal auth.users/identities/sessions/refresh_tokens stand-in, including GoTrue's unique users_email_partial_key index. Load the real sql/own-auth/01_own_auth.sql, then 02_discord_and_supabase_sessions.sql.",
+        "Build ownAuth from the real services/own-auth.js, with rpc bridged to the SQL functions. Use the real verifyDiscord with a fetch stand-in that returns the Discord fixture, and the real verifyGoogle with an HS256 test key as jwks.",
+        "Run the attacker's Discord flow (browserStart -> browserCallback -> redeem). Then run signIn('google', token) as the victim. Then run the attacker's Discord flow again and auth.user(access_token).",
+        "Controls: a verified->verified link (should link); an unverified newcomer against an existing email (should not link); the proposed fix predicate applied to a scratch copy of the function in the same throwaway DB.",
+        "Output: agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt"
+      ],
+      "observed_result": "agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt. V1: the attacker's Discord sign-in created user e3171314-... with email victim@example.test and email_confirmed_at NULL. V2: the victim's Google sign-in returned the same user id (same as attacker: true), which now has identities discord:910000000000000001 and google:g-victim-9. email_confirmed_at is still NULL after the link. V3: the attacker's next Discord sign-in returned the same user. The attacker's GET /auth/user listed [discord mallory#0, google g-victim-9 'Victim Person'], and the victim's and attacker's access tokens carry the same sub. Controls: a verified->verified link joins the same user (intended). An unverified newcomer for an existing email is refused (database_error), not linked. With the lookup requiring email_confirmed_at and the unverified email not stored, attacker and victim got separate user ids."
+    },
+    "remediation": {
+      "strategy": "In onde_auth_sign_in, link only into accounts with a confirmed email: add `and u.email_confirmed_at is not null` to the lookup. Store v_email in auth.users.email for a new user only when p_email_verified is true. Both changes are needed: an unconfirmed row that keeps the email would otherwise make the verified owner's own insert fail on the unique email index. Alternatively, as GoTrue does, when a verified identity links into an unconfirmed account, delete that account's other identities and set email_confirmed_at. Clean up existing rows that have email set, email_confirmed_at null and only unverified identities. Regression test: an unverified Discord sign-in followed by a verified Google sign-in for the same email must yield two different user ids.",
+      "code_changes": [
+        {
+          "file_name": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "fixed_code": "    if v_email is not null and p_email_verified then\n      select u.id into v_user_id\n      from auth.users u\n      where lower(u.email) = v_email and u.email_confirmed_at is not null\n        and u.deleted_at is null and not u.is_anonymous\n      order by u.created_at\n      limit 1;\n    end if;\n    ...\n        '00000000-0000-0000-0000-000000000000', v_user_id, 'authenticated', 'authenticated',\n        case when p_email_verified then v_email end,               -- never store an unverified email\n        case when v_email is not null and p_email_verified then v_now end,"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "The attacker must target a specific email address before its owner registers, and the owner must later sign in with a verified-email provider. Setup is cheap and needs no privileges, but timing and targeting limit it."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "The attacker gets persistent, unnoticed shared access to the victim's onde account: the victim's identities and profile metadata, plus everything later stored under that user id (follows, subscriptions, FCM tokens, notification settings). If that id is later added to admin_users, the attacker also gets ops access. It does not reach other users' accounts."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced independently end to end through the real services/own-auth.js and the real SQL function on a local Postgres. The controls behave as source predicts, and the proposed fix separates the accounts. The remaining assumptions are the minimal auth.* stand-in schema (it has GoTrue's unique email index) and providers issuing unverified emails, which both verifiers explicitly anticipate."
+    }
+  }
+}

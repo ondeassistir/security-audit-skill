@@ -1,0 +1,27 @@
+schema true 
+load 01 true 
+load 02 true 
+
+=== V1. attacker Discord (verified:false) pre-registers victim email ===
+V1 user e3171314-7717-49d1-95bf-c747b41dfced db email|confirmed = victim@example.test|NULL
+V1 identities discord:910000000000000001
+
+=== V2. victim Google (email_verified:true) signs in later ===
+V2 victim user e3171314-7717-49d1-95bf-c747b41dfced  | same as attacker: true
+V2 identities on that user discord:910000000000000001,google:g-victim-9
+V2 db email|confirmed after link = victim@example.test|NULL
+
+=== V3. attacker signs in again with the same Discord account ===
+V3 attacker user e3171314-7717-49d1-95bf-c747b41dfced | same as victim: true
+V3 attacker GET /auth/user sub e3171314-7717-49d1-95bf-c747b41dfced identities [["discord","910000000000000001","mallory#0"],["google","g-victim-9","Victim Person"]]
+V3 access-token sub equal (victim vs attacker): true e3171314-7717-49d1-95bf-c747b41dfced
+
+=== C1. control: verified pre-existing account still links (intended behaviour) ===
+C1 verified->verified link same user: true
+
+=== C2. control: unverified newcomer does NOT link into an existing account ===
+C2 unverified newcomer user {"back":"ondeassistir://callback?own_error=database_error&provider=discord"} | linked into existing: false
+
+=== F. proposed fix predicate (email_confirmed_at is not null on lookup, unverified email not stored) applied to a scratch copy in this throwaway DB ===
+F load patched fn true
+F attacker 4a0d7c91-5707-485f-9708-68cb677cc4a4 victim e4217aeb-02ae-4d75-a1b9-378e4bb468e2 | separate accounts: true

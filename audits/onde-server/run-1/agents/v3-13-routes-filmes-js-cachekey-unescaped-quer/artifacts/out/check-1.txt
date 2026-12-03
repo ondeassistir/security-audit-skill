@@ -1,0 +1,32 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+query parser: real qs (Express 4 extended mode options)
+--- rails/trending ---
+control honest (other country): GET /filmes/v1/rails/trending?country=us&limit=20&type=movie
+  req.query={"country":"us","limit":"20","type":"movie"} cacheKey=/filmes/v1/rails/trending?country=us&limit=20&type=movie
+  status=200 cache-control=public, max-age=300, s-maxage=600 body=[{"id":"DUMMY-MOVIE-ONLY","limit":20}] newDbCall=true
+crafted: GET /filmes/v1/rails/trending?country=br&limit%3D20%26type=movie
+  req.query={"country":"br","limit=20&type":"movie"} cacheKey=/filmes/v1/rails/trending?country=br&limit=20&type=movie
+  status=200 cache-control=public, max-age=300, s-maxage=600 body=[{"id":"DUMMY-ALL-TYPES","limit":29}] newDbCall=true
+victim honest: GET /filmes/v1/rails/trending?country=br&limit=20&type=movie
+  req.query={"country":"br","limit":"20","type":"movie"} cacheKey=/filmes/v1/rails/trending?country=br&limit=20&type=movie
+  status=200 cache-control=public, max-age=300, s-maxage=600 body=[{"id":"DUMMY-ALL-TYPES","limit":29}] newDbCall=false
+--- search ---
+control honest (other country): GET /filmes/v1/search?country=us&limit=30&q=abc
+  req.query={"country":"us","limit":"30","q":"abc"} cacheKey=/filmes/v1/search?country=us&limit=30&q=abc
+  status=200 cache-control=public, max-age=120, s-maxage=300 body=[{"id":"DUMMY-SEARCH-abc"}] newDbCall=true
+crafted: GET /filmes/v1/search?country=br&limit%3D30%26q=abc
+  req.query={"country":"br","limit=30&q":"abc"} cacheKey=/filmes/v1/search?country=br&limit=30&q=abc
+  status=200 cache-control=public, max-age=120, s-maxage=300 body=[] newDbCall=false
+victim honest: GET /filmes/v1/search?country=br&limit=30&q=abc
+  req.query={"country":"br","limit":"30","q":"abc"} cacheKey=/filmes/v1/search?country=br&limit=30&q=abc
+  status=200 cache-control=public, max-age=120, s-maxage=300 body=[] newDbCall=false
+--- negative: same crafted shape after honest entry cached ---
+honest first: GET /filmes/v1/rails/trending?country=mx&limit=20&type=movie
+  req.query={"country":"mx","limit":"20","type":"movie"} cacheKey=/filmes/v1/rails/trending?country=mx&limit=20&type=movie
+  status=200 cache-control=public, max-age=300, s-maxage=600 body=[{"id":"DUMMY-MOVIE-ONLY","limit":20}] newDbCall=true
+crafted later: GET /filmes/v1/rails/trending?country=mx&limit%3D20%26type=movie
+  req.query={"country":"mx","limit=20&type":"movie"} cacheKey=/filmes/v1/rails/trending?country=mx&limit=20&type=movie
+  status=200 cache-control=public, max-age=300, s-maxage=600 body=[{"id":"DUMMY-MOVIE-ONLY","limit":20}] newDbCall=false

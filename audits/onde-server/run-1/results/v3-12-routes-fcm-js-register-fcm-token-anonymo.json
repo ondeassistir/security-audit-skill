@@ -1,0 +1,144 @@
+{
+  "decision": "confirmed",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+    "title": "Unauthenticated /register-fcm-token binds any device token to any user_id, so targeted pushes reach an attacker's device",
+    "description": "POST /register-fcm-token has no authentication. It upserts a user_fcm_tokens row, and both user_id and fcm_token come from the request body. The write goes through the service-role client, so RLS does not apply. An anonymous caller can therefore file their own device token under another user's id. Every path that picks recipients by user_id then also sends that user's notifications to the attacker's device. These paths are /send-bulk and campaign 'users' audiences (services/audience.js:230-275 table path) and the sport-notifications follower alerts (workers/sport-notifications.js:326). The upsert keys on fcm_token alone, so a caller who knows an existing token can also move it to a different user_id. The admin user lookup (routes/notifications-v2.js:364) shows the injected rows under the victim.",
+    "root_cause": "routes/fcm.js:177 registers the route with no requireUser or other middleware, and server.js:165 mounts it at '/' with no global auth. Line 179 takes user_id from req.body and treats it as the owner of the token row (186-199, upsert onConflict 'fcm_token'). The server never ties the token to a verified identity, even though requireUser (middleware/auth.js:72) exists and other routes, such as match-subscribe, bind rows to req.user.id.",
+    "intended_behavior": "A token should be bound only to the authenticated caller, using req.user.id from requireUser. App installs can get a JWT through anonymous users (is_anonymous in sql/own-auth). Rebinding a token that already belongs to a different user should require proof that the caller is that user.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/fcm.js",
+        "line": 177,
+        "scope": "router.post('/register-fcm-token'), mounted at '/' (server.js:165)",
+        "description": "Public route with no authentication middleware. server.js applies no global auth before line 165."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fcm.js",
+        "line": 179,
+        "scope": "register handler",
+        "description": "user_id, fcm_token and device_type are read from req.body and copied into the row (186-191)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fcm.js",
+        "line": 197,
+        "scope": "supabase.from('user_fcm_tokens').upsert(row, {onConflict:'fcm_token'})",
+        "description": "The service-role write stores the attacker's token under the victim's user_id. If the token already exists, it moves to that user_id."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fcm.js",
+        "line": 294,
+        "scope": "POST /send-bulk -> getTokensForUsers -> collectAudience({mode:'users'})",
+        "description": "An authorized user-targeted send resolves recipients from user_ids."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/audience.js",
+        "line": 272,
+        "scope": "tokensForUsers (table path)",
+        "description": "Recipient tokens are selected with .in('user_id', chunk) (line 275), so the attacker's row is included for the victim."
+      },
+      {
+        "kind": "sink",
+        "file": "services/push.js",
+        "line": 182,
+        "scope": "sendMessageToTokens",
+        "description": "admin.messaging().sendEachForMulticast sends the victim-targeted notification to the attacker's token."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/fcm.js",
+        "line": 175,
+        "description": "Comment 'Public endpoint — upsert FCM token for a user.' The route has no auth by design."
+      },
+      {
+        "file": "routes/fcm.js",
+        "line": 199,
+        "description": "onConflict: 'fcm_token'. The owner user_id is overwritten from the caller's body."
+      },
+      {
+        "file": "services/audience.js",
+        "line": 275,
+        "description": ".in('user_id', chunk) selects every token filed under the target user."
+      },
+      {
+        "file": "workers/sport-notifications.js",
+        "line": 326,
+        "description": "Follower alerts also select user_fcm_tokens by user_id."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 72,
+        "description": "requireUser exists and sets req.user from verified token claims, but the register route does not use it."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 364,
+        "description": "Admin user lookup lists user_fcm_tokens by user_id, so injected rows show under the victim."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None. The route is anonymous."
+      },
+      {
+        "kind": "data_state",
+        "description": "The attacker knows the victim's user UUID. The victim later receives a user-targeted or follow-based notification (/send-bulk, a campaign with a 'users' audience, or a sport-notifications follower alert)."
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "Delivery to the attacker's handset depends on FCM accepting a valid attacker token for the same Firebase project. Locally, only the server-side send list was observed."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "The local run used the source-visible table fallback (notif_audience_page missing). The notif_audience_page SQL is not in this repository, but the sport-notifications worker selects by user_id independently of it."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "An unauthenticated internet client with their own app install (FCM token) who knows a victim's user UUID.",
+      "payloads": [
+        "POST /register-fcm-token {\"user_id\":\"22222222-2222-4222-8222-222222222222\",\"fcm_token\":\"attacker-device-token\",\"device_type\":\"android\"} with no Authorization header"
+      ],
+      "instructions": [
+        "In sandbox.sh with dummy env (dummy Supabase, Basic and Firebase values), import the real server.js. Use an in-memory user_fcm_tokens with {user_id:B, fcm_token:'victim-device-token'} and {user_id:A, fcm_token:'other-user-token'}. notif_audience_page returns PGRST202, so the table fallback runs.",
+        "Controls: POST /register-fcm-token with missing fields returns 400, and /send-bulk without credentials returns 401.",
+        "Baseline: POST /send-bulk with dummy Basic credentials and user_ids [B] sends to ['victim-device-token'] only.",
+        "Send the payload with no headers, then repeat the same /send-bulk.",
+        "Rebind: anonymous POST /register-fcm-token {user_id:B, fcm_token:'other-user-token'}.",
+        "Output: agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt"
+      ],
+      "observed_result": "Anonymous /register-fcm-token returned 201 'Token registered successfully', and B now had two token rows. Before the attack, /send-bulk for [B] called sendEachForMulticast with ['victim-device-token']. After it, the same call used ['victim-device-token','attacker-device-token']. The anonymous rebind of 'other-user-token' also returned 201 and moved that row from A to B (agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt)."
+    },
+    "remediation": {
+      "strategy": "Require requireUser on /register-fcm-token and take user_id from req.user.id. Reject a body user_id that differs. Do not let the upsert move a token that is already bound to a different user unless the caller is that user. Scope /unregister-token/:token to req.user.id in the same way.",
+      "code_changes": [
+        {
+          "file_name": "routes/fcm.js",
+          "fixed_code": "import { requireAdminOrApiKey, requireUser } from '../middleware/auth.js';\n\nrouter.post('/register-fcm-token', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  const { fcm_token, device_type, language } = req.body || {};\n  if (req.body?.user_id && req.body.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  if (!fcm_token || !device_type) return res.status(400).json({ error: 'Missing required fields: fcm_token, device_type' });\n  // ...build row with user_id from the verified token; upsert unchanged\n});\n\nrouter.delete('/unregister-token/:token', requireUser, async (req, res) => {\n  // ...delete().eq('fcm_token', req.params.token).eq('user_id', req.user.id)\n});"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "The route is anonymous, but the attacker needs the victim's user UUID, and no reviewed public route exposes user ids."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "The attacker receives copies of the victim's targeted pushes, which are mostly sports alerts and campaign text, and can attach rows to the victim's account. Moving another user's token requires knowing that secret-like token value."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Source lineage is complete from the anonymous route to the send list, with no auth layer in between. The result was reproduced independently through the real route, audience fallback and push service, with positive and negative controls. Only handset delivery by FCM was outside the local check."
+    }
+  }
+}

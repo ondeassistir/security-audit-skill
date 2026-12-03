@@ -23,6 +23,15 @@ def main(vid):
         errs.append(f"decision/verdict mismatch {dec} {rec.get('verdict')}")
     if not FP.match(rec.get("fingerprint", "")):
         errs.append("bad fingerprint")
+    if not errs:
+        tmp = f"{RUN}/verifiers/.schema-check.json"
+        os.makedirs(f"{RUN}/verifiers", exist_ok=True)
+        json.dump([rec], open(tmp, "w"))
+        v = subprocess.run(["node", "/home/user/security-audit-skill/skills/security-audit/validate-findings.cjs", tmp],
+                           capture_output=True, text=True)
+        os.remove(tmp)
+        if v.returncode != 0:
+            errs.append("schema: " + (v.stdout + v.stderr).strip()[-800:])
     if errs:
         print("MALFORMED — discard and re-run with a fresh verifier:", errs)
         os.makedirs(f"{RUN}/results/rejected", exist_ok=True)

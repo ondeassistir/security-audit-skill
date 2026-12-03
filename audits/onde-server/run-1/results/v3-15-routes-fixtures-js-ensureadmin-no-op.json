@@ -1,0 +1,85 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "routes/fixtures.js:ensureAdmin:no-op",
+    "title": "No-op ensureAdmin lets anonymous callers attempt service-role inserts and overwrites of rows in the matches table",
+    "description": "routes/fixtures.js defines ensureAdmin as a pass-through (line 35), so POST /fixtures/add-match, POST /fixtures/refresh-match/:match_id and GET /fixtures/search-matches accept anonymous requests. server.js:145 mounts the fixtures router with no auth middleware, and only cors and express.json run before it. add-match takes a caller-chosen api_football_id, fetches that fixture from API-Football with the server key, and passes the result to supabase.from('matches').upsert() through the service-role client (db.js:8). refresh-match looks up an existing row by match_id, re-fetches its fixture, and calls supabase.from('matches').update(...).eq('match_id', ...). The caller chooses only the fixture id or the match_id. The data written comes from API-Football, not from the caller. transformFixture is an identity placeholder (line 36), so the object sent to PostgREST keeps API-Football's nested shape {fixture, league, teams, goals, score}. Every other source-visible reader and writer of matches uses flat columns: api_football_id, match_status, home_team, away_team, kickoff, league_id and league. Of the five nested keys, only `league` appears anywhere in the source as a matches column. Both handlers ignore the {error} returned by supabase and always answer 200 {success:true}, so a success response does not show that a row was written. Whether anonymous callers can actually create or overwrite matches rows depends on whether the deployed matches schema accepts these keys. If it does, the rows feed public listings and the push-notification and live-sync workers. search-matches by itself only repeats the anonymous API-Football proxying that GET /fixtures already offers, so it adds no new boundary crossing. The same no-op ensureAdmin is copied from the legacy baseline sources/onde-futebol/fixtures_router.js:47, so these routes were never protected.",
+    "claimed_root_cause": "routes/fixtures.js:35 implements ensureAdmin as (req, res, next) => next(). The admin-only match routes at lines 447, 462 and 473 therefore run for anonymous callers and reach service-role update and upsert calls on the matches table (lines 457 and 480). The write payload is the unmodified API-Football fixture object, because transformFixture at line 36 is an identity function.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 145,
+        "scope": "app.use('/fixtures', fixturesRouter)",
+        "description": "The fixtures router is mounted for anonymous internet callers with no auth middleware. Only cors (line 59) and express.json (line 90) run before it."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fixtures.js",
+        "line": 35,
+        "scope": "ensureAdmin",
+        "description": "The placeholder middleware always calls next(), so the routes guarded by it perform no authentication or authorization check."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fixtures.js",
+        "line": 475,
+        "scope": "router.post('/add-match')",
+        "description": "The caller-chosen api_football_id from req.body is fetched from API-Football with the server x-apisports-key. transformFixture (identity) returns the nested upstream object unchanged."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/fixtures.js",
+        "line": 480,
+        "scope": "supabase.from('matches').upsert(matchData)",
+        "description": "The nested upstream fixture object is sent as an upsert to matches through the service-role client on behalf of an anonymous caller. The returned error is ignored and the handler always responds {success:true}."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/fixtures.js",
+        "line": 35,
+        "description": "const ensureAdmin = (req, res, next) => next(); is a no-op guard on refresh-match (line 447), search-matches (line 462) and add-match (line 473)."
+      },
+      {
+        "file": "routes/fixtures.js",
+        "line": 36,
+        "description": "const transformFixture = (fixture) => fixture; so the raw API-Football shape {fixture, league, teams, goals, score} is the write payload."
+      },
+      {
+        "file": "routes/fixtures.js",
+        "line": 457,
+        "description": "refresh-match: await supabase.from('matches').update(updatedMatch).eq('match_id', match_id); the error is ignored and the response is always {success:true}."
+      },
+      {
+        "file": "db.js",
+        "line": 8,
+        "description": "The shared supabase client is created with SUPABASE_SERVICE_KEY, so RLS does not restrict these writes."
+      },
+      {
+        "file": "workers/live-sync.js",
+        "line": 168,
+        "description": "The live-sync worker upserts flat rows into matches with onConflict 'api_football_id', using columns such as match_status, live_events and league_round."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 189,
+        "description": "A reader selects the flat matches columns api_football_id, home_team, away_team, league, kickoff, match_status, league_round_translated, league_id and broadcasts. No source names fixture, teams, goals or score as matches columns."
+      },
+      {
+        "file": "sources/onde-futebol/fixtures_router.js",
+        "line": 47,
+        "description": "The legacy baseline has the identical no-op ensureAdmin, so these routes were never protected in the predecessor either."
+      }
+    ],
+    "blockers": [
+      "The matches table DDL is not in the repository. Only sources/onde-futebol/database/migration_new_notification_events.sql:17 alters it, adding lineups_available_at. Source alone cannot show whether PostgREST accepts an upsert or update whose top-level keys are fixture, league, teams, goals and score. If any key is not a column, PostgREST rejects the whole request (PGRST204) and nothing is written. The upsert also has no match_id or onConflict, so required-column constraints cannot be determined from source.",
+      "Local sandbox evidence cannot settle this. In agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt, anonymous POST /fixtures/add-match and POST /fixtures/refresh-match/1 reached matches.upsert and matches.update with the nested payload and returned 200 {success:true}. They returned the same 200 {success:true} when the stubbed client returned a PGRST204 unknown-column error. So the HTTP response does not show whether a row was written, and the stub applies no schema."
+    ],
+    "validation_plan": {
+      "local": "With the owner's exported DDL for public.matches (columns, NOT NULL constraints, primary key), start a throwaway local Postgres plus PostgREST on a loopback-only network. Then send the exact recorded bodies from agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt. First, POST /matches with Prefer: resolution=merge-duplicates and body {\"fixture\":{...},\"league\":{...},\"teams\":{...},\"goals\":{...},\"score\":{...}}. Second, PATCH /matches?match_id=eq.1 with the same body against a seeded dummy row. Record whether each is rejected (PGRST204 unknown column, or a NOT NULL violation) or applied, and if applied, which columns changed. Use only dummy rows and discard the database afterwards.",
+      "deployment": "The owner checks the definition of public.matches (Supabase dashboard > Table editor > matches, or information_schema.columns) for columns named fixture, teams, goals or score, and for the type of league. They also check whether match_id has a default. If all five keys are columns and the required columns are satisfiable, anonymous callers can insert rows for arbitrary API-Football fixtures and overwrite those columns on existing rows. Without sending any requests, the owner can also review PostgREST/API logs for POST or PATCH on matches originating from the server around anonymous POST /fixtures/add-match or /fixtures/refresh-match calls, and see whether they returned 2xx or 4xx. Whatever the schema shows, the source fix is the same: replace ensureAdmin with the existing admin middleware (requireBasicAuth or the ops-admin check) and check the supabase {error} before responding."
+    }
+  }
+}
