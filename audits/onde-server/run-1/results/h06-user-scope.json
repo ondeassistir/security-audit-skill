@@ -1,0 +1,380 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Ffcm.js%23token%20and%20heartbeat%20routes%3B%20routes%2Fnotifications.js%23subscription%20routes::middleware%2Fauth.js%23requireUser%20and%20req.user.id%20binding::routes%2Ffcm.js%2Broutes%2Fnotifications.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Missing%20tenant%20or%20owner%20enforcement",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "routes/notifications.js",
+        "routes/fcm.js",
+        "middleware/auth.js",
+        "services/own-auth.js",
+        "server.js",
+        "services/audience.js",
+        "services/push.js",
+        "services/firebase.js",
+        "workers/sport-notifications.js",
+        "routes/notifications-v2.js",
+        "sql/own-auth/01_own_auth.sql",
+        "sql/own-auth/02_discord_and_supabase_sessions.sql"
+      ],
+      "checks": [
+        {
+          "agent_id": "h06-user-scope",
+          "reviewed_paths": [
+            "routes/notifications.js",
+            "middleware/auth.js",
+            "services/own-auth.js",
+            "server.js"
+          ],
+          "invariant": "Every requireUser-protected subscription route (/notifications/subscribe POST and DELETE, /notifications/subscriptions, /notifications/match-subscribe POST and DELETE, /notifications/match-subscriptions) binds the row owner to req.user.id (the verified token sub) and never to a body or query user_id.",
+          "method": "source",
+          "result": "The match-subscribe routes bind correctly: routes/notifications.js:462, 497 and 525 use req.user.id. The team-subscription routes authenticate only. POST /subscribe (359, 369), DELETE /subscribe (395, 405) and GET /subscriptions (424, 434) take user_id from req.body or req.query and send it to the service-role client unchanged. There is no comparison with req.user.id, and RLS does not apply (db.js uses the service role). middleware/auth.js:86 sets req.user.id from claims.sub, but these three handlers never read it.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h06-user-scope",
+          "reviewed_paths": [
+            "routes/fcm.js",
+            "services/audience.js",
+            "services/push.js",
+            "services/firebase.js",
+            "workers/sport-notifications.js",
+            "routes/notifications-v2.js",
+            "server.js"
+          ],
+          "invariant": "Binding an FCM token to a user_id, deleting a token, and recording a user's activity require that the caller is that user.",
+          "method": "source",
+          "result": "server.js:165 mounts fcmRouter at '/'. POST /register-fcm-token (routes/fcm.js:177) has no middleware. It upserts {user_id, fcm_token} from the body with onConflict fcm_token (197-199), so any caller can attach a token to any user_id, or move a known token to another user. Tokens are selected by user_id in services/audience.js:268-275 (users and segment audiences used by /send-bulk at routes/fcm.js:294 and by campaigns) and in workers/sport-notifications.js:326 (follower alerts). POST /app/heartbeat (380) is also anonymous and passes the caller's user_id to rpc notif_touch_activity (389-394). That function is not in this repository. DELETE /unregister-token/:token (221) is anonymous but needs the secret-like token value.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h06-user-scope",
+          "reviewed_paths": [
+            "routes/notifications.js",
+            "routes/fcm.js",
+            "middleware/auth.js",
+            "services/audience.js",
+            "services/push.js"
+          ],
+          "invariant": "A local test with two dummy users: user A's token must not read or change user B's follows, an unauthenticated caller must not bind a device to user B, and an anonymous heartbeat must not run with user B's id.",
+          "method": "local",
+          "result": "Run with sandbox.sh and dummy env (dummy JWT secret, Basic and Firebase values), the real server.js routes, and an in-memory supabase result model. With no token, GET /notifications/subscriptions returns 401. With attacker A's token: GET ?user_id=B returns 200 with B's follow row; POST /subscribe {user_id:B, team_id:'999'} returns 201 and upserts a row for B; DELETE /subscribe {user_id:B, team_id:'127'} returns 200 and deletes B's row. On match-subscribe, a body user_id of B is ignored and the row is written for A. Unauthenticated POST /register-fcm-token {user_id:B, fcm_token:'attacker-device-token'} returns 201. A later Basic-Auth /send-bulk with user_ids [B] called sendEachForMulticast with tokens ['victim-device-token','attacker-device-token']. Anonymous /app/heartbeat {user_id:B} returns 200 and calls rpc notif_touch_activity with p_user_id B.",
+          "artifact": "agents/h06-user-scope/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "routes/notifications.js:team-subscription-user-id-from-request",
+        "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "routes/fcm.js:app-heartbeat-anonymous-user-id"
+      ],
+      "unresolved": [
+        "The body of SQL function notif_touch_activity, and of the notif_audience_page journey logic that reads app_user_activity, is not in this repository. services/audience.js:157 points to the onde-futebol-admin migration. So the stored effect of a forged /app/heartbeat for another user_id is not source-visible."
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "routes/notifications.js:team-subscription-user-id-from-request",
+      "title": "Team-subscription routes authenticate the user but act on a caller-supplied user_id (cross-user read, add and delete of follows)",
+      "description": "POST /notifications/subscribe, DELETE /notifications/subscribe and GET /notifications/subscriptions are protected by requireUser, but the handlers take user_id from req.body or req.query, not from req.user.id. They run the query through the service-role Supabase client, where RLS does not apply. Any signed-in app user (sign-in is self-service via Google, Facebook or Discord) can list, add or remove the team follows (user_followed_teams) of any other user whose UUID they know. Follows drive which team-alert pushes a user gets (services/audience.js:238 and the sport-notifications worker), so the attacker can also change what another user is notified about. The sibling match-subscribe routes in the same file bind correctly to req.user.id.",
+      "root_cause": "routes/notifications.js:359, 395 and 424 destructure user_id from the request body or query and use it as the owner filter or value (369, 405, 434). They never compare it with req.user.id, which requireUser (middleware/auth.js:86) set from the verified token's sub. The service-role client (db.js) means no database layer enforces ownership.",
+      "intended_behavior": "Like /notifications/match-subscribe (routes/notifications.js:462, 497, 525), the team-subscription routes should use req.user.id as the only owner identity. A signed-in user can then only read or change their own user_followed_teams rows.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 163,
+          "scope": "app.use('/notifications', notificationsRouter)",
+          "description": "The notifications router is mounted with no router-level authentication. Each route adds its own middleware."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 86,
+          "scope": "requireUser",
+          "description": "Verifies the HS256 access token and sets req.user from claims. Authentication only; it does not check per-resource ownership."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/notifications.js",
+          "line": 359,
+          "scope": "router.post('/subscribe')",
+          "description": "user_id is taken from req.body (395 for DELETE; 424 takes it from req.query for GET) and is never compared with req.user.id."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/notifications.js",
+          "line": 366,
+          "scope": "supabase.from('user_followed_teams').upsert / .delete().eq('user_id') / .select().eq('user_id')",
+          "description": "The service-role client writes, deletes (402-406) or reads (431-435) rows of the user named by the caller."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/notifications.js",
+          "line": 359,
+          "description": "const { user_id, team_id } = req.body; - the owner comes from the request body."
+        },
+        {
+          "file": "routes/notifications.js",
+          "line": 405,
+          "description": ".eq('user_id', user_id) on DELETE uses the body user_id."
+        },
+        {
+          "file": "routes/notifications.js",
+          "line": 424,
+          "description": "const { user_id } = req.query; the GET lists any user's follows."
+        },
+        {
+          "file": "routes/notifications.js",
+          "line": 462,
+          "description": "Sibling match-subscribe uses const user_id = req.user.id; this is the intended pattern, and the team routes omit it."
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 86,
+          "description": "req.user = userFromClaims(await verifyAccessToken(token)); id = claims.sub (services/own-auth.js:371)."
+        },
+        {
+          "file": "services/audience.js",
+          "line": 238,
+          "description": "user_followed_teams decides team-follower push audiences, so changing another user's follows changes what notifications they get."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "The attacker holds any valid app access token. Sign-in is self-service through /auth (Google, Facebook or Discord)."
+        },
+        {
+          "kind": "data_state",
+          "description": "The attacker knows the victim's user UUID. No public route reviewed here exposes user ids, so it must come from elsewhere."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "A signed-in app user with their own access token who knows another user's UUID.",
+        "payloads": [
+          "GET /notifications/subscriptions?user_id=22222222-2222-4222-8222-222222222222 with Authorization: Bearer <attacker token, sub=11111111-1111-4111-8111-111111111111>",
+          "POST /notifications/subscribe {\"user_id\":\"22222222-2222-4222-8222-222222222222\",\"team_id\":\"999\"}",
+          "DELETE /notifications/subscribe {\"user_id\":\"22222222-2222-4222-8222-222222222222\",\"team_id\":\"127\"}"
+        ],
+        "instructions": [
+          "In the parent sandbox (no network, dummy env), import the real server.js with SUPABASE_JWT_SECRET set to a dummy value and the supabase stub backed by an in-memory user_followed_teams holding one dummy row for user B.",
+          "Sign a dummy HS256 token for user A (aud=authenticated, role=authenticated).",
+          "Dispatch the three requests above with A's token, then dispatch POST /notifications/match-subscribe with body user_id B as a control.",
+          "Inspect the response bodies and the recorded supabase call chains."
+        ],
+        "observed_result": "With no token: 401. With A's token: GET returned 200 with B's row {user_id:B, team_id:'127'} (supabase chain select().eq('user_id', B)). POST returned 201 with an upsert of {user_id:B, team_id:'999'}. DELETE returned 200 with delete().eq('user_id', B).eq('team_id','127'), and B's follows became only team 999. The match-subscribe control upserted user_id A and ignored body user_id B."
+      },
+      "remediation": {
+        "strategy": "Derive the owner only from the verified token in all three team-subscription handlers. Ignore body and query user_id, or reject it with 403 when it differs from req.user.id. Add a regression test where token A with user_id B gets 403, or a no-op scoped to A.",
+        "code_changes": [
+          {
+            "file_name": "routes/notifications.js",
+            "fixed_code": "router.post('/subscribe', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  const { team_id } = req.body || {};\n  if (req.body?.user_id && req.body.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  if (!team_id) return res.status(400).json({ error: 'team_id required' });\n  // ...upsert({ user_id, team_id, ... }) unchanged\n});\n\nrouter.delete('/subscribe', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  const { team_id } = req.body || {};\n  if (req.body?.user_id && req.body.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  if (!team_id) return res.status(400).json({ error: 'team_id required' });\n  // ...delete().eq('user_id', user_id).eq('team_id', team_id) unchanged\n});\n\nrouter.get('/subscriptions', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  if (req.query.user_id && req.query.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  // ...select('*').eq('user_id', user_id) unchanged\n});"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "low",
+          "reason": "Any self-registered user can call the routes, but the attacker needs the victim's UUID, and no public route reviewed here exposes it."
+        },
+        "impact": {
+          "score": "medium",
+          "reason": "Cross-user read, create and delete on another user's follow records, which control the victim's team push notifications. The data is preference data, not credentials."
+        },
+        "overall_severity": "low"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "Complete source trace, a correct sibling pattern in the same file, and a bounded local run through the real routes and middleware showing the cross-user query chains and responses."
+      }
+    },
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "title": "Unauthenticated /register-fcm-token binds any device token to any user_id, so targeted pushes reach an attacker's device",
+      "description": "POST /register-fcm-token has no authentication. It upserts a user_fcm_tokens row whose user_id and fcm_token both come from the request body. An anonymous caller can register their own device token under another user's id. Every path that resolves recipients by user_id then also sends that user's notifications to the attacker's device: /send-bulk and campaign 'users' audiences (services/audience.js:268-275) and the sport-notifications follower alerts (workers/sport-notifications.js:326). Because the upsert keys on fcm_token alone, a caller who knows an existing token can also move it to a different user_id. The token's rows are shown under the victim in the admin user lookup (routes/notifications-v2.js:364).",
+      "root_cause": "routes/fcm.js:177 registers the route without requireUser, and line 179 trusts the body user_id as the owner of the token row (186-199). The server never ties the token to a verified identity.",
+      "intended_behavior": "A token should be bound only to the authenticated caller (req.user.id from requireUser). Anonymous app installs already receive a JWT through Supabase anonymous users (is_anonymous in sql/own-auth). Rebinding an existing token to a different user should require proof that the caller is that user.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/fcm.js",
+          "line": 177,
+          "scope": "router.post('/register-fcm-token') mounted at '/' (server.js:165)",
+          "description": "Public route with no authentication middleware."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fcm.js",
+          "line": 179,
+          "scope": "register handler",
+          "description": "user_id, fcm_token and device_type come from req.body and are copied into the row."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fcm.js",
+          "line": 197,
+          "scope": "supabase.from('user_fcm_tokens').upsert(row, {onConflict:'fcm_token'})",
+          "description": "The service-role write stores the attacker token under the victim's user_id, or moves an existing token to that user_id."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/audience.js",
+          "line": 272,
+          "scope": "tokensForUsers",
+          "description": "Recipient tokens are selected with .in('user_id', chunk), so the attacker row is included for the victim."
+        },
+        {
+          "kind": "sink",
+          "file": "services/push.js",
+          "line": 182,
+          "scope": "sendMessageToTokens",
+          "description": "admin.messaging().sendEachForMulticast sends the victim's notification to the attacker token."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/fcm.js",
+          "line": 175,
+          "description": "The comment 'Public endpoint - upsert FCM token for a user.' says no authentication is applied."
+        },
+        {
+          "file": "routes/fcm.js",
+          "line": 199,
+          "description": "onConflict: 'fcm_token' - the owner is overwritten from the caller's body."
+        },
+        {
+          "file": "services/audience.js",
+          "line": 275,
+          "description": ".in('user_id', chunk) selects all tokens filed under the target user."
+        },
+        {
+          "file": "workers/sport-notifications.js",
+          "line": 326,
+          "description": "Follower alerts also select user_fcm_tokens by user_id."
+        },
+        {
+          "file": "routes/fcm.js",
+          "line": 294,
+          "description": "/send-bulk resolves user_ids to tokens via collectAudience({mode:'users'})."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "None: the route is anonymous."
+        },
+        {
+          "kind": "data_state",
+          "description": "The attacker knows the victim's user UUID, and the victim is later the target of a user- or follow-based notification."
+        },
+        {
+          "kind": "third_party_dependency",
+          "description": "Actual delivery to the attacker's handset depends on FCM accepting a valid attacker token for the same Firebase project. Locally, only the server-side send list was observed."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "An unauthenticated internet client with their own app install (FCM token) who knows a victim's user UUID.",
+        "payloads": [
+          "POST /register-fcm-token {\"user_id\":\"22222222-2222-4222-8222-222222222222\",\"fcm_token\":\"attacker-device-token\",\"device_type\":\"android\"} with no Authorization header"
+        ],
+        "instructions": [
+          "In the parent sandbox with dummy env, import the real server.js with an in-memory user_fcm_tokens holding one dummy row {user_id:B, fcm_token:'victim-device-token'}.",
+          "Dispatch the payload with no headers.",
+          "As the admin control path, dispatch POST /send-bulk with dummy Basic credentials and user_ids [B]. notif_audience_page is shaped as missing, so the source-visible table fallback runs.",
+          "Inspect the recorded fcm sendEachForMulticast token list."
+        ],
+        "observed_result": "/register-fcm-token returned 201 'Token registered successfully'. B now had two token rows. /send-bulk for [B] called sendEachForMulticast with tokens ['victim-device-token','attacker-device-token']."
+      },
+      "remediation": {
+        "strategy": "Require requireUser on /register-fcm-token and take user_id from req.user.id. Reject a body user_id that differs. Do not let an upsert move a token that is already bound to a different user unless the caller is that user. Apply the same check to /unregister-token/:token by scoping the delete to req.user.id.",
+        "code_changes": [
+          {
+            "file_name": "routes/fcm.js",
+            "fixed_code": "import { requireAdminOrApiKey, requireUser } from '../middleware/auth.js';\n\nrouter.post('/register-fcm-token', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  const { fcm_token, device_type, language } = req.body || {};\n  if (req.body?.user_id && req.body.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  if (!fcm_token || !device_type) return res.status(400).json({ error: 'Missing required fields: fcm_token, device_type' });\n  // ...build row with user_id from the token; upsert unchanged\n});\n\nrouter.delete('/unregister-token/:token', requireUser, async (req, res) => {\n  // ...delete().eq('fcm_token', req.params.token).eq('user_id', req.user.id)\n});"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "low",
+          "reason": "The route is anonymous, but the attacker needs the victim's UUID, and no public route reviewed here exposes user ids."
+        },
+        "impact": {
+          "score": "low",
+          "reason": "The attacker gets copies of the victim's targeted pushes, which are mostly sports alerts and campaign text, and can attach rows to the victim's account. The victim does not lose their own token."
+        },
+        "overall_severity": "low"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "Complete source lineage from the anonymous route to the send list, shown locally through the real route, the audience fallback and the push service. Only handset delivery by FCM is outside the local check."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+      "title": "Anonymous /app/heartbeat records activity for any caller-supplied user_id",
+      "description": "POST /app/heartbeat is public and passes the caller's body user_id (and optional fcm_token) to rpc notif_touch_activity. Per the route comment, this feeds app_user_activity.last_seen_at, which the 'not opened for N days' journeys and the inactiveForDays and activeWithinDays audience segments use. An anonymous caller could keep another user looking active, or forge activity rows, which changes their journey targeting. If the function also binds p_fcm_token to p_user_id, it is a second token-binding path. The function body is not in this repository.",
+      "claimed_root_cause": "routes/fcm.js:380-394 accepts user_id from an unauthenticated body and forwards it as p_user_id to a service-role RPC. The rate limiter (heartbeatAllowed) keys on the same caller-chosen value.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/fcm.js",
+          "line": 380,
+          "scope": "router.post('/app/heartbeat') mounted at '/' (server.js:165)",
+          "description": "Public route with no authentication."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fcm.js",
+          "line": 381,
+          "scope": "heartbeat handler",
+          "description": "user_id and fcm_token come from req.body. The limiter at 385 keys on the caller-chosen id."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fcm.js",
+          "line": 389,
+          "scope": "supabase.rpc('notif_touch_activity', { p_user_id, p_fcm_token, ... })",
+          "description": "The service-role RPC runs with an arbitrary user id. Its writes are defined outside this repository."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/fcm.js",
+          "line": 376,
+          "description": "The comment says the route feeds app_user_activity.last_seen_at used by inactivity journeys."
+        },
+        {
+          "file": "routes/fcm.js",
+          "line": 390,
+          "description": "p_user_id: user_id ? String(user_id).slice(0, 100) : null - the caller's value is passed unchanged."
+        },
+        {
+          "file": "services/audience.js",
+          "line": 157,
+          "description": "The notifications v2 SQL (including the activity and audience functions) lives in the onde-futebol-admin migration, not in this repository."
+        }
+      ],
+      "blockers": [
+        "The definition of notif_touch_activity (what it writes for p_user_id and p_fcm_token, and whether it creates rows for unknown ids or rebinds tokens) is not in this repository.",
+        "How notif_audience_page and the journeys read app_user_activity is not source-visible here, so the effect on targeting cannot be traced."
+      ],
+      "validation_plan": {
+        "local": "With the onde-futebol-admin 20261105_notifications_v2.sql migration applied to a local Postgres holding two dummy users, call notif_touch_activity(p_user_id => dummy B, p_fcm_token => 'dummy-token') as the service role. Check whether app_user_activity.last_seen_at for B changes, and whether user_fcm_tokens gains or rebinds a row for B. Then check that an inactiveForDays segment no longer includes B.",
+        "deployment": "The owner inspects the deployed notif_touch_activity function definition in Supabase (SQL editor or pg_get_functiondef) and confirms which tables it writes for p_user_id and p_fcm_token."
+      }
+    }
+  ],
+  "hardening": [
+    "DELETE /unregister-token/:token (routes/fcm.js:221) is anonymous and deletes by token value. It is only exploitable with knowledge of a victim's FCM token, which is not exposed by any route reviewed here. Scope it to req.user.id when /register-fcm-token gains requireUser.",
+    "GET /stats in routes/fcm.js:348 (mounted at '/', so effectively GET /stats) is anonymous and returns aggregate device counts by platform. These are business metrics, not user data. Consider moving it behind requireBasicAuth like /notifications/stats.",
+    "heartbeatAllowed (routes/fcm.js:21) keys its limit on the caller-chosen user_id or fcm_token, so it does not bound a single client that rotates ids. Availability is owned by the resource-exhaustion units."
+  ],
+  "uncovered": []
+}

@@ -201,12 +201,80 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h06-user-scope",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "routes/fcm.js",
+      "routes/notifications-v2.js",
+      "routes/notifications.js",
+      "server.js",
+      "services/audience.js",
+      "services/firebase.js",
+      "services/own-auth.js",
+      "services/push.js",
+      "workers/sport-notifications.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h06-user-scope",
+        "reviewed_paths": [
+          "routes/notifications.js",
+          "middleware/auth.js",
+          "services/own-auth.js",
+          "server.js"
+        ],
+        "invariant": "Every requireUser-protected subscription route (/notifications/subscribe POST and DELETE, /notifications/subscriptions, /notifications/match-subscribe POST and DELETE, /notifications/match-subscriptions) binds the row owner to req.user.id (the verified token sub) and never to a body or query user_id.",
+        "method": "source",
+        "result": "The match-subscribe routes bind correctly: routes/notifications.js:462, 497 and 525 use req.user.id. The team-subscription routes authenticate only. POST /subscribe (359, 369), DELETE /subscribe (395, 405) and GET /subscriptions (424, 434) take user_id from req.body or req.query and send it to the service-role client unchanged. There is no comparison with req.user.id, and RLS does not apply (db.js uses the service role). middleware/auth.js:86 sets req.user.id from claims.sub, but these three handlers never read it.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h06-user-scope",
+        "reviewed_paths": [
+          "routes/fcm.js",
+          "services/audience.js",
+          "services/push.js",
+          "services/firebase.js",
+          "workers/sport-notifications.js",
+          "routes/notifications-v2.js",
+          "server.js"
+        ],
+        "invariant": "Binding an FCM token to a user_id, deleting a token, and recording a user's activity require that the caller is that user.",
+        "method": "source",
+        "result": "server.js:165 mounts fcmRouter at '/'. POST /register-fcm-token (routes/fcm.js:177) has no middleware. It upserts {user_id, fcm_token} from the body with onConflict fcm_token (197-199), so any caller can attach a token to any user_id, or move a known token to another user. Tokens are selected by user_id in services/audience.js:268-275 (users and segment audiences used by /send-bulk at routes/fcm.js:294 and by campaigns) and in workers/sport-notifications.js:326 (follower alerts). POST /app/heartbeat (380) is also anonymous and passes the caller's user_id to rpc notif_touch_activity (389-394). That function is not in this repository. DELETE /unregister-token/:token (221) is anonymous but needs the secret-like token value.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h06-user-scope",
+        "reviewed_paths": [
+          "routes/notifications.js",
+          "routes/fcm.js",
+          "middleware/auth.js",
+          "services/audience.js",
+          "services/push.js"
+        ],
+        "invariant": "A local test with two dummy users: user A's token must not read or change user B's follows, an unauthenticated caller must not bind a device to user B, and an anonymous heartbeat must not run with user B's id.",
+        "method": "local",
+        "result": "Run with sandbox.sh and dummy env (dummy JWT secret, Basic and Firebase values), the real server.js routes, and an in-memory supabase result model. With no token, GET /notifications/subscriptions returns 401. With attacker A's token: GET ?user_id=B returns 200 with B's follow row; POST /subscribe {user_id:B, team_id:'999'} returns 201 and upserts a row for B; DELETE /subscribe {user_id:B, team_id:'127'} returns 200 and deletes B's row. On match-subscribe, a body user_id of B is ignored and the row is written for A. Unauthenticated POST /register-fcm-token {user_id:B, fcm_token:'attacker-device-token'} returns 201. A later Basic-Auth /send-bulk with user_ids [B] called sendEachForMulticast with tokens ['victim-device-token','attacker-device-token']. Anonymous /app/heartbeat {user_id:B} returns 200 and calls rpc notif_touch_activity with p_user_id B.",
+        "artifact": "agents/h06-user-scope/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "routes/notifications.js:team-subscription-user-id-from-request",
+      "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "routes/fcm.js:app-heartbeat-anonymous-user-id"
+    ],
+    "unresolved": [
+      "The body of SQL function notif_touch_activity, and of the notif_audience_page journey logic that reads app_user_activity, is not in this repository. services/audience.js:157 points to the onde-futebol-admin migration. So the stored effect of a forged /app/heartbeat for another user_id is not source-visible."
+    ],
+    "bookkeeping": {
+      "hardening": [
+        "DELETE /unregister-token/:token (routes/fcm.js:221) is anonymous and deletes by token value. It is only exploitable with knowledge of a victim's FCM token, which is not exposed by any route reviewed here. Scope it to req.user.id when /register-fcm-token gains requireUser.",
+        "GET /stats in routes/fcm.js:348 (mounted at '/', so effectively GET /stats) is anonymous and returns aggregate device counts by platform. These are business metrics, not user data. Consider moving it behind requireBasicAuth like /notifications/stats.",
+        "heartbeatAllowed (routes/fcm.js:21) keys its limit on the caller-chosen user_id or fcm_token, so it does not bound a single client that rotates ids. Availability is owned by the resource-exhaustion units."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Fpredictions.js%23GET%20%2F%3B%20routes%2Fvideos.js%23GET%20%2Fmatch-videos%2F%3AmatchId%3B%20routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ftrophies.js%23GET%20%2F::absence%20of%20rate%20limiting%20and%20cache%20bounds::routes%20%28public%20data%20proxies%29::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
