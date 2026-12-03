@@ -1,0 +1,30 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎙 Reel narration (1001): Texto escolhido pelo chamador anonimo. Texto escolhido pelo chamador anonimo. Texto escolhido pelo chamador anonimo. Texto escolhido p …[target log line truncated by harness, 101425 chars]
+🎬 Generating reel for Home x Away (1001)...
+  🖼  vertical image ready (r2) [0.0s]
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+  📦 encoded remotely [0.1s]
+🎬 Reel ready: https://pub-example.r2.dev/social-media/reels/1001.mp4 (0.0 MB, image from r2)
+{"request":{"voice_id":null,"voice_script_chars":101400},"status":200,"video_url":"https://pub-example.r2.dev/social-media/reels/1001.mp4","voice_script_echo_chars":101399,"anthropic_calls":0,"elevenlabs":[{"raw_url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","whatwg_resolved":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","method":"POST","has_operator_key":true,"text_chars":101399,"text_head":"Texto escolhido pelo chamador anonimo. T"}],"encoder_posts":1}
+🎙 Reel narration (1001): Mensagem arbitraria.
+🎬 Generating reel for Home x Away (1001)...
+  🖼  vertical image ready (r2) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Reel ready: https://pub-example.r2.dev/social-media/reels/1001.mp4 (0.0 MB, image from r2)
+{"request":{"voice_id":"../../v1/sound-generation#","voice_script_chars":20},"status":200,"video_url":"https://pub-example.r2.dev/social-media/reels/1001.mp4","voice_script_echo_chars":20,"anthropic_calls":0,"elevenlabs":[{"raw_url":"https://api.elevenlabs.io/v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128","whatwg_resolved":"https://api.elevenlabs.io/v1/sound-generation","method":"POST","has_operator_key":true,"text_chars":20,"text_head":"Mensagem arbitraria."}],"encoder_posts":1}
+🎙 Reel narration (1001): Mensagem arbitraria.
+🎬 Generating reel for Home x Away (1001)...
+  🖼  vertical image ready (r2) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Reel ready: https://pub-example.r2.dev/social-media/reels/1001.mp4 (0.0 MB, image from r2)
+{"request":{"voice_id":"VOICE_ID_FROM_REEL_VOICES?enable_logging=false#","voice_script_chars":20},"status":200,"video_url":"https://pub-example.r2.dev/social-media/reels/1001.mp4","voice_script_echo_chars":20,"anthropic_calls":0,"elevenlabs":[{"raw_url":"https://api.elevenlabs.io/v1/text-to-speech/VOICE_ID_FROM_REEL_VOICES?enable_logging=false#?output_format=mp3_44100_128","whatwg_resolved":"https://api.elevenlabs.io/v1/text-to-speech/VOICE_ID_FROM_REEL_VOICES?enable_logging=false","method":"POST","has_operator_key":true,"text_chars":20,"text_head":"Mensagem arbitraria."}],"encoder_posts":1}
+🎙 Reel narration (1001): NARRACAO GERADA PELO MODELO
+🎬 Generating reel for Home x Away (1001)...
+  🖼  vertical image ready (r2) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Reel ready: https://pub-example.r2.dev/social-media/reels/1001.mp4 (0.0 MB, image from r2)
+{"request":{"voice_id":null,"voice_script_chars":0},"status":200,"video_url":"https://pub-example.r2.dev/social-media/reels/1001.mp4","voice_script_echo_chars":27,"anthropic_calls":1,"elevenlabs":[{"raw_url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","whatwg_resolved":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","method":"POST","has_operator_key":true,"text_chars":27,"text_head":"NARRACAO GERADA PELO MODELO"}],"encoder_posts":1}

@@ -1,0 +1,342 @@
+[
+  {
+    "proposed_verdict": "confirmed",
+    "fingerprint": "routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+    "title": "Anonymous callers trigger unmetered operator-paid Anthropic generations on /api/social, with unbounded match cardinality",
+    "description": "The /api/social router is mounted with no middleware, and its AI routes call Anthropic with the operator's ANTHROPIC_API_KEY on every request: /generate-caption, /generate-caption-multi, and the narration step of /generate-reel and /generate-reel-multi. No route has a per-caller quota, rate limit or result cache, so identical requests are billed again each time. /generate-caption-multi also takes an api_football_ids array of any length: every matching row is added to one prompt, so one request can carry thousands of matches (about 40 input tokens each). An anonymous internet client can therefore spend the operator's Anthropic budget at will and use up its rate or credit limits. Once they are used up, the admin's caption and narration features fail. The attacker pays only for HTTP requests.",
+    "root_cause": "Paid model calls are made from route handlers that have no authentication, no per-caller budget or rate limit, no response cache keyed on the match set, and no cap on the api_football_ids length (routes/social.js:213-287, 323-384, 464-508, 1042-1074; mounted at server.js:167 with no guard).",
+    "intended_behavior": "Only an authenticated admin (or service caller) can trigger Anthropic generations. Each request is bounded in input size (a small maximum number of matches). Generation is rate-limited per caller and cached per match set so repeated requests do not re-bill.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 167,
+        "scope": "app.use('/api/social', socialRouter)",
+        "description": "Social router mounted with no authentication or rate-limit middleware; only cors and a 15mb JSON body limit (server.js:90) precede it."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 323,
+        "scope": "POST /generate-caption-multi",
+        "description": "Accepts api_football_ids as any non-empty array, with no length bound."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 334,
+        "scope": "POST /generate-caption-multi",
+        "description": "Every id goes into .in('api_football_id', ...); every returned row is formatted into matchContexts (lines 340-360) and joined into one user prompt (line 376)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 121,
+        "scope": "getAnthropicClient",
+        "description": "Lazily creates a client with the operator's ANTHROPIC_API_KEY, shared by every caller."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/social.js",
+        "line": 379,
+        "scope": "POST /generate-caption-multi",
+        "description": "client.messages.create(model claude-sonnet-5, max_tokens 700) is billed to the operator on every anonymous request; the same sink sits at line 282 (/generate-caption), line 499 (single-reel narration) and line 1065 (multi-reel narration)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "server.js",
+        "line": 167,
+        "description": "No middleware on the /api/social mount; compare /image at line 169, which uses requireBasicAuth for the same sidecar."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 213,
+        "description": "/generate-caption checks only that api_football_id is present, then calls Anthropic (line 282). There is no cache, so identical requests are billed again."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 326,
+        "description": "The only check on api_football_ids is Array.isArray(...) && length > 0; there is no upper bound."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 702,
+        "description": "/generate-reel with voice_over and no voice_script calls generateReelScript, an extra Anthropic call per anonymous request."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 316,
+        "description": "Upstream Anthropic error text is echoed to the anonymous caller, which shows when the key's quota or credit has run out."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: any internet client that can reach onde-server."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "ANTHROPIC_API_KEY is configured (it must be for the admin caption feature to work)."
+      },
+      {
+        "kind": "data_state",
+        "description": "The supplied api_football_id(s) exist in the matches table. Ids are public through /fixtures, /partidas and /api/social/search-matches."
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "How many ids fit in one .in() filter depends on the PostgREST/gateway URL length limit, and spend per request depends on Anthropic pricing and the account's rate and credit limits. Both are outside the repository."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Unauthenticated internet client sending JSON POSTs to /api/social.",
+      "payloads": [
+        "POST /api/social/generate-caption {\"api_football_id\":1001}",
+        "POST /api/social/generate-caption-multi {\"api_football_ids\":[5000,5001,...,6999]}"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network, stubbed Anthropic/Supabase), import server.js and dispatch the payloads through globalThis.__expressApps[0].dispatch with empty headers.",
+        "Shape Supabase so that matches.single() returns one row and matches.in() returns one row per requested id.",
+        "Read the anthropic entries recorded in globalThis.__calls for each request, then repeat the single caption request five times."
+      ],
+      "observed_result": "generate-caption with no auth headers: status 200, 1 Anthropic call (claude-sonnet-5, max_tokens 500). generate-caption-multi with 2000 ids: status 200, all 2000 ids passed to .in(), 2000 matches echoed, 1 Anthropic call (max_tokens 700) whose prompt is built from all 2000 rows. 5 identical repeats produced 5 more Anthropic calls."
+    },
+    "remediation": {
+      "strategy": "Put the AI routes behind the admin credential the rest of the admin tier uses. Add a per-caller and global daily budget (rate limit) to every Anthropic call site. Cap api_football_ids, for example at 30. Cache captions per (match set, status) so repeats are not billed again. Stop echoing upstream error text.",
+      "code_changes": [
+        {
+          "file_name": "routes/social.js",
+          "fixed_code": "import { requireBasicAuth } from '../middleware/auth.js';\nconst MAX_CAPTION_MATCHES = 30;\nrouter.use(['/generate-caption', '/generate-caption-multi', '/generate-reel', '/generate-reel-multi'], requireBasicAuth);\n// in /generate-caption-multi:\nif (!Array.isArray(api_football_ids) || api_football_ids.length === 0 || api_football_ids.length > MAX_CAPTION_MATCHES) {\n  return res.status(400).json({ error: `api_football_ids must hold 1-${MAX_CAPTION_MATCHES} ids` });\n}\n// in every catch: res.status(502).json({ error: 'Caption generation failed' }); // no upstream message"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Needs no credentials. Match ids are public, and a plain curl loop is enough."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Direct, repeatable spend of operator-owned Anthropic budget and exhaustion of its rate or credit limits, which disables the admin's caption and narration features. No data disclosure or integrity effect. Each request's cost is bounded by max_tokens and by how many ids fit in the query."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The full source trace and a sandboxed run through the real middleware and routes both show paid calls made with no credential, no cache and no cardinality bound."
+    }
+  },
+  {
+    "proposed_verdict": "confirmed",
+    "fingerprint": "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+    "title": "Anonymous reel narration spends the operator's ElevenLabs credits on caller text of any length, with voice_id path injection into the ElevenLabs API",
+    "description": "POST /api/social/generate-reel and /generate-reel-multi take voice_script and voice_id from an unauthenticated body. generateVoiceOver then sends the whole trimmed script to ElevenLabs text-to-speech with the operator's xi-api-key. ElevenLabs bills per character, and the script has no length cap (only the 15mb body limit). voice_id is interpolated raw into the request path: '../' segments, '?' and '#' let the caller send the same keyed POST (body {text, model_id, voice_settings}) to other api.elevenlabs.io endpoints, such as /v1/sound-generation, or add query parameters. Any voice in the account can be chosen, including custom or cloned voices that /api/social/reel-voices lists anonymously. The synthesized audio is muxed into the reel, uploaded to the public R2 bucket under the operator's social-media/reels/ prefix, and its URL is returned. The result is a free, operator-funded speech service that speaks arbitrary text in the operator's voices and publishes it under the operator's brand.",
+    "root_cause": "generateVoiceOver (services/reel.js:336-371) trusts its text and requestedVoiceId arguments. The routes pass voice_script and voice_id straight from req.body (routes/social.js:704/729 and 1162/1197) with no length limit, no voice-id allowlist or format check, and no encodeURIComponent on the path segment.",
+    "intended_behavior": "Only an authenticated admin can synthesize narration. The narration text is capped to what fits the reel duration, for example about 2.4 words per second times 90 seconds. voice_id must match the ElevenLabs id format and be one of the account's listed voices, and it is URL-encoded as a single path segment.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 659,
+        "scope": "POST /generate-reel",
+        "description": "Anonymous handler on the unguarded /api/social mount (server.js:167). It destructures voice_over, voice_script and voice_id from req.body."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 704,
+        "scope": "POST /generate-reel",
+        "description": "voiceText = voice_script.trim(), with no length bound."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 729,
+        "scope": "POST /generate-reel",
+        "description": "voiceId: voice_id is passed unvalidated to generateReel."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 617,
+        "scope": "generateReel",
+        "description": "generateVoiceOver(voiceText.trim(), voicePath, voiceId)."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 341,
+        "scope": "generateVoiceOver",
+        "description": "voiceId = requestedVoiceId || env default, with no validation."
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel.js",
+        "line": 345,
+        "scope": "generateVoiceOver",
+        "description": "POST to `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=...` with header xi-api-key: ELEVENLABS_API_KEY and body {text}; fetch normalizes dot segments and drops the fragment."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/reel.js",
+        "line": 345,
+        "description": "Raw template interpolation of voiceId into the URL path."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 1162,
+        "description": "/generate-reel-multi variant: voice_script is used verbatim, and voice_id is passed at line 1197."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 529,
+        "description": "/reel-voices lists the account's voice ids, names and preview URLs to anonymous callers, which gives voice_id values to use."
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 563,
+        "description": "The synthesized audio ends up in social-media/reels/{api_football_id}.mp4 in the public R2 bucket; the route returns its video_url."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 360,
+        "description": "ElevenLabs error detail, including quota state, is echoed back through the route's 500 message."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: any internet client."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "ELEVENLABS_API_KEY is configured on onde-server (required for the admin voice-over feature)."
+      },
+      {
+        "kind": "data_state",
+        "description": "The api_football_id exists in matches, and no other reel is rendering at that moment; reels are single-flight, so a concurrent request gets 429."
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "ElevenLabs' own per-request character limit and per-key credit quota cap the cost of one request; they are outside the repository. Each accepted request still spends credits for up to that limit on caller-chosen text."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Unauthenticated internet client posting JSON to /api/social/generate-reel.",
+      "payloads": [
+        "POST /api/social/generate-reel {\"api_football_id\":1001,\"audio_id\":\"\",\"duration\":10,\"voice_over\":true,\"voice_script\":\"<101,400 characters of caller text>\"}",
+        "POST /api/social/generate-reel {\"api_football_id\":1001,\"voice_over\":true,\"voice_script\":\"Mensagem arbitraria.\",\"voice_id\":\"../../v1/sound-generation#\"}",
+        "POST /api/social/generate-reel {\"api_football_id\":1001,\"voice_over\":true,\"voice_script\":\"Mensagem arbitraria.\",\"voice_id\":\"VOICE_ID_FROM_REEL_VOICES?enable_logging=false#\"}"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network), set dummy ELEVENLABS_API_KEY, ANTHROPIC_API_KEY and REEL_ENCODER_URL=http://127.0.0.1:9/compose. Shape the matches.single() row and stub fetch so ElevenLabs and the encoder return 200.",
+        "Import server.js and dispatch each payload with empty headers.",
+        "For each ElevenLabs fetch, record the raw URL, its WHATWG-resolved form (new URL(url)), whether the operator key header is present, and the JSON text length."
+      ],
+      "observed_result": "Payload 1: status 200; ElevenLabs POST to /v1/text-to-speech/pNInz6obpgDQGcFmaJgB with the operator key and 101,399 text characters; the job was then posted to the encoder and a public reel video_url returned. Payload 2: the raw URL '/v1/text-to-speech/../../v1/sound-generation#?output_format=...' resolves to https://api.elevenlabs.io/v1/sound-generation, POSTed with the operator key. Payload 3: resolves to /v1/text-to-speech/VOICE_ID_FROM_REEL_VOICES?enable_logging=false, with the caller's query replacing output_format. With voice_over and no script, Claude's output was sent to ElevenLabs."
+    },
+    "remediation": {
+      "strategy": "Require admin authentication for reel generation. Cap narration length to what the reel can hold. Validate voice_id against a strict id format and the account's voice list. Encode it as a single path segment.",
+      "code_changes": [
+        {
+          "file_name": "services/reel.js",
+          "fixed_code": "const MAX_NARRATION_CHARS = 1500;\nconst VOICE_ID_RE = /^[A-Za-z0-9]{16,40}$/;\nexport async function generateVoiceOver(text, outputPath, requestedVoiceId) {\n  const apiKey = process.env.ELEVENLABS_API_KEY;\n  if (!apiKey) throw new Error('ELEVENLABS_API_KEY not configured on the server');\n  if (typeof text !== 'string' || !text.trim() || text.length > MAX_NARRATION_CHARS) throw new Error('narration must be 1-1500 characters');\n  const voiceId = requestedVoiceId || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID;\n  if (!VOICE_ID_RE.test(voiceId)) throw new Error('invalid voice id');\n  if (requestedVoiceId && !(await listVoices()).some((v) => v.id === voiceId)) throw new Error('unknown voice id');\n  const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, { /* unchanged */ });\n  // ...\n}"
+        },
+        {
+          "file_name": "routes/social.js",
+          "fixed_code": "router.use(['/generate-reel', '/generate-reel-multi', '/reel-voices'], requireBasicAuth);\nif (voice_script !== undefined && (typeof voice_script !== 'string' || voice_script.length > 1500)) {\n  return res.status(400).json({ error: 'voice_script must be at most 1500 characters' });\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "No credentials needed; a single JSON POST does it, and the voice ids are listed by an anonymous route."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Operator-paid ElevenLabs credits are spent on attacker-chosen text in the operator's voices. A request can be redirected to other paid ElevenLabs POST endpoints, and the attacker's narration is published at an operator-branded public URL. Reel rendering is single-flight, which limits throughput but also means the admin's reel feature is blocked while abuse runs. The key is not disclosed, and the host cannot be changed."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The source trace is complete, and the sandboxed dispatch recorded the exact keyed requests. URL resolution was computed with the same WHATWG parser that fetch uses."
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "image-generator/app.py:preview:unbounded-canvas-size",
+    "title": "Anonymous preview routes pass unbounded canvas dimensions to the shared Pillow sidecar",
+    "description": "POST /api/social/summary-preview, and through a sibling path /template-preview, are anonymous. They forward caller-supplied canvas_width and canvas_height unchanged to the in-container Flask image generator, which int()-casts them and renders at that size. With no background_url, the summary path allocates an RGBA canvas of w*h*4 bytes and draws about max(w,h)/10 filled ellipses, so CPU grows roughly with the cube of the side length. It then allocates two more full-size buffers. Node stops waiting after 60s, but the Python worker keeps running. A few small anonymous requests (for example 8000x8000, about 256 MB per buffer) could exhaust the memory of the 512 MB-class instance the code comments describe, or monopolise the sidecar's CPU. That would block the admin's card and reel rendering, and if the kernel OOM-kills processes in the shared container, the Node API as well.",
+    "claimed_root_cause": "There is no upper bound on canvas_width/canvas_height in routes/social.js (summary-preview), services/image-generator.js:315, or image-generator/app.py:144 and :354. The size goes directly into Image.new and the gradient loop in soccer_image_generator.py:437-457.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 832,
+        "scope": "POST /summary-preview",
+        "description": "Anonymous handler; caller-supplied matches[] skips the DB lookup, and canvas_width/canvas_height come from req.body."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/image-generator.js",
+        "line": 315,
+        "scope": "previewSummary",
+        "description": "canvas_width/canvas_height are forwarded verbatim to the Flask /preview-summary endpoint."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 354,
+        "scope": "preview_summary",
+        "description": "size = (int(width), int(height)), with no clamp."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/matchday_summary.py",
+        "line": 410,
+        "scope": "_summary_canvas",
+        "description": "With background None, returns _create_beautiful_background(size)."
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 437,
+        "scope": "_create_beautiful_background",
+        "description": "Image.new('RGBA', size) followed by a loop (line 444) that draws max(size)/10 filled ellipses at full canvas scale."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/app.py",
+        "line": 144,
+        "description": "/preview (reached from anonymous /api/social/template-preview) also uses an unclamped (int(width), int(height)) as image_size."
+      },
+      {
+        "file": "image-generator/matchday_summary.py",
+        "line": 366,
+        "description": "Additional full-size RGBA overlay; line 386 adds a full-size RGB final buffer."
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 26,
+        "description": "GENERATE_TIMEOUT_MS = 60s only aborts Node's wait; nothing cancels the Python render."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 15,
+        "description": "Source comment: the service runs on a 512MB instance shared by node and the Python image generator."
+      }
+    ],
+    "blockers": [
+      "Python target code cannot run in the parent sandbox (Flask and pytz are absent), so the memory and CPU growth of render_preview at increasing sizes was not observed.",
+      "The deployed container memory limit, whether Node and the Python child share one cgroup or OOM domain, the Flask/werkzeug threading mode, and Coolify restart behaviour are deployment facts outside the repository."
+    ],
+    "validation_plan": {
+      "local": "In an isolated Python environment with Pillow and the image-generator modules, under ulimit -v 2G and a 60s CPU limit, call MatchdaySummaryGenerator.render_preview([{one dummy match}], out, size=(n, n), background=None) for n = 1000, 2000, 4000, and record peak RSS and wall time. Stop as soon as the growth is clear. Confirm there is no clamp before Image.new.",
+      "deployment": "The owner checks the onde-server container's memory limit and whether the Python sidecar shares it with Node. In staging, the owner sends one admin-panel summary preview with canvas_width=canvas_height=4000 and observes sidecar RSS and render time in the logs, without saturating the instance."
+    }
+  }
+]

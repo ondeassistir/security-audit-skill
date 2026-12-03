@@ -1,0 +1,13 @@
+[
+  {
+    "surface": "POST /api/social/tiktok-reel and /api/social/youtube-short",
+    "boundary": "operator TikTok/Google OAuth client secrets and server memory versus anonymous callers",
+    "subsystem": "services/short-video.js",
+    "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+    "starting_paths": [
+      "routes/social.js",
+      "services/short-video.js"
+    ],
+    "reason": "downloadVideo (services/short-video.js:52-55) buffers a caller-supplied video_url fully into memory (arrayBuffer) with no size cap or host restriction. It runs on anonymous routes that also spend the operator's TikTok/Google client secrets on caller-supplied refresh tokens. The peer resource unit names only slide_urls, background_url and the R2 key as sinks, and the peer access-control unit covers missing auth but not the download bound or the client-secret confused-deputy use."
+  }
+]

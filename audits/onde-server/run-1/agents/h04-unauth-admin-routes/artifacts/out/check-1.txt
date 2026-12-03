@@ -1,0 +1,18 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"request":"GET /cloudflare/config","anon_no_auth_header":true,"status":200,"body":{"configured":true,"accountId":"dummyacc...","tokenLength":14},"upstream_calls":[]}
+Fetching Cloudflare images: {
+  page: '1',
+  per_page: '100',
+  folder: undefined,
+  accountId: 'dummyacct0001'
+}
+Cloudflare response: { status: 200, success: true, errors: undefined }
+{"request":"GET /cloudflare/images?page=1&per_page=100","anon_no_auth_header":true,"status":200,"body":{"success":true,"result":{"images":[{"id":"logos/team-33.png","filename":"logos/team-33.png"}]}},"upstream_calls":[{"method":"GET","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1?page=1&per_page=100","whatwg_normalized_path":"/client/v4/accounts/dummyacct0001/images/v1?page=1&per_page=100","bearer_is_server_token":true}]}
+{"request":"DELETE /cloudflare/images/logos%2Fteam-33.png","anon_no_auth_header":true,"status":200,"body":{"success":true,"result":{"images":[{"id":"logos/team-33.png"}]}},"upstream_calls":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/logos/team-33.png","whatwg_normalized_path":"/client/v4/accounts/dummyacct0001/images/v1/logos/team-33.png","bearer_is_server_token":true}]}
+{"request":"POST /cloudflare/images","anon_no_auth_header":true,"status":200,"body":{"success":true,"result":{"images":[{"id":"logos/team-33.png"}]}},"upstream_calls":[{"method":"POST","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1","whatwg_normalized_path":"/client/v4/accounts/dummyacct0001/images/v1","bearer_is_server_token":true}]}
+{"request":"DELETE /cloudflare/images/..%2F..%2Fstream%2Fdummyvideo","anon_no_auth_header":true,"status":200,"body":{"success":true,"result":{"images":[{"id":"logos/team-33.png"}]}},"upstream_calls":[{"method":"DELETE","raw_url":"https://api.cloudflare.com/client/v4/accounts/dummyacct0001/images/v1/../../stream/dummyvideo","whatwg_normalized_path":"/client/v4/accounts/dummyacct0001/stream/dummyvideo","bearer_is_server_token":true}]}
+{"request":"DELETE /admin/cloudflare/images/logos%2Fteam-33.png","anon_no_auth_header":true,"status":401,"body":"Authentication required.","upstream_calls":[]}
+{"request":"GET /admin/cloudflare/images","anon_no_auth_header":true,"status":401,"body":"Authentication required.","upstream_calls":[]}

@@ -237,12 +237,56 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h04-unauth-admin-routes",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "routes/cloudflare.js",
+      "server.js",
+      "sources/onde-futebol-admin/src/App.jsx",
+      "sources/onde-futebol/server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h04-unauth-admin-routes",
+        "reviewed_paths": [
+          "server.js",
+          "routes/cloudflare.js",
+          "middleware/auth.js",
+          "sources/onde-futebol/server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Only the Basic-Auth admin tier may reach Cloudflare Images list, upload and delete, which use the server's CLOUDFLARE_API_TOKEN. This must hold on every mount of the router, and imageId must stay inside the images/v1 resource path.",
+        "method": "source",
+        "result": "server.js:160 mounts the same cloudflareRouter at /cloudflare with no middleware. server.js:161 mounts it at /admin/cloudflare behind requireBasicAuth. routes/cloudflare.js has no auth of its own; its only check is checkCloudflareConfig. The older baseline, sources/onde-futebol/server.js:393, mounted the router only behind basicAuth. The admin panel (sources/onde-futebol-admin/src/App.jsx:663,734,779,886) calls only /admin/cloudflare with Basic credentials, so nothing in the repo needs the anonymous mount: it is a weaker parallel path. routes/cloudflare.js:183 puts the decoded :imageId into the Cloudflare API URL without encoding and without rejecting dot segments. This happens on both mounts.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h04-unauth-admin-routes",
+        "reviewed_paths": [
+          "server.js",
+          "routes/cloudflare.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "A request with no Authorization header must not make the server call the Cloudflare Images API with its bearer token, and imageId must not escape /accounts/<id>/images/v1/.",
+        "method": "local",
+        "result": "Imported the real server.js in the sandbox with dummy env and sent anonymous requests. GET /cloudflare/config returned 200 {configured:true, accountId:'dummyacc...', tokenLength:14}. GET /cloudflare/images returned 200 with the image list; the upstream GET carried the server bearer. DELETE /cloudflare/images/logos%2Fteam-33.png returned 200; the upstream DELETE went to .../images/v1/logos/team-33.png with the server bearer. POST /cloudflare/images returned 200; the upstream POST went to .../images/v1 with the server bearer. DELETE /cloudflare/images/..%2F..%2Fstream%2Fdummyvideo produced the URL .../images/v1/../../stream/dummyvideo, which the WHATWG URL parser normalizes to /client/v4/accounts/dummyacct0001/stream/dummyvideo. The same anonymous DELETE and GET on /admin/cloudflare/* returned 401 and made no upstream call.",
+        "artifact": "agents/h04-unauth-admin-routes/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "server.js:app.use:/cloudflare:missing-requireBasicAuth",
+      "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "routes/cloudflare.js:98 puts the caller's page and per_page query values into the Cloudflare list URL without encoding, so a caller can add extra query parameters to the upstream GET. Build the query with URLSearchParams and validate both values as integers.",
+        "routes/standings.js:93 puts league and season into the API-Football URL without encoding, and the cache keys and the standings_cache upsert use the raw strings. Today non-integer values only create junk keys or failed upserts. URLSearchParams plus integer validation would remove the ambiguity.",
+        "The handlers in routes/fixtures.js:447-482 have no try/catch, so an upstream failure leaves the request hanging. The process survives because server.js:209 logs unhandled rejections. Wrap the handlers and return 502.",
+        "GET /cloudflare/config (routes/cloudflare.js:22) reveals the account id prefix and the token length. Keep it behind the admin tier once the anonymous mount is removed."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Ffcm.js%23token%20and%20heartbeat%20routes%3B%20routes%2Fnotifications.js%23subscription%20routes::middleware%2Fauth.js%23requireUser%20and%20req.user.id%20binding::routes%2Ffcm.js%2Broutes%2Fnotifications.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Missing%20tenant%20or%20owner%20enforcement",
@@ -795,12 +839,106 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h03-social-spend-ai",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "image-generator/app.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/soccer_image_generator.py",
+      "routes/page-content.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h03-social-spend-ai",
+        "reviewed_paths": [
+          "server.js",
+          "routes/social.js"
+        ],
+        "invariant": "Operator-paid Anthropic generations on /api/social are reachable only by an authenticated admin and are bounded per request (cardinality) and per caller (quota/cache).",
+        "method": "local",
+        "result": "Through the real server.js middleware chain with no headers: POST /api/social/generate-caption returned 200 and issued one Anthropic messages.create (claude-sonnet-5, max_tokens 500); five identical repeats issued five more paid calls (no cache, no rate limit); POST /api/social/generate-caption-multi with 2000 api_football_ids passed all 2000 ids to .in(), built one prompt from all 2000 returned rows and issued an Anthropic call (max_tokens 700). No auth, quota or array-length bound exists in source; only the 15mb JSON body limit (server.js:90).",
+        "artifact": "agents/h03-social-spend-ai/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h03-social-spend-ai",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/reel.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "ElevenLabs text-to-speech (billed per character on the operator key) is only invoked with bounded, operator-intended narration, and voice_id is validated/encoded so it can only select a voice under /v1/text-to-speech/.",
+        "method": "local",
+        "result": "Anonymous POST /api/social/generate-reel {voice_over:true, voice_script:<101,400 chars>} sent all 101,399 characters to https://api.elevenlabs.io/v1/text-to-speech/<default voice> with the operator xi-api-key, then posted the result to the encoder and returned the public reel video_url (200). voice_id '../../v1/sound-generation#' produced a request URL that WHATWG/fetch resolves to https://api.elevenlabs.io/v1/sound-generation (POST, operator key, caller text); voice_id '<id>?enable_logging=false#' injected query parameters and dropped output_format. With voice_over and no script, Claude output was spoken by ElevenLabs. An unrelated sandbox Wasm-memory warning (undici under the 2 GiB AS limit) did not affect the recorded calls.",
+        "artifact": "agents/h03-social-spend-ai/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "h03-social-spend-ai",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/image-generator.js",
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/soccer_image_generator.py"
+        ],
+        "invariant": "Caller-supplied render dimensions for the shared image-generator sidecar are clamped before any pixel buffer is allocated.",
+        "method": "source",
+        "result": "Anonymous /api/social/summary-preview forwards canvas_width/canvas_height verbatim (routes/social.js:857, services/image-generator.js:315); app.py:354 does int(width), int(height) with no bound; with no background_url, matchday_summary.py:410 calls _create_beautiful_background(size), which allocates Image.new('RGBA', size) (soccer_image_generator.py:437) and draws ~max(size)/10 filled ellipses (line 444), i.e. memory O(w*h) and CPU roughly cubic in the side length, followed by two more full-size buffers (matchday_summary.py:366,386). /template-preview reaches the same unclamped size via app.py:144. Node aborts its wait after 60s but the Flask worker keeps rendering. Python target code cannot run in the sandbox (Flask/pytz absent), so the shared-memory effect is needs_validation.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h03-social-spend-ai",
+        "reviewed_paths": [
+          "routes/page-content.js"
+        ],
+        "invariant": "Model output that is stored and published (page_content) is produced only by an authorized caller from inputs a lower-trust principal cannot write, and generation cost is gated.",
+        "method": "source",
+        "result": "POST /generate-page-content and /pre-generate-daily are behind requireApiSecret (lines 450, 479; gate strength is peer-owned); prompt inputs come from matches, leagues, channels_index and teams_map_full rows written by workers/admins, not by any anonymous route in this unit; generation is cached by matches_hash and manually_edited rows are never overwritten. Output is stored without encoding and served publicly by GET /page-content*, but the HTML renderer (Astro site) is outside the repository, so no source-visible rendering sink exists here. No finding for this unit.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h03-social-spend-ai",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/reel.js"
+        ],
+        "invariant": "Third-party text that enters caption/narration prompts cannot cause a model-driven action or durable write for a different principal.",
+        "method": "source",
+        "result": "Caption and narration prompts are built from matches rows (API-Football data) plus the requester's own title; the model has no tools, its output is returned only to the requester (/generate-caption*) or spoken into the reel the same requester asked for (/generate-reel*). No cross-principal context, durable model-output write, or model-chosen sink argument exists in these routes, so indirect injection has no boundary to cross here.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h03-social-spend-ai",
+        "reviewed_paths": [
+          "services/reel.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "The process-wide reel single-flight flag is always released, and caller-controlled temp-dir prefixes cannot make mkdtemp fail.",
+        "method": "source",
+        "result": "sanitiseReelKey caps keys at 80 characters of [A-Za-z0-9._-] (reel-compose.js:593-597) and the single-reel prefix uses an api_football_id that must match a DB row, so a caller cannot force ENAMETOOLONG. However reelInFlight=true is set before fs.mkdtemp and outside the try/finally (reel.js:596-597, 664-665), so any environmental mkdtemp failure (ENOSPC, EMFILE, EACCES) leaves every later reel request answering 429 until restart; recorded as hardening.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+      "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+      "image-generator/app.py:preview:unbounded-canvas-size"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "services/reel.js:596-597 and 664-665 set reelInFlight = true before fs.mkdtemp and outside the try/finally that resets it. Any mkdtemp failure (ENOSPC, EMFILE, EACCES) then leaves every later /generate-reel* request answering 429 until the process restarts. Move the flag inside the try, or create the temp dir before setting it.",
+        "routes/social.js:315-316, 711-714 and 1181-1184 echo upstream Anthropic and ElevenLabs error messages to anonymous callers, which reveals key, credit and quota state. Return a generic message and log the detail.",
+        "routes/social.js:518 returns the absolute server path REEL_AUDIO_DIR to anonymous callers of /reel-audio.",
+        "routes/social.js:529 (/reel-voices) exposes the ElevenLabs account's voice library (ids, names, labels, preview URLs) anonymously. It is cached for 10 minutes, so it adds no spend, but it supplies voice_id values for the narration abuse.",
+        "routes/page-content.js stores Claude output (meta_description, intro_paragraph, full_article, match_previews) without encoding and serves it publicly. The Astro renderer outside this repository must escape it, and the legacy generator does not do the broadcaster or kickoff fact-check the engine does.",
+        "The reel pipeline is a process-wide single-flight lock (services/reel.js:569-582) on an unauthenticated route, so any caller can keep the admin's reel generation answering 429 by holding it with back-to-back renders."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fsocial.js%23router::server.js%23app.use%28%27%2Fapi%2Fsocial%27%2C%20socialRouter%29::routes%2Fsocial.js::ATTACK-CLASSES.md%23Access%20control",
@@ -1148,12 +1286,63 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h04-unauth-admin-routes",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "routes/fixtures-rounds.js",
+      "routes/fixtures.js",
+      "routes/standings.js",
+      "server.js",
+      "sources/onde-futebol/fixtures_rounds_router.js",
+      "sources/onde-futebol/fixtures_router.js",
+      "sources/onde-futebol/server.js",
+      "workers/live-sync.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h04-unauth-admin-routes",
+        "reviewed_paths": [
+          "server.js",
+          "routes/standings.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "sources/onde-futebol/server.js",
+          "sources/onde-futebol/fixtures_router.js",
+          "sources/onde-futebol/fixtures_rounds_router.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "The admin cache routes (/admin/standings/*, /fixtures-rounds/admin/*) and the admin match routes (/fixtures/refresh-match, /fixtures/search-matches, /fixtures/add-match) must require the admin tier before they delete cache tables or write the matches table.",
+        "method": "source",
+        "result": "server.js:151 mounts standingsAdminRouter with no middleware; the baseline at sources/onde-futebol/server.js:392 used basicAuth. routes/fixtures-rounds.js:124 nests adminRouter inside the public router, which server.js:148 mounts with no auth. The baseline at sources/onde-futebol/fixtures_rounds_router.js:124 nested it the same way, so these routes were never protected. routes/fixtures.js:35 defines ensureAdmin as next(), copied from sources/onde-futebol/fixtures_router.js:47, so refresh-match, search-matches and add-match need no auth. transformFixture is an identity function, so the raw API-Football object {fixture, league, teams, ...} is written to matches. Other writers of that table (workers/live-sync.js:166-168) use flat columns such as api_football_id and match_status, so it is uncertain whether the schema accepts the raw object.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h04-unauth-admin-routes",
+        "reviewed_paths": [
+          "server.js",
+          "routes/standings.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js"
+        ],
+        "invariant": "Anonymous requests to the admin cache and match routes must be rejected before any service-role delete, upsert or update, and before any paid upstream call.",
+        "method": "local",
+        "result": "Imported the real server.js in the sandbox and sent each request with no Authorization header. Every request returned 200. GET /admin/standings/cache returned the cache inventory. DELETE /admin/standings/purge/all ran standings_cache.delete().neq('league_id',-1) through supabase. DELETE /admin/standings/purge?league=39&season=2024 ran a targeted delete. POST /admin/standings/refresh made an API-Football fetch and a standings_cache upsert. GET /fixtures-rounds/admin/cache returned the inventory. DELETE /fixtures-rounds/admin/purge/all ran rounds_cache.delete().neq('league_id',-1). GET /fixtures/search-matches made an axios call with the server x-apisports-key. POST /fixtures/add-match made an axios call and matches.upsert({fixture,league}). POST /fixtures/refresh-match/1 ran matches.update({fixture,league}).eq('match_id','1').",
+        "artifact": "agents/h04-unauth-admin-routes/artifacts/out/check-2.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+      "routes/fixtures.js:ensureAdmin:no-op"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "routes/cloudflare.js:98 puts the caller's page and per_page query values into the Cloudflare list URL without encoding, so a caller can add extra query parameters to the upstream GET. Build the query with URLSearchParams and validate both values as integers.",
+        "routes/standings.js:93 puts league and season into the API-Football URL without encoding, and the cache keys and the standings_cache upsert use the raw strings. Today non-integer values only create junk keys or failed upserts. URLSearchParams plus integer validation would remove the ambiguity.",
+        "The handlers in routes/fixtures.js:447-482 have no try/catch, so an upstream failure leaves the request hanging. The process survives because server.js:209 logs unhandled rejections. Wrap the handlers and return 502.",
+        "GET /cloudflare/config (routes/cloudflare.js:22) reveals the account id prefix and the token length. Keep it behind the admin tier once the anonymous mount is removed."
+      ]
+    }
   },
   {
     "coverage_id": "scripts::outside%20run%20scope::scripts::ATTACK-CLASSES.md%23Wildcard",

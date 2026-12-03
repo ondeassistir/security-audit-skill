@@ -1,0 +1,484 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fcloudflare.js%23router::server.js%23app.use%28%27%2Fcloudflare%27%2C%20cloudflareRouter%29::routes%2Fcloudflare.js::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "routes/cloudflare.js",
+        "middleware/auth.js",
+        "sources/onde-futebol/server.js",
+        "sources/onde-futebol-admin/src/App.jsx"
+      ],
+      "checks": [
+        {
+          "agent_id": "h04-unauth-admin-routes",
+          "reviewed_paths": [
+            "server.js",
+            "routes/cloudflare.js",
+            "middleware/auth.js",
+            "sources/onde-futebol/server.js",
+            "sources/onde-futebol-admin/src/App.jsx"
+          ],
+          "invariant": "Only the Basic-Auth admin tier may reach Cloudflare Images list, upload and delete, which use the server's CLOUDFLARE_API_TOKEN. This must hold on every mount of the router, and imageId must stay inside the images/v1 resource path.",
+          "method": "source",
+          "result": "server.js:160 mounts the same cloudflareRouter at /cloudflare with no middleware. server.js:161 mounts it at /admin/cloudflare behind requireBasicAuth. routes/cloudflare.js has no auth of its own; its only check is checkCloudflareConfig. The older baseline, sources/onde-futebol/server.js:393, mounted the router only behind basicAuth. The admin panel (sources/onde-futebol-admin/src/App.jsx:663,734,779,886) calls only /admin/cloudflare with Basic credentials, so nothing in the repo needs the anonymous mount: it is a weaker parallel path. routes/cloudflare.js:183 puts the decoded :imageId into the Cloudflare API URL without encoding and without rejecting dot segments. This happens on both mounts.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h04-unauth-admin-routes",
+          "reviewed_paths": [
+            "server.js",
+            "routes/cloudflare.js",
+            "middleware/auth.js"
+          ],
+          "invariant": "A request with no Authorization header must not make the server call the Cloudflare Images API with its bearer token, and imageId must not escape /accounts/<id>/images/v1/.",
+          "method": "local",
+          "result": "Imported the real server.js in the sandbox with dummy env and sent anonymous requests. GET /cloudflare/config returned 200 {configured:true, accountId:'dummyacc...', tokenLength:14}. GET /cloudflare/images returned 200 with the image list; the upstream GET carried the server bearer. DELETE /cloudflare/images/logos%2Fteam-33.png returned 200; the upstream DELETE went to .../images/v1/logos/team-33.png with the server bearer. POST /cloudflare/images returned 200; the upstream POST went to .../images/v1 with the server bearer. DELETE /cloudflare/images/..%2F..%2Fstream%2Fdummyvideo produced the URL .../images/v1/../../stream/dummyvideo, which the WHATWG URL parser normalizes to /client/v4/accounts/dummyacct0001/stream/dummyvideo. The same anonymous DELETE and GET on /admin/cloudflare/* returned 401 and made no upstream call.",
+          "artifact": "agents/h04-unauth-admin-routes/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "server.js:app.use:/cloudflare:missing-requireBasicAuth",
+        "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Fstandings.js%23adminRouter%3B%20routes%2Ffixtures-rounds.js%23%2Fadmin%3B%20routes%2Ffixtures.js%23ensureAdmin%20routes::routes%2Ffixtures.js%23ensureAdmin::routes%2Fstandings.js%2Broutes%2Ffixtures-rounds.js%2Broutes%2Ffixtures.js::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "routes/standings.js",
+        "routes/fixtures-rounds.js",
+        "routes/fixtures.js",
+        "sources/onde-futebol/server.js",
+        "sources/onde-futebol/fixtures_router.js",
+        "sources/onde-futebol/fixtures_rounds_router.js",
+        "workers/live-sync.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "h04-unauth-admin-routes",
+          "reviewed_paths": [
+            "server.js",
+            "routes/standings.js",
+            "routes/fixtures-rounds.js",
+            "routes/fixtures.js",
+            "sources/onde-futebol/server.js",
+            "sources/onde-futebol/fixtures_router.js",
+            "sources/onde-futebol/fixtures_rounds_router.js",
+            "workers/live-sync.js"
+          ],
+          "invariant": "The admin cache routes (/admin/standings/*, /fixtures-rounds/admin/*) and the admin match routes (/fixtures/refresh-match, /fixtures/search-matches, /fixtures/add-match) must require the admin tier before they delete cache tables or write the matches table.",
+          "method": "source",
+          "result": "server.js:151 mounts standingsAdminRouter with no middleware; the baseline at sources/onde-futebol/server.js:392 used basicAuth. routes/fixtures-rounds.js:124 nests adminRouter inside the public router, which server.js:148 mounts with no auth. The baseline at sources/onde-futebol/fixtures_rounds_router.js:124 nested it the same way, so these routes were never protected. routes/fixtures.js:35 defines ensureAdmin as next(), copied from sources/onde-futebol/fixtures_router.js:47, so refresh-match, search-matches and add-match need no auth. transformFixture is an identity function, so the raw API-Football object {fixture, league, teams, ...} is written to matches. Other writers of that table (workers/live-sync.js:166-168) use flat columns such as api_football_id and match_status, so it is uncertain whether the schema accepts the raw object.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h04-unauth-admin-routes",
+          "reviewed_paths": [
+            "server.js",
+            "routes/standings.js",
+            "routes/fixtures-rounds.js",
+            "routes/fixtures.js"
+          ],
+          "invariant": "Anonymous requests to the admin cache and match routes must be rejected before any service-role delete, upsert or update, and before any paid upstream call.",
+          "method": "local",
+          "result": "Imported the real server.js in the sandbox and sent each request with no Authorization header. Every request returned 200. GET /admin/standings/cache returned the cache inventory. DELETE /admin/standings/purge/all ran standings_cache.delete().neq('league_id',-1) through supabase. DELETE /admin/standings/purge?league=39&season=2024 ran a targeted delete. POST /admin/standings/refresh made an API-Football fetch and a standings_cache upsert. GET /fixtures-rounds/admin/cache returned the inventory. DELETE /fixtures-rounds/admin/purge/all ran rounds_cache.delete().neq('league_id',-1). GET /fixtures/search-matches made an axios call with the server x-apisports-key. POST /fixtures/add-match made an axios call and matches.upsert({fixture,league}). POST /fixtures/refresh-match/1 ran matches.update({fixture,league}).eq('match_id','1').",
+          "artifact": "agents/h04-unauth-admin-routes/artifacts/out/check-2.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+        "routes/fixtures.js:ensureAdmin:no-op"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "server.js:app.use:/cloudflare:missing-requireBasicAuth",
+      "title": "Anyone can list, upload and delete Cloudflare Images through the unauthenticated /cloudflare mount",
+      "description": "The Cloudflare Images proxy router is mounted twice: at /admin/cloudflare behind requireBasicAuth, and at /cloudflare with no middleware. The router has no auth of its own. Any anonymous internet caller can therefore make the server use its CLOUDFLARE_API_TOKEN to:\n- list every image in the account (GET /cloudflare/images, /cloudflare/folders)\n- upload any multipart content, up to 10 MB, with a custom id the caller chooses (POST /cloudflare/images)\n- delete any image by id (DELETE /cloudflare/images/:imageId)\nThe same anonymous list call returns the image ids. An attacker can delete every site image, or delete an image and re-upload new content under the same custom id, which changes what site visitors see. GET /cloudflare/config also returns the first 8 characters of the account id and the token length. The older server mounted this router only behind basicAuth, and the admin panel calls only /admin/cloudflare. The anonymous mount is an unintended weaker path to the same operations.",
+      "root_cause": "server.js:160 registers app.use('/cloudflare', cloudflareRouter) without requireBasicAuth. routes/cloudflare.js does no authentication itself and relies entirely on the mount for access control.",
+      "intended_behavior": "Cloudflare Images management is an admin-panel function. Every path to cloudflareRouter should require the admin tier, as /admin/cloudflare does and as the original sources/onde-futebol/server.js:393 did with requireBasicAuth. Anonymous requests should get 401 and make no upstream call.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 160,
+          "scope": "app.use('/cloudflare', cloudflareRouter)",
+          "description": "The router is mounted for all methods with no auth middleware. Compare server.js:161, which adds requireBasicAuth when it mounts the same router at /admin/cloudflare."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/cloudflare.js",
+          "line": 91,
+          "scope": "router.get('/images')",
+          "description": "An anonymous list request is forwarded to Cloudflare with the server bearer token, and the full image list, ids included, is returned to the caller."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/cloudflare.js",
+          "line": 144,
+          "scope": "router.post('/images')",
+          "description": "The anonymous caller's raw multipart body and Content-Type are forwarded to the Cloudflare upload API with the server bearer token."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/cloudflare.js",
+          "line": 182,
+          "scope": "router.delete('/images/:imageId')",
+          "description": "fetch(DELETE https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/images/v1/${imageId}) is sent with Authorization: Bearer CLOUDFLARE_API_TOKEN for an anonymous caller."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "server.js",
+          "line": 160,
+          "description": "app.use('/cloudflare', cloudflareRouter); with no middleware."
+        },
+        {
+          "file": "server.js",
+          "line": 161,
+          "description": "app.use('/admin/cloudflare', requireBasicAuth, cloudflareRouter); shows the intended control on the parallel mount."
+        },
+        {
+          "file": "routes/cloudflare.js",
+          "line": 11,
+          "description": "checkCloudflareConfig is the only per-route middleware, and it only checks that the env vars are set."
+        },
+        {
+          "file": "routes/cloudflare.js",
+          "line": 22,
+          "description": "GET /config returns the account id prefix and the token length without auth."
+        },
+        {
+          "file": "sources/onde-futebol/server.js",
+          "line": 393,
+          "description": "The original service mounted cloudflareRouter only at /admin/cloudflare, behind basicAuth."
+        },
+        {
+          "file": "sources/onde-futebol-admin/src/App.jsx",
+          "line": 886,
+          "description": "The admin panel deletes through /admin/cloudflare/images/:id with Basic credentials. No client in the repo needs the anonymous /cloudflare mount."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "None. The caller sends no credential."
+        },
+        {
+          "kind": "system_configuration",
+          "description": "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set; the admin panel feature needs them to work at all. If they are not set, checkCloudflareConfig returns 500 for list, upload and delete."
+        },
+        {
+          "kind": "network_routing",
+          "description": "The Express app is reachable from the internet on port 3000. server.js listens on 0.0.0.0, and the browser admin panel and the public site call it directly. The repository shows no reverse-proxy rule that restricts these paths."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "An anonymous internet client with no credentials, sending ordinary HTTP requests to the API server.",
+        "payloads": [
+          "GET /cloudflare/config",
+          "GET /cloudflare/images?page=1&per_page=100",
+          "DELETE /cloudflare/images/logos%2Fteam-33.png",
+          "POST /cloudflare/images (Content-Type: multipart/form-data; boundary=x, dummy body)",
+          "DELETE /admin/cloudflare/images/logos%2Fteam-33.png (control, no Authorization)"
+        ],
+        "instructions": [
+          "In the parent sandbox (no network; dummy env CLOUDFLARE_ACCOUNT_ID=dummyacct0001, CLOUDFLARE_API_TOKEN=dummy-cf-token, and dummy HTTP_USER/HTTP_PASS), import the real server.js. Send each payload through globalThis.__expressApps[0].dispatch with no Authorization header.",
+          "Wrap the stubbed fetch so it records the method, the URL, and whether the Authorization header equals the server's dummy bearer token.",
+          "Compare the /cloudflare results with the same requests sent to /admin/cloudflare."
+        ],
+        "observed_result": "Every anonymous /cloudflare request returned 200. /config returned {configured:true, accountId:'dummyacc...', tokenLength:14}. GET /images, POST /images and DELETE /images/logos%2Fteam-33.png each made an upstream Cloudflare API call (GET, POST, and DELETE .../images/v1/logos/team-33.png) that carried the server bearer token. The same anonymous requests to /admin/cloudflare returned 401 'Authentication required.' and made no upstream call (agents/h04-unauth-admin-routes/artifacts/out/check-1.txt)."
+      },
+      "remediation": {
+        "strategy": "Remove the unauthenticated mount, since no client in the repo uses it, or put requireBasicAuth on it. Then every path to cloudflareRouter enforces the admin tier. Add a regression test that anonymous GET, POST and DELETE on /cloudflare/* return 401 (or 404) and make no fetch to api.cloudflare.com.",
+        "code_changes": [
+          {
+            "file_name": "server.js",
+            "fixed_code": "// app.use('/cloudflare', cloudflareRouter);  // removed: anonymous duplicate of the admin router\napp.use('/admin/cloudflare', requireBasicAuth, cloudflareRouter);"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "high",
+          "reason": "No credential or precondition is needed. The same anonymous list endpoint returns the image ids, and the path is just the documented admin path without the /admin prefix."
+        },
+        "impact": {
+          "score": "high",
+          "reason": "Using the server's Cloudflare credential, an anonymous caller can delete any or all images in the site's Cloudflare Images account. They can also upload new images, or replace an existing one by deleting it and re-uploading under the same custom id, and those images are served to site visitors."
+        },
+        "overall_severity": "high"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "The source trace is complete. A sibling mount shows the intended control, and the original baseline used basicAuth. A bounded local dispatch through the real server.js middleware chain showed anonymous requests reaching the Cloudflare API with the server token, while /admin/cloudflare returned 401."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation",
+      "title": "imageId dot segments let DELETE /cloudflare/images/:imageId reach other Cloudflare API resources with the server token",
+      "description": "Express decodes %2F in the :imageId parameter. routes/cloudflare.js then puts the decoded value into the Cloudflare API URL without encoding it or rejecting '.' and '..' segments. fetch uses the WHATWG URL parser, which resolves the dot segments. So DELETE /cloudflare/images/..%2F..%2Fstream%2F<id> becomes DELETE https://api.cloudflare.com/client/v4/accounts/<account>/stream/<id>, and more '..' segments leave the account prefix entirely. Through the unauthenticated /cloudflare mount, an anonymous caller can send arbitrary DELETE requests within the Cloudflare API under the server's token. Through /admin/cloudflare, a Basic-Auth holder can go beyond the Images-only operation the panel exposes. Whether a non-Images DELETE succeeds depends on the token's permission scope, which is not in the repository.",
+      "claimed_root_cause": "routes/cloudflare.js:183 builds the upstream path as `.../images/v1/${imageId}` from the decoded route parameter. It encodes no segment and does not reject dot segments, so the caller controls the final normalized API path of a DELETE that carries CLOUDFLARE_API_TOKEN.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 160,
+          "scope": "app.use('/cloudflare', cloudflareRouter)",
+          "description": "The anonymous mount. The same route is also reachable with Basic Auth at server.js:161."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/cloudflare.js",
+          "line": 179,
+          "scope": "router.delete('/images/:imageId')",
+          "description": "imageId comes from req.params, which Express has already percent-decoded, so '..%2F..%2Fstream%2Fx' becomes '../../stream/x'."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/cloudflare.js",
+          "line": 183,
+          "scope": "fetch DELETE",
+          "description": "The decoded imageId is placed in the API URL. fetch normalizes it to /client/v4/accounts/<account>/stream/x and sends the DELETE with the server bearer token."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/cloudflare.js",
+          "line": 183,
+          "description": "`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/images/v1/${imageId}` with no encoding."
+        },
+        {
+          "file": "routes/cloudflare.js",
+          "line": 187,
+          "description": "The request carries Authorization: Bearer ${CLOUDFLARE_API_TOKEN}."
+        },
+        {
+          "file": "sources/onde-futebol-admin/src/App.jsx",
+          "line": 721,
+          "description": "The admin panel limits legitimate ids to [a-zA-Z0-9-_/.] on the client side, but the server enforces nothing."
+        }
+      ],
+      "blockers": [
+        "The repository does not show the permission scope of the deployed CLOUDFLARE_API_TOKEN: Images-only, or broader account or user permissions. If it is Images-only, the traversal reaches nothing beyond what the unauthenticated delete already allows.",
+        "Only the normalized outbound URL was observed locally (agents/h04-unauth-admin-routes/artifacts/out/check-1.txt: /client/v4/accounts/dummyacct0001/stream/dummyvideo). No request to the Cloudflare API may be made."
+      ],
+      "validation_plan": {
+        "local": "Re-run the check-1 harness with imageId values '..%2F..%2Fstream%2Fx' and '..%2F..%2F..%2F..%2Fuser%2Ftokens%2Fx'. Before the fix, it records the normalized out-of-scope DELETE URL. After the fix, assert that the route returns 400 and records no fetch.",
+        "deployment": "The owner checks the CLOUDFLARE_API_TOKEN permissions in the Cloudflare dashboard (API Tokens > token > permissions/resources). If the token grants anything beyond Cloudflare Images edit on this account (for example Stream, R2, DNS, Workers or user token edit), the traversal reaches those DELETE endpoints."
+      }
+    },
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+      "title": "Anonymous callers can purge, list and force-refresh the standings and rounds caches through admin routes",
+      "description": "The standings admin router is mounted at /admin/standings with no middleware; the original service used basicAuth there. The fixtures-rounds admin router is nested at /admin inside the public /fixtures-rounds router. As a result, any anonymous caller can:\n- list the cache inventory\n- delete every row of standings_cache and rounds_cache through the service-role client (DELETE .../purge/all)\n- delete targeted rows\n- force a paid API-Football refresh plus an upsert (POST /admin/standings/refresh)\nThese tables are caches that API-Football refills on the next miss. The impact is lost cache state, extra upstream quota use and added latency, not durable data loss.",
+      "root_cause": "server.js:151 mounts standingsAdminRouter without requireBasicAuth. routes/fixtures-rounds.js:124 attaches its adminRouter under the public router, which server.js:148 mounts with no auth. Neither path has an admin check.",
+      "intended_behavior": "Cache management routes are admin operations and should require the admin tier with requireBasicAuth, as the original sources/onde-futebol/server.js:392 did for /admin/standings. Anonymous requests should be rejected before any service-role delete or forced upstream fetch.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 151,
+          "scope": "app.use('/admin/standings', standingsAdminRouter)",
+          "description": "The admin router is mounted with no auth middleware."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 206,
+          "scope": "adminRouter.delete('/purge/all')",
+          "description": "Clears the in-memory cache and runs standings_cache.delete().neq('league_id', -1) through the service-role client."
+        },
+        {
+          "kind": "propagation",
+          "file": "server.js",
+          "line": 148,
+          "scope": "app.use('/fixtures-rounds', fixturesRoundsRouter)",
+          "description": "The public router is mounted with no auth, and it contains the nested admin router."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fixtures-rounds.js",
+          "line": 124,
+          "scope": "router.use('/admin', adminRouter)",
+          "description": "The admin cache routes are exposed at /fixtures-rounds/admin/* with no check."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fixtures-rounds.js",
+          "line": 98,
+          "scope": "adminRouter.delete('/purge/all')",
+          "description": "rounds_cache.delete().neq('league_id', -1) deletes every row for an anonymous caller."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "server.js",
+          "line": 151,
+          "description": "app.use('/admin/standings', standingsAdminRouter); with no middleware."
+        },
+        {
+          "file": "sources/onde-futebol/server.js",
+          "line": 392,
+          "description": "Baseline: app.use('/admin/standings', basicAuth, standingsAdminRouter)."
+        },
+        {
+          "file": "routes/standings.js",
+          "line": 185,
+          "description": "POST /refresh forces a fresh API-Football fetch and a standings_cache upsert."
+        },
+        {
+          "file": "routes/standings.js",
+          "line": 208,
+          "description": "standings_cache.delete().neq('league_id', -1) wipes the table."
+        },
+        {
+          "file": "routes/fixtures-rounds.js",
+          "line": 124,
+          "description": "The admin router is nested under the public router."
+        },
+        {
+          "file": "routes/fixtures-rounds.js",
+          "line": 98,
+          "description": "rounds_cache.delete().neq('league_id', -1) wipes the table."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "None. The caller sends no credential."
+        },
+        {
+          "kind": "network_routing",
+          "description": "The Express app is reachable from the internet. The repository shows no reverse-proxy rule that restricts these paths."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "An anonymous internet client with no credentials.",
+        "payloads": [
+          "GET /admin/standings/cache",
+          "DELETE /admin/standings/purge/all",
+          "DELETE /admin/standings/purge?league=39&season=2024",
+          "POST /admin/standings/refresh {\"league\":\"39\",\"season\":\"2024\"}",
+          "GET /fixtures-rounds/admin/cache",
+          "DELETE /fixtures-rounds/admin/purge/all"
+        ],
+        "instructions": [
+          "In the parent sandbox (no network, dummy API_FOOTBALL_KEY, dummy Supabase URL and key, stubbed supabase-js recorder), import the real server.js and send each payload with no Authorization header.",
+          "Check the response status and the recorded supabase and fetch calls."
+        ],
+        "observed_result": "Every request returned 200. purge/all recorded standings_cache.delete().neq('league_id',-1) and rounds_cache.delete().neq('league_id',-1). The targeted purge recorded delete().eq('league_id','39').eq('season','2024'). refresh recorded a fetch to https://v3.football.api-sports.io/standings?league=39&season=2024 and a standings_cache upsert. The cache endpoints returned the inventory rows (agents/h04-unauth-admin-routes/artifacts/out/check-2.txt)."
+      },
+      "remediation": {
+        "strategy": "Put both admin cache routers behind the admin tier. Add requireBasicAuth to the /admin/standings mount. For rounds, either move the admin router to its own export mounted behind requireBasicAuth, or add the middleware on the nested use. Add regression tests that anonymous requests to these paths return 401 and record no supabase delete or upsert and no upstream fetch.",
+        "code_changes": [
+          {
+            "file_name": "server.js",
+            "fixed_code": "app.use('/admin/standings', requireBasicAuth, standingsAdminRouter);"
+          },
+          {
+            "file_name": "routes/fixtures-rounds.js",
+            "fixed_code": "import { requireBasicAuth } from '../middleware/auth.js';\n// ...\nrouter.use('/admin', requireBasicAuth, adminRouter);"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "high",
+          "reason": "The paths are predictable, need no authentication and have no preconditions."
+        },
+        "impact": {
+          "score": "low",
+          "reason": "The rows are a cache that is fetched again from API-Football on the next miss. The effect is wiped cache state, repeated paid upstream calls and added latency, with no durable data loss and nothing sensitive disclosed."
+        },
+        "overall_severity": "low"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "The source trace is complete, and the baseline shows the intended basicAuth control. A bounded local dispatch through the real middleware chain recorded the service-role deletes for an anonymous caller."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/fixtures.js:ensureAdmin:no-op",
+      "title": "No-op ensureAdmin lets anonymous callers insert or overwrite rows in the matches table",
+      "description": "routes/fixtures.js defines ensureAdmin as a pass-through, so POST /fixtures/add-match, POST /fixtures/refresh-match/:match_id and GET /fixtures/search-matches need no authentication. add-match fetches any fixture id the caller chooses from API-Football with the server key, then upserts the result into matches through the service-role client. refresh-match overwrites an existing match row with freshly fetched upstream data. The matches table drives public listings and the push notification workers. transformFixture is an identity placeholder, so the written object keeps API-Football's nested shape ({fixture, league, teams, goals, score}), while other writers use flat columns. Whether PostgREST accepts the write therefore depends on the deployed schema. search-matches on its own only repeats the anonymous API-Football proxying that GET /fixtures already offers.",
+      "claimed_root_cause": "routes/fixtures.js:35 implements ensureAdmin as (req, res, next) => next(). The admin-only match routes at lines 447, 462 and 473 therefore have no access control and reach service-role writes to matches.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 145,
+          "scope": "app.use('/fixtures', fixturesRouter)",
+          "description": "The fixtures router is mounted with no middleware."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fixtures.js",
+          "line": 35,
+          "scope": "ensureAdmin",
+          "description": "The placeholder middleware always calls next()."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fixtures.js",
+          "line": 475,
+          "scope": "router.post('/add-match')",
+          "description": "The api_football_id chosen by the caller is fetched from API-Football with the server key."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fixtures.js",
+          "line": 480,
+          "scope": "supabase.from('matches').upsert(matchData)",
+          "description": "The upstream fixture object is written to matches through the service-role client for an anonymous caller."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/fixtures.js",
+          "line": 35,
+          "description": "const ensureAdmin = (req, res, next) => next();"
+        },
+        {
+          "file": "routes/fixtures.js",
+          "line": 36,
+          "description": "const transformFixture = (fixture) => fixture; so the raw upstream shape is written."
+        },
+        {
+          "file": "routes/fixtures.js",
+          "line": 457,
+          "description": "refresh-match: supabase.from('matches').update(updatedMatch).eq('match_id', match_id)."
+        },
+        {
+          "file": "workers/live-sync.js",
+          "line": 168,
+          "description": "Other writers upsert flat rows into matches on api_football_id, which suggests the schema may reject the nested object."
+        }
+      ],
+      "blockers": [
+        "The matches table schema is not in the repository. It is not source-visible whether PostgREST accepts an upsert or update whose keys are fixture, league, teams, goals and score. Locally, the stubbed client records the write call (agents/h04-unauth-admin-routes/artifacts/out/check-2.txt) but cannot apply schema validation."
+      ],
+      "validation_plan": {
+        "local": "Create a throwaway local Postgres/PostgREST from the owner's exported matches DDL. Replay the recorded upsert body {\"fixture\":{...},\"league\":{...}} and check whether it is accepted or rejected with an unknown-column error.",
+        "deployment": "The owner checks the matches table definition (Supabase dashboard > Table editor > matches) for columns named fixture, league, teams, goals or score. Alternatively, the owner checks the PostgREST logs for an anonymous POST /fixtures/add-match that led to a 2xx write. If such writes are accepted, anonymous callers can add or overwrite match rows."
+      }
+    }
+  ],
+  "hardening": [
+    "routes/cloudflare.js:98 puts the caller's page and per_page query values into the Cloudflare list URL without encoding, so a caller can add extra query parameters to the upstream GET. Build the query with URLSearchParams and validate both values as integers.",
+    "routes/standings.js:93 puts league and season into the API-Football URL without encoding, and the cache keys and the standings_cache upsert use the raw strings. Today non-integer values only create junk keys or failed upserts. URLSearchParams plus integer validation would remove the ambiguity.",
+    "The handlers in routes/fixtures.js:447-482 have no try/catch, so an upstream failure leaves the request hanging. The process survives because server.js:209 logs unhandled rejections. Wrap the handlers and return 502.",
+    "GET /cloudflare/config (routes/cloudflare.js:22) reveals the account id prefix and the token length. Keep it behind the admin tier once the anonymous mount is removed."
+  ],
+  "uncovered": []
+}
