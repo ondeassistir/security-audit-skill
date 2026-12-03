@@ -344,6 +344,7 @@
     "status": "candidate",
     "agent_id": "h06-user-scope",
     "reviewed_paths": [
+      "docs/notifications.md",
       "middleware/auth.js",
       "routes/fcm.js",
       "routes/notifications-v2.js",
@@ -398,6 +399,34 @@
         "method": "local",
         "result": "Run with sandbox.sh and dummy env (dummy JWT secret, Basic and Firebase values), the real server.js routes, and an in-memory supabase result model. With no token, GET /notifications/subscriptions returns 401. With attacker A's token: GET ?user_id=B returns 200 with B's follow row; POST /subscribe {user_id:B, team_id:'999'} returns 201 and upserts a row for B; DELETE /subscribe {user_id:B, team_id:'127'} returns 200 and deletes B's row. On match-subscribe, a body user_id of B is ignored and the row is written for A. Unauthenticated POST /register-fcm-token {user_id:B, fcm_token:'attacker-device-token'} returns 201. A later Basic-Auth /send-bulk with user_ids [B] called sendEachForMulticast with tokens ['victim-device-token','attacker-device-token']. Anonymous /app/heartbeat {user_id:B} returns 200 and calls rpc notif_touch_activity with p_user_id B.",
         "artifact": "agents/h06-user-scope/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-11-routes-fcm-js-app-heartbeat-anonymous-us",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "server.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/fcm.js:app-heartbeat-anonymous-user-id",
+        "method": "source",
+        "result": "needs_validation: The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (for example an upsert of app_user_activity.last_seen_at, or a first-heartbeat flag), whether it checks that the id exists, and whether passing both p_user_id and p_fcm_token binds or moves that token to the user.; How notif_audience_page and the inactive-journey selection read app_user_activity (inactiveForDays, activeWithinDays, require_heartbeat) is not source-visible here. The effect on which users get or are left out of pushes therefore cannot be traced end to end.; The route side is reproduced locally: anonymous 200 with the victim's p_user_id and a caller-chosen p_fcm_token forwarded to the RPC; the limiter keys on the caller-chosen id (21st call 429, another id 200); a missing RPC returns 202. See agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt, pending parent promotion. The database effect cannot be observed without the external migration.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-11-routes-fcm-js-app-heartbeat-anonymous-us",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "server.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fcm.js:app-heartbeat-anonymous-user-id",
+        "method": "local",
+        "result": "needs_validation: The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (for example an upsert of app_user_activity.last_seen_at, or a first-heartbeat flag), whether it checks that the id exists, and whether passing both p_user_id and p_fcm_token binds or moves that token to the user.; How notif_audience_page and the inactive-journey selection read app_user_activity (inactiveForDays, activeWithinDays, require_heartbeat) is not source-visible here. The effect on which users get or are left out of pushes therefore cannot be traced end to end.; The route side is reproduced locally: anonymous 200 with the victim's p_user_id and a caller-chosen p_fcm_token forwarded to the RPC; the limiter keys on the caller-chosen id (21st call 429, another id 200); a missing RPC returns 202. See agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt, pending parent promotion. The database effect cannot be observed without the external migration.",
+        "artifact": "agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -413,7 +442,14 @@
         "DELETE /unregister-token/:token (routes/fcm.js:221) is anonymous and deletes by token value. It is only exploitable with knowledge of a victim's FCM token, which is not exposed by any route reviewed here. Scope it to req.user.id when /register-fcm-token gains requireUser.",
         "GET /stats in routes/fcm.js:348 (mounted at '/', so effectively GET /stats) is anonymous and returns aggregate device counts by platform. These are business metrics, not user data. Consider moving it behind requireBasicAuth like /notifications/stats.",
         "heartbeatAllowed (routes/fcm.js:21) keys its limit on the caller-chosen user_id or fcm_token, so it does not bound a single client that rotates ids. Availability is owned by the resource-exhaustion units."
-      ]
+      ],
+      "phase3": {
+        "routes/fcm.js:app-heartbeat-anonymous-user-id": {
+          "verifier": "v3-11-routes-fcm-js-app-heartbeat-anonymous-us",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id"
+        }
+      }
     }
   },
   {
@@ -739,6 +775,7 @@
     "status": "candidate",
     "agent_id": "h08-admin-tier-crypto",
     "reviewed_paths": [
+      "docs/notifications.md",
       "image-generator/INTEGRATION.md",
       "middleware/auth.js",
       "middleware/ops-admin.js",
@@ -756,7 +793,8 @@
       "services/push.js",
       "sources/onde-futebol-admin/generate-env.js",
       "sources/onde-futebol-admin/render.yaml",
-      "sources/onde-futebol-admin/src/App.jsx"
+      "sources/onde-futebol-admin/src/App.jsx",
+      "sources/onde-futebol/CLOUDFLARE_PROXY_UPDATE.md"
     ],
     "local_checks": [
       {
@@ -837,6 +875,48 @@
         "method": "source",
         "result": "Admin routes use the Authorization header (Basic or Bearer), sent explicitly by fetch; there are no cookies. GET /notifications/test (notifications.js:592) sends a push to all users on a GET, which would be cross-site triggerable only if an admin's browser cached Basic credentials for the realm and sends them on cross-site subresource requests; that prerequisite is not established, so it is recorded as hardening.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-04-middleware-auth-js-requirebasicauth-shar",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "image-generator/INTEGRATION.md",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "routes/notifications.js",
+          "server.js",
+          "sources/onde-futebol-admin/generate-env.js",
+          "sources/onde-futebol-admin/render.yaml",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/CLOUDFLARE_PROXY_UPDATE.md"
+        ],
+        "invariant": "Phase 3 independent verification of middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+        "method": "source",
+        "result": "needs_validation: The deployed admin panel's built JavaScript is not in this repository. sources/onde-futebol-admin is a legacy copy, so source cannot show whether the current public bundle (or its runtime env-config.js) contains HTTP_USER/HTTP_PASS values.; Whether the admin static site's index.html, env-config.js and JS assets can be fetched without authentication at the hosting layer is a deployment fact.; Whether production HTTP_USER/HTTP_PASS on onde-server equal the values built into or injected into the admin bundle is a deployment and secret fact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-04-middleware-auth-js-requirebasicauth-shar",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "image-generator/INTEGRATION.md",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "routes/notifications.js",
+          "server.js",
+          "sources/onde-futebol-admin/generate-env.js",
+          "sources/onde-futebol-admin/render.yaml",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/CLOUDFLARE_PROXY_UPDATE.md"
+        ],
+        "invariant": "Phase 3 independent local reproduction for middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+        "method": "local",
+        "result": "needs_validation: The deployed admin panel's built JavaScript is not in this repository. sources/onde-futebol-admin is a legacy copy, so source cannot show whether the current public bundle (or its runtime env-config.js) contains HTTP_USER/HTTP_PASS values.; Whether the admin static site's index.html, env-config.js and JS assets can be fetched without authentication at the hosting layer is a deployment fact.; Whether production HTTP_USER/HTTP_PASS on onde-server equal the values built into or injected into the admin bundle is a deployment and secret fact.",
+        "artifact": "agents/v3-04-middleware-auth-js-requirebasicauth-shar/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -850,7 +930,14 @@
         "GET /notifications/test (routes/notifications.js:592) sends a push to all users on a GET. Make it POST-only, so a browser-cached Basic credential can never be replayed by a cross-site subresource. The CORS policy (server.js:75-86) also allows any *.lovable.app or *.lovableproject.com origin with credentials:true.",
         "requireBasicAuth splits the decoded header on every ':' (middleware/auth.js:120-122), so a configured HTTP_PASS containing ':' can never match. This fails closed but is a functional bug; split on the first ':' only.",
         "Rate-limit or alert on Basic-authenticated broadcast routes (/send-to-all, /notifications/v2/campaigns/:id/send). The shared credential has no per-user revocation or audit identity, unlike /ops."
-      ]
+      ],
+      "phase3": {
+        "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle": {
+          "verifier": "v3-04-middleware-auth-js-requirebasicauth-shar",
+          "decision": "needs_validation",
+          "record_fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+        }
+      }
     }
   },
   {

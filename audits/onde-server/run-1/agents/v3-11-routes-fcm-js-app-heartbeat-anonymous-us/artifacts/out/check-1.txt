@@ -1,0 +1,14 @@
+Firebase Admin initialized
+[reel] ffmpeg binary: ffmpeg
+== H1: no credentials, body user_id = dummy victim ==
+POST /app/heartbeat: status=200 body={"ok":true}
+  rpc: {"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":"22222222-2222-4222-8222-222222222222","p_platform":null,"p_app_version":null,"p_fcm_token":null}]}]}
+== H2: no credentials, victim user_id + caller-chosen fcm_token ==
+POST /app/heartbeat: status=200 body={"ok":true}
+  rpc: {"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":"22222222-2222-4222-8222-222222222222","p_platform":"android","p_app_version":"9.9.9","p_fcm_token":"attacker-device-token"}]}]}
+== H3: limiter keys on caller-chosen value: 21 calls for victim id, then a different id ==
+21st victim call (after 2 earlier): status=429
+different id same caller: status=200
+== H4: missing function -> 202 ==
+POST /app/heartbeat: status=202 body={"ok":false,"reason":"tracking not installed"}
+  rpc: {"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":"44444444-4444-4444-8444-444444444444","p_platform":null,"p_app_version":null,"p_fcm_token":null}]}]}

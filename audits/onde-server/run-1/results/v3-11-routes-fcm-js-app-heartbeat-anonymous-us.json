@@ -1,0 +1,89 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+    "title": "Anonymous /app/heartbeat records app activity for any caller-supplied user_id",
+    "description": "POST /app/heartbeat is mounted with no authentication (server.js:165 mounts fcmRouter at '/', and the route has no middleware). It takes user_id, and optionally fcm_token, device_type and app_version, from the request body. It forwards them unchanged to the service-role RPC notif_touch_activity, and nothing compares them with an authenticated identity. The route comment and docs/notifications.md say this RPC feeds app_user_activity.last_seen_at. That value drives the 'inactive' journeys: require_heartbeat is on by default, so only users with at least one heartbeat are considered. It also drives the inactiveForDays and activeWithinDays audience segments. An anonymous caller who knows a victim's user UUID could therefore mark the victim as active, or as a heartbeat user. That would change which lifecycle pushes the victim gets or is left out of. The docs say ids that match no known user or device are ignored, so forging rows for unknown ids is unlikely. Whether the RPC also binds or rebinds p_fcm_token to p_user_id is unknown. A local sandbox run of the real server.js routes reproduced the route-side behaviour: anonymous calls return 200 and invoke notif_touch_activity with the victim's p_user_id and a caller-chosen p_fcm_token. The rate limiter keys on the same caller-chosen value. So an anonymous caller can also use up a victim's 20-per-minute bucket, and the victim's real heartbeats then get 429 for that minute. The RPC body is not in this repository, so what it actually writes is unverified.",
+    "claimed_root_cause": "routes/fcm.js:380-394 accepts user_id (and fcm_token) from an unauthenticated request body and passes them as p_user_id and p_fcm_token to a service-role RPC that records app activity. No requireUser check binds them to req.user.id. heartbeatAllowed (routes/fcm.js:21-29, called at 385) keys on the same caller-chosen value, so it limits per claimed identity, not per caller.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/fcm.js",
+        "line": 380,
+        "scope": "router.post('/app/heartbeat'), fcmRouter mounted at '/' with no middleware (server.js:165)",
+        "description": "Public route with no authentication middleware. Any internet caller can reach it."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fcm.js",
+        "line": 381,
+        "scope": "heartbeat handler body destructuring",
+        "description": "user_id, fcm_token, device_type and app_version come from req.body with no identity check. Line 385 rate-limits on String(user_id || fcm_token), a value the caller chooses."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/fcm.js",
+        "line": 389,
+        "scope": "supabase.rpc('notif_touch_activity', { p_user_id, p_platform, p_app_version, p_fcm_token })",
+        "description": "The service-role client (RLS bypassed) runs the activity-recording RPC with the caller's user_id and token. Its writes are defined outside this repository."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "server.js",
+        "line": 165,
+        "description": "app.use('/', fcmRouter) mounts the FCM routes with no auth middleware."
+      },
+      {
+        "file": "routes/fcm.js",
+        "line": 376,
+        "description": "The route comment says it feeds app_user_activity.last_seen_at, which the 'not opened for N days' journeys use."
+      },
+      {
+        "file": "routes/fcm.js",
+        "line": 390,
+        "description": "p_user_id: user_id ? String(user_id).slice(0, 100) : null. The caller's value is only truncated."
+      },
+      {
+        "file": "routes/fcm.js",
+        "line": 393,
+        "description": "p_fcm_token: the caller-chosen token is passed alongside the caller-chosen user id."
+      },
+      {
+        "file": "routes/fcm.js",
+        "line": 21,
+        "description": "heartbeatAllowed keys on the caller-supplied id. 20 calls a minute for a victim's id make the victim's own heartbeats return 429 for that minute."
+      },
+      {
+        "file": "docs/notifications.md",
+        "line": 64,
+        "description": "require_heartbeat (default on): inactive journeys only consider users whose app has called POST /app/heartbeat at least once."
+      },
+      {
+        "file": "docs/notifications.md",
+        "line": 118,
+        "description": "A token-only call counts as an open for the token's user. Ids that match no known user or device are ignored. The docs call the route public with a per-user/device limit, which suggests no arbitrary rows for unknown ids."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 368,
+        "description": "The admin user view reads app_user_activity by user_id, so this table is product state shown and used by admin tooling."
+      },
+      {
+        "file": "services/audience.js",
+        "line": 157,
+        "description": "The activity and audience SQL (notifications v2) lives in the onde-futebol-admin migration 20261105_notifications_v2.sql, not in this repository."
+      }
+    ],
+    "blockers": [
+      "The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (for example an upsert of app_user_activity.last_seen_at, or a first-heartbeat flag), whether it checks that the id exists, and whether passing both p_user_id and p_fcm_token binds or moves that token to the user.",
+      "How notif_audience_page and the inactive-journey selection read app_user_activity (inactiveForDays, activeWithinDays, require_heartbeat) is not source-visible here. The effect on which users get or are left out of pushes therefore cannot be traced end to end.",
+      "The route side is reproduced locally: anonymous 200 with the victim's p_user_id and a caller-chosen p_fcm_token forwarded to the RPC; the limiter keys on the caller-chosen id (21st call 429, another id 200); a missing RPC returns 202. See agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt, pending parent promotion. The database effect cannot be observed without the external migration."
+    ],
+    "validation_plan": {
+      "local": "Apply onde-futebol-admin database/migrations/20261105_notifications_v2.sql to a disposable local Postgres. Seed two dummy users A and B and one user_fcm_tokens row for B ('victim-device-token'), and set B's app_user_activity.last_seen_at 30 days back, or leave it with no row. As service_role, call notif_touch_activity(p_user_id => B, p_platform => null, p_app_version => null, p_fcm_token => null). Check whether B's last_seen_at, or its heartbeat marker, changes. Then call it with p_user_id => B and p_fcm_token => 'attacker-device-token', and with p_user_id => A and p_fcm_token => 'victim-device-token'. Check whether user_fcm_tokens gains a row for B or moves B's token to A. Finally, run notif_audience_page with {mode:'segment', inactiveForDays:14} and the inactive-journey candidate query before and after the call, and check whether B drops out. Also call with a random unknown UUID and confirm that no row is created. Route-side behaviour is already shown in agents/v3-11-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt.",
+      "deployment": "The owner runs SELECT pg_get_functiondef('public.notif_touch_activity'::regproc) in the Supabase SQL editor for the deployed project (read-only). The owner confirms which tables and columns it writes for p_user_id and p_fcm_token, whether it ignores unknown ids, and whether it changes user_fcm_tokens.user_id. The owner also reads the definitions of notif_audience_page and the journey selection function to confirm they use app_user_activity.last_seen_at. Do not send heartbeats to the deployed endpoint."
+    }
+  }
+}
