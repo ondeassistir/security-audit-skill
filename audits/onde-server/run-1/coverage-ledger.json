@@ -1675,6 +1675,7 @@
       "image-generator/app.py",
       "image-generator/matchday_summary.py",
       "image-generator/soccer_image_generator.py",
+      "middleware/auth.js",
       "routes/page-content.js",
       "routes/social.js",
       "server.js",
@@ -1767,6 +1768,30 @@
         "method": "source",
         "result": "needs_validation: The real growth of memory and CPU for render_preview at increasing caller sizes was not observed. Python target code cannot run through the approved sandbox runner, which runs only Node and lacks Flask/pytz. Running it on the host outside the runner is prohibited.; Whether the Node /summary-preview route forwards the size cannot be observed end to end either. postToFlask requires the module-private imageGeneratorReady flag, which is set only after a real sidecar answers /health. The runner disables the sidecar (DISABLE_IMAGE_GENERATOR=true), and spawning it would execute target Python outside the approved controls.; The shared impact depends on deployment facts outside the repository: the memory limit of the Coolify onde-server container (the Dockerfile sets none), whether the Node process and the Python child share one cgroup and OOM domain, which process the kernel OOM killer chooses, and Coolify's restart behaviour. Recovery inside the source is limited: services/image-generator.js restarts the sidecar at most 5 times per 60 s and then gives up.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-19-routes-social-js-anthropic-generation-an",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/social.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+        "method": "source",
+        "result": "confirmed: Through the real server.js middleware chain with no auth headers: /generate-caption returned 200 and made 1 Anthropic call (claude-sonnet-5, max_tokens 500). /generate-caption-multi with 2000 ids returned 200; all 2000 ids were passed to .in(), 2000 matches were echoed back, and it made 1 Anthropic call (max_tokens 700) built from all returned rows. Five identical repeats made 5 more Anthropic calls. A request from a different IP was also served. No 401 or 429 occurred at any point (agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt).",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-19-routes-social-js-anthropic-generation-an",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/social.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+        "method": "local",
+        "result": "confirmed: Through the real server.js middleware chain with no auth headers: /generate-caption returned 200 and made 1 Anthropic call (claude-sonnet-5, max_tokens 500). /generate-caption-multi with 2000 ids returned 200; all 2000 ids were passed to .in(), 2000 matches were echoed back, and it made 1 Anthropic call (max_tokens 700) built from all returned rows. Five identical repeats made 5 more Anthropic calls. A request from a different IP was also served. No 401 or 429 occurred at any point (agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt).",
+        "artifact": "agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1789,6 +1814,11 @@
           "verifier": "v3-01-image-generator-app-py-preview-unbounded",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/app.py:preview:unbounded-canvas-size"
+        },
+        "routes/social.js:anthropic-generation:anonymous-unmetered-spend": {
+          "verifier": "v3-19-routes-social-js-anthropic-generation-an",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/social.js:anthropic-generation:anonymous-unmetered-spend"
         }
       }
     }

@@ -1,0 +1,16 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+AI caption generated for match Home 1001 x Away 1001 (1001)
+A generate-caption no headers: 200 caption= "{\"caption\":\"stub\"}" anthropic= [{"kind":"anthropic","model":"claude-sonnet-5","max_tokens":500}]
+AI multi-caption generated for 2000 matches
+B generate-caption-multi 2000 ids no headers: 200 matches echoed= 2000 ids in .in()= 2000 anthropic= [{"kind":"anthropic","model":"claude-sonnet-5","max_tokens":700}]
+AI caption generated for match Home 1001 x Away 1001 (1001)
+AI caption generated for match Home 1001 x Away 1001 (1001)
+AI caption generated for match Home 1001 x Away 1001 (1001)
+AI caption generated for match Home 1001 x Away 1001 (1001)
+AI caption generated for match Home 1001 x Away 1001 (1001)
+C 5 identical anonymous repeats -> anthropic calls: 5
+AI multi-caption generated for 2 matches
+D different client ip, multi 2 ids: 200 anthropic= 1

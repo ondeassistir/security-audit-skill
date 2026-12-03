@@ -1,0 +1,136 @@
+{
+  "verdict": "confirmed",
+  "fingerprint": "routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+  "title": "Anonymous callers trigger unmetered, operator-paid Anthropic generations on /api/social, with no bound on how many matches go into one prompt",
+  "description": "The /api/social router is mounted with no authentication or rate-limit middleware (server.js:167). The router itself never calls router.use. Its AI routes call Anthropic with the operator's ANTHROPIC_API_KEY on every request: /generate-caption (routes/social.js:282), /generate-caption-multi (line 379), and, when voice_over is set without a voice_script, the narration steps of /generate-reel (generateReelScript, line 499) and /generate-reel-multi (generateMultiReelScript, line 1065). There is no per-caller quota and no result cache, so identical requests are billed again each time. The repository has a rateLimit middleware (middleware/auth.js:158), but nothing applies it to this router. /generate-caption-multi accepts an api_football_ids array of any length. Every matching row is formatted into one user prompt, so one anonymous request can put thousands of matches into a single paid input. An anonymous internet client can therefore spend the operator's Anthropic budget and use up the account's rate or credit limits. Once they run out, the admin's caption and narration features fail. The attacker pays only for HTTP requests.",
+  "root_cause": "Paid model calls are made from route handlers that have no authentication, no per-caller budget or rate limit, no response cache keyed on the match set, and no cap on the length of api_football_ids (routes/social.js:213-317, 323-411, 464-508, 1042-1074). The router is mounted at server.js:167 with no guard, and the existing rateLimit and requireBasicAuth middleware (middleware/auth.js:104, 158) are not applied to it.",
+  "intended_behavior": "Only an authenticated admin or service caller can trigger Anthropic generations. Each request is bounded in input size, with a small maximum number of matches. Generation is rate-limited per caller and globally, and cached per match set, so repeated requests are not billed again.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 167,
+      "scope": "app.use('/api/social', socialRouter)",
+      "description": "The social router is mounted with no authentication or rate-limit middleware. Only cors (which allows requests with no Origin) and the 15mb JSON body parser (server.js:90) come before it. Compare /image at server.js:169, which uses requireBasicAuth."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 326,
+      "scope": "POST /generate-caption-multi",
+      "description": "The only check on api_football_ids is that it is a non-empty array. There is no upper bound on its length."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 334,
+      "scope": "POST /generate-caption-multi",
+      "description": "Every id goes into .in('api_football_id', ...). Every returned row is formatted into matchContexts (lines 340-360), and they are joined into one user prompt (line 376)."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 121,
+      "scope": "getAnthropicClient",
+      "description": "Lazily creates one Anthropic client with the operator's ANTHROPIC_API_KEY. Every caller shares it."
+    },
+    {
+      "kind": "sink",
+      "file": "routes/social.js",
+      "line": 379,
+      "scope": "POST /generate-caption-multi",
+      "description": "client.messages.create (claude-sonnet-5, max_tokens 700) is billed to the operator on every anonymous request. The same sink appears at line 282 (/generate-caption, max_tokens 500), line 499 (single-reel narration) and line 1065 (multi-reel narration)."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "server.js",
+      "line": 167,
+      "description": "The /api/social mount has no middleware. routes/social.js imports no auth middleware and never calls router.use."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 213,
+      "description": "/generate-caption checks only that api_football_id is present, then calls Anthropic at line 282. There is no cache or quota, so identical requests are billed again."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 326,
+      "description": "The only validation of api_football_ids is Array.isArray(...) && length > 0. There is no maximum."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 707,
+      "description": "/generate-reel with voice_over and no voice_script calls generateReelScript, which makes one more Anthropic call (line 499) per anonymous request."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 158,
+      "description": "A rateLimit middleware exists in the repository but is not applied to /api/social. Its only definition is here, and it is never mounted on this router."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 316,
+      "description": "Upstream Anthropic error text is echoed to the anonymous caller. This shows the caller when the key's quota or credit has run out."
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "authentication_level",
+      "description": "None. Any internet client that can reach onde-server can call these routes."
+    },
+    {
+      "kind": "system_configuration",
+      "description": "ANTHROPIC_API_KEY is configured. It must be for the admin caption and narration features to work."
+    },
+    {
+      "kind": "data_state",
+      "description": "The supplied api_football_id values exist in the matches table. The ids are publicly listed through /api/social/search-matches and the public fixtures routes."
+    },
+    {
+      "kind": "network_routing",
+      "description": "No edge proxy, WAF or gateway in front of onde-server adds authentication or rate limiting for /api/social. None is visible in the repository."
+    },
+    {
+      "kind": "third_party_dependency",
+      "description": "How many ids fit in one .in() filter depends on the PostgREST or gateway URL-length limit. The cost of each request depends on Anthropic pricing and on the account's rate and credit limits. Both are outside the repository."
+    }
+  ],
+  "execution": {
+    "attacker_perspective": "An unauthenticated internet client sends JSON POSTs to /api/social with no credentials.",
+    "payloads": [
+      "POST /api/social/generate-caption {\"api_football_id\":1001}",
+      "POST /api/social/generate-caption-multi {\"api_football_ids\":[5000,5001,...,6999]}"
+    ],
+    "instructions": [
+      "In the parent sandbox (no network; Anthropic and Supabase stubbed; ANTHROPIC_API_KEY set to a dummy value), import the real server.js and send each payload through globalThis.__expressApps[0].dispatch with empty headers.",
+      "Shape the Supabase results so that matches .eq().single() returns one row and matches .in() returns one row per requested id.",
+      "Count the anthropic entries in globalThis.__calls for each request. Repeat the single caption request five times, then send a multi request from a different client IP. Output: agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt"
+    ],
+    "observed_result": "Through the real server.js middleware chain with no auth headers: /generate-caption returned 200 and made 1 Anthropic call (claude-sonnet-5, max_tokens 500). /generate-caption-multi with 2000 ids returned 200; all 2000 ids were passed to .in(), 2000 matches were echoed back, and it made 1 Anthropic call (max_tokens 700) built from all returned rows. Five identical repeats made 5 more Anthropic calls. A request from a different IP was also served. No 401 or 429 occurred at any point (agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt)."
+  },
+  "remediation": {
+    "strategy": "Put the AI routes behind the admin credential that the rest of the admin tier uses. Add a per-caller and global daily budget or rate limit to every Anthropic call site. Cap api_football_ids at a small maximum, for example 30. Cache captions per (sorted match set, match status) so repeated requests are not billed again. Return a generic error instead of upstream error text.",
+    "code_changes": [
+      {
+        "file_name": "routes/social.js",
+        "fixed_code": "import { requireBasicAuth, rateLimit } from '../middleware/auth.js';\nconst MAX_CAPTION_MATCHES = 30;\nrouter.use(['/generate-caption', '/generate-caption-multi', '/generate-reel', '/generate-reel-multi'], requireBasicAuth, rateLimit);\n// in /generate-caption-multi:\nif (!Array.isArray(api_football_ids) || api_football_ids.length === 0 || api_football_ids.length > MAX_CAPTION_MATCHES) {\n  return res.status(400).json({ error: `api_football_ids must hold 1-${MAX_CAPTION_MATCHES} ids` });\n}\n// in every catch block:\nres.status(502).json({ error: 'Caption generation failed' }); // do not echo upstream error.message"
+      }
+    ]
+  },
+  "severity": {
+    "likelihood": {
+      "score": "high",
+      "reason": "No credentials are needed, match ids are publicly listed, and a simple request loop is enough."
+    },
+    "impact": {
+      "score": "medium",
+      "reason": "The attacker can directly and repeatedly spend the operator's Anthropic budget and use up its rate or credit limits, which disables the admin's caption and narration features. There is no data disclosure or integrity effect. Each request's cost is bounded by max_tokens and by how many ids fit in the database query."
+    },
+    "overall_severity": "medium"
+  },
+  "confidence": {
+    "score": "high",
+    "reason": "The complete source trace shows no auth, quota, cache or length bound, and the existing rateLimit middleware is not applied. An independent sandboxed run through the real middleware and routes made paid calls with no credential, repeated them with no cache, and accepted an unbounded number of matches. Only the deployed edge controls and the URL-length limit are outside the repository."
+  }
+}
