@@ -2626,6 +2626,87 @@
     ]
   },
   {
+    "coverage_id": "sql%2Fwiki-migration%2F03_copy_tables.sh%23pg_restore%20--no-owner%20--no-privileges::main%20project%20PostgREST%20anon%2Fauthenticated%20roles%20versus%20migrated%20public%20tables::sql%2Fwiki-migration::DATA-ISOLATION-AND-LIFECYCLE.md%23Migration%20default%20and%20ownership%20confusion",
+    "canonical_refs": {
+      "surface": "sql/wiki-migration/03_copy_tables.sh#pg_restore --no-owner --no-privileges",
+      "boundary": "main project PostgREST anon/authenticated roles versus migrated public tables",
+      "subsystem": "sql/wiki-migration",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Migration default and ownership confusion"
+    },
+    "surface": "Tables that sql/wiki-migration/03_copy_tables.sh copies from the Onde Wiki project into the main Supabase public schema. Anonymous server endpoints read these tables: match_details and broadcasts (GET /match-details), transfers (/transfers), team_statistics and teams_leagues_season (/teams), seasons (/fixtures, /leagues/seasons), match_youtube_videos (services/youtube.js), and the fixtures_league_* partitions.",
+    "boundary": "Main project's PostgREST anon/authenticated roles (the anon key ships in the apps; own-auth issues role=authenticated tokens) versus migrated public tables that the service-role server serves as trusted data. The boundary depends on the privilege and RLS state that the migration's pg_dump/pg_restore defaults leave behind.",
+    "subsystem": "sql/wiki-migration (03_copy_tables.sh, 00_setup_link.sql, 03_merge.sql, 04_verify.sql, 05_cleanup.sql) + db.js supabaseWiki cutover",
+    "attack_class": "Migration default and ownership confusion",
+    "starting_paths": [
+      "sql/wiki-migration/03_copy_tables.sh",
+      "sql/wiki-migration/README.md",
+      "sql/wiki-migration/00_setup_link.sql",
+      "sql/wiki-migration/03_merge.sql",
+      "sql/wiki-migration/04_verify.sql",
+      "sql/wiki-migration/05_cleanup.sql",
+      "sql/fixtures-single-table/README.md",
+      "db.js",
+      "server.js",
+      "routes/transfers.js",
+      "routes/teams.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Migration default and ownership confusion",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Policy and query disagreement",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "DATA-ISOLATION-AND-LIFECYCLE.md#Backup and replication boundary drift",
+        "reason": "out/wiki_full_backup.dump (03_copy_tables.sh:24-27) is an operator-local file written by a manually run script. No served path or workload reads it."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Secret exposure across workload boundaries",
+        "reason": "The Wiki password in the postgres_fdw user mapping (00_setup_link.sql:43-44) is mapped for current_user only, sits in the non-API wiki_fdw/wiki_mig schemas, and is dropped by 05_cleanup.sql:17. The h11 secrets sweep already reviewed 00_setup_link.sql."
+      },
+      {
+        "block": "ATTACK-CLASSES.md#Access control",
+        "reason": "Server-route authorization over these tables is owned by the existing public-proxy, injection and admin-route units. RLS on tables that no in-scope SQL creates (notifications_campaigns, social_media_*, admin_users) lives in the deployed database or the out-of-scope sources/ migrations, so it is not source-visible here."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h16-wiki-migration-defaults",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "bookkeeping": {
+      "origin": "post-wave-2 coverage critic",
+      "critic_reason": "03_copy_tables.sh copies the MIGRATE tables with pg_dump/pg_restore using --no-owner --no-privileges (lines 26, 66-67). It runs the dump in three separate committed passes: pre-data, then data, then post-data (lines 12, 55-72). pg_dump emits both ROW SECURITY and POLICY entries in post-data. --no-privileges drops Wiki's GRANT/REVOKE entries. So each copied table is created in main's public schema under the restoring role's default privileges (Supabase grants anon and authenticated on public), and it is loaded with data before RLS is enabled. The script is built to stop and resume between batches (lines 13-15, 62-63), so that window can last indefinitely. Any Wiki table that lacked RLS stays without it, and Wiki's revokes are lost. README.md:72 says the copy carries 'RLS', but no script checks RLS or grants after the copy: a grep of sql/wiki-migration for rls, row security, policy, grant, privilege and anon finds only comments. These tables feed anonymous server responses. For example, server.js:118-131 spreads match_details.details and broadcasts.channels into the GET /match-details body. A table left anon-writable would therefore let anyone holding the public anon key rewrite data that the server serves as trusted. No ledger unit has reviewed sql/wiki-migration beyond h11's secrets sweep of 00_setup_link.sql, and no unit has selected the DATA-ISOLATION 'Migration default and ownership confusion' block. A local check is possible: copy a fixture table between two local Postgres 16 databases using Supabase-style default privileges, and confirm relrowsecurity and the anon grants after each pass. This unit takes the in-scope, source-visible part of hunter proposal h10's direct-PostgREST surface. I did not accept the other hunter proposals. h01's social_media_* RLS and h08's admin-bundle keys are under the out-of-scope sources/ directory. h02's download and canvas bounds are already owned by the h13 unit and the canvas candidate. h03's video_url download is gated on a refresh token issued for this app's client, and there is no server code-exchange route (short-video.js:127-142, 240-247). The rest of h10's proposal needs the RLS state of the live database."
+    }
+  },
+  {
     "coverage_id": "workers%2Fnotification-engine.js%3B%20workers%2Fcampaign-scheduler.js%3B%20workers%2Flive-sync.js%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fpage-content.js::services%2Fcampaigns.js%20validation%3B%20services%2Fpush.js%20audience%20resolution::workers%2Bpage-content::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
     "canonical_refs": {
       "surface": "workers/notification-engine.js; workers/campaign-scheduler.js; workers/live-sync.js; workers/sport-notifications.js; routes/page-content.js",
