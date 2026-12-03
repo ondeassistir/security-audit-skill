@@ -1,0 +1,78 @@
+{
+  "units": [
+    {
+      "coverage_id": "services%2Faudience.js%23tokensForUsers%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fnotifications-v2.js%23users::auth.users.deleted_at%20lifecycle%20to%20derived%20rows::services%2Faudience.js%2Bworkers%2Broutes%2Fnotifications-v2.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Stale%20authorization%20and%20derived%20copy%20use",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "services/audience.js",
+        "workers/sport-notifications.js",
+        "services/notification.js",
+        "workers/notification-engine.js",
+        "routes/notifications-v2.js",
+        "routes/fcm.js",
+        "sql/own-auth/01_own_auth.sql",
+        "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "docs/own-auth.md",
+        "docs/notifications.md",
+        "docs/sport-notifications.md",
+        "sources/onde-futebol-admin/database/diagnose_and_fix_rls.sql"
+      ],
+      "checks": [
+        {
+          "agent_id": "h15-deleted-lifecycle",
+          "reviewed_paths": [
+            "services/audience.js",
+            "services/notification.js",
+            "workers/notification-engine.js"
+          ],
+          "invariant": "Push audience resolution (notif_audience_page RPC and fallbackPages/followerIds/tokensForUsers table reads) and match-subscriber merging exclude soft-deleted accounts (auth.users.deleted_at) before tokens are pushed",
+          "method": "source",
+          "result": "No lifecycle predicate exists. fallbackPages reads user_fcm_tokens with no user join (services/audience.js:193-206). followerIds reads user_followed_teams/user_followed_players (240-255). tokensForUsers reads user_fcm_tokens by user_id chunk (257-270). services/notification.js:371-375 and 436-440 read user_match_subscriptions with no deleted_at filter. The primary RPC's SQL is not in this repo. A soft-deleted account's remaining derived rows therefore keep receiving pushes. The recipients are that account's own registered devices. The content is public sports listings driven by the account's own follows, so no other principal reads anything and nothing is authorized. No account-deletion route, job or documented deletion/erasure guarantee exists anywhere in this repository (grep across routes, services, workers, middleware, sql and docs). Under core discipline rule 4 this is retention behaviour, not a lifecycle-boundary violation.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h15-deleted-lifecycle",
+          "reviewed_paths": [
+            "workers/sport-notifications.js",
+            "routes/fcm.js"
+          ],
+          "invariant": "Sport-notification audience (user_sport_favorites, then user_notification_preferences, then user_fcm_tokens) does not act on deleted or revoked accounts, and FCM tokens of a deleted account cannot deliver to a different principal",
+          "method": "source",
+          "result": "followers() reads user_sport_favorites and tokens() reads user_fcm_tokens with only sport/kind/favorite_id/user_id filters and no account-state predicate (workers/sport-notifications.js:276-340). FCM token rows are keyed by fcm_token: register upserts onConflict fcm_token (routes/fcm.js:198-205). A device later used by another account rebinds the row to that account, so a deleted account's stale row cannot route pushes to a different person's device. Invalid tokens are removed by sendFCMDirect. The anonymous user_id binding on that route is peer-owned and already proposed. Result: same-principal stale delivery of public content, with no cross-principal disclosure or authorization.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h15-deleted-lifecycle",
+          "reviewed_paths": [
+            "routes/notifications-v2.js",
+            "sources/onde-futebol-admin/database/diagnose_and_fix_rls.sql"
+          ],
+          "invariant": "Admin user explorer (GET /users, GET /users/:id) does not expose deleted accounts' PII to a principal outside the admin boundary",
+          "method": "source",
+          "result": "GET /users/:id reads public.users (id, email, created_at) and user_fcm_tokens/user_followed_teams/user_followed_players/user_preferences/app_user_activity/user_match_subscriptions with no deleted_at predicate (routes/notifications-v2.js:356-401). GET /users relies on the notif_users_explorer RPC, whose SQL is outside this repo (routes/notifications-v2.js:324-354). public.users is filled only by an AFTER INSERT trigger and cascades only on hard delete (diagnose_and_fix_rls.sql:360-384). After a GoTrue soft delete it can therefore keep the original email. The reader is the admin tier, which is entitled to the user directory. Anonymous reach to that tier goes through the shared Basic credential, which is already proposed (middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle) and is not a distinct lifecycle root cause. No in-repo deletion or erasure guarantee exists that this listing contradicts.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h15-deleted-lifecycle",
+          "reviewed_paths": [
+            "sql/own-auth/01_own_auth.sql",
+            "sql/own-auth/02_discord_and_supabase_sessions.sql",
+            "docs/own-auth.md"
+          ],
+          "invariant": "The only source-visible deleted_at contract (own-auth SQL) is applied consistently on its own paths: refresh, code redeem, Supabase-session import, user_update and email linking",
+          "method": "source",
+          "result": "deleted_at/banned_until are checked in refresh (01_own_auth.sql:229), code redeem (02:158), Supabase session import (02:218), user_update (02:253) and email linking (01:122, 02:58). The only gap is the identity branch of onde_auth_sign_in, which is excluded here as the already-proposed own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at. The contract is scoped to session issuance. It does not promise that derived push or follow rows are purged, so the notification paths do not contradict a stated intended policy.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "Derived push-audience rows (user_fcm_tokens, user_followed_teams, user_followed_players, user_sport_favorites, user_match_subscriptions) have no account-state predicate in services/audience.js fallbackPages/followerIds/tokensForUsers, workers/sport-notifications.js followers/tokens or services/notification.js match-subscriber reads. If the product adopts in-app account deletion (e.g. GoTrue soft delete, where auth.users rows and their FK-cascaded children survive), add a deletion hook that removes these rows and the public.users copy, or filter by a join to auth.users where deleted_at is null in notif_audience_page/notif_users_explorer and the table fallbacks. Today pushes to a soft-deleted account's own devices continue, and the admin explorer keeps the original email in public.users, which is only insert-synced.",
+    "The admin explorer GET /notifications/v2/users/:id returns raw FCM tokens and the email for any user_id, with no lifecycle filter. Restricting device-token exposure to a masked form would reduce the impact of the already-proposed shared Basic credential exposure."
+  ],
+  "uncovered": []
+}
