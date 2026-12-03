@@ -1,0 +1,16 @@
+[
+  {
+    "surface": "/api/social template-preview, summary-preview, generate-reel-multi, tiktok-reel, youtube-short",
+    "boundary": "anonymous request to sidecar/Node memory: caller canvas_width/canvas_height, positions sizes, and unbounded downloads (slide_urls, background_url, video_url)",
+    "subsystem": "routes/social.js + image-generator + services/reel.js + services/short-video.js",
+    "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+    "starting_paths": [
+      "routes/social.js",
+      "image-generator/app.py",
+      "image-generator/soccer_image_generator.py",
+      "services/reel.js",
+      "services/short-video.js"
+    ],
+    "reason": "Image.new on caller-sized canvases (app.py:144, 354) and uncapped arrayBuffer/requests downloads on the 512MB instance are availability issues. The existing resource-exhaustion unit covers only the public data proxies, and this unit covers file and SSRF handling, not memory bounds."
+  }
+]

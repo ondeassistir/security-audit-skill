@@ -983,12 +983,125 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h02-social-files",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "image-generator/app.py",
+      "image-generator/config_soccer.py",
+      "image-generator/cover.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/soccer_image_generator.py",
+      "image-generator/summary_layout.py",
+      "reel-encoder/server.js",
+      "routes/fixtures.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel.js",
+      "services/short-video.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "server.js",
+          "routes/social.js",
+          "services/reel.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "slide_urls on POST /api/social/generate-reel-multi must only fetch the app's own published R2 objects. Fetched bytes must not reach the public bucket from an arbitrary origin.",
+        "method": "local",
+        "result": "Sandboxed dispatch with no headers. slide_urls ['http://10.0.0.5:8080/internal-403'] made a recorded GET to that internal URL, and the 500 response echoed 'could not fetch http://10.0.0.5:8080/internal-403 (HTTP 403)', which works as a status oracle. slide_urls ['http://169.254.169.254/latest/meta-data/'] with slug 'day-2026-12-04' made a recorded GET to the metadata-style URL. The fetched bytes (8 bytes, image/jpeg) were then forwarded as image0 under key 'day-2026-12-04' to the R2-writing encoder, and the response was 200. No scheme, host, size or redirect restriction applies.",
+        "artifact": "agents/h02-social-files/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "background_url on /api/social/template-preview and /api/social/summary-preview must be limited to the bundled templates or the app's Cloudflare Images origin before it reaches the sidecar.",
+        "method": "local",
+        "result": "With the sidecar health stubbed ready, an anonymous template-preview with background_url '/app/sources/some-private-image.png' was forwarded unchanged to http://127.0.0.1:5001/preview. An anonymous summary-preview with background_url 'http://169.254.169.254/latest/meta-data/' was forwarded unchanged to /preview-summary. Both returned the sidecar image as a 200 data URL to the caller. No validation exists on the Node side.",
+        "artifact": "agents/h02-social-files/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "image-generator/matchday_summary.py"
+        ],
+        "invariant": "The sidecar _open_template must not open caller-chosen local paths or internal URLs.",
+        "method": "source",
+        "result": "app.py:148 and app.py:364 take background_url from the body. soccer_image_generator.py:219-231 calls requests.get on any http(s) URL (redirects followed, no size cap) and decodes the result as an image. Lines 236-237 call os.path.exists and then Image.open on any local path, as the root container user. The image is composited into the returned JPEG. For a non-image existing file, str(e) ('cannot identify image file ...') is returned (app.py:201-203, routes/social.js:641); a missing path falls back silently, which gives a file-existence oracle. Not executable here because Flask and pytz are missing.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/reel-compose.js",
+          "services/reel.js",
+          "routes/fixtures.js",
+          "reel-encoder/server.js"
+        ],
+        "invariant": "Caller-influenced R2 object keys must stay inside their fixed prefixes.",
+        "method": "source",
+        "result": "sanitiseReelKey (reel-compose.js:593-597) collapses anything outside [A-Za-z0-9._-] and caps length at 80. The local check showed slug '../../social-media/reels/123' becoming '..-..-social-media-reels-123'. Summary keys use groupingSlug with fixed filenames. The single-reel key uses api_football_id only after a matches row lookup, and rows come from API-Football numeric ids (routes/fixtures.js add-match). No traversal or prefix escape was found. Overwriting canonical slugs (e.g. a date slug) depends only on the route having no authentication, which the peer access-control unit owns.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "Local file serving and audio selection must stay inside their directories.",
+        "method": "source",
+        "result": "/template-backgrounds/:filename applies path.basename, a strict regex and a startsWith(TEMPLATES_DIR + sep) check, so it holds. audio_id is resolved only by exact id lookup against a readdir listing (resolveAudioTrack), so it holds.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "services/short-video.js",
+          "routes/social.js"
+        ],
+        "invariant": "Caller video_url downloads for TikTok and YouTube must not be reachable without platform credentials.",
+        "method": "source",
+        "result": "publishTiktokReel and publishYoutubeShort exchange the caller refresh_token with the server client secret before downloadVideo runs (short-video.js:156-167, 264-265). An invalid token throws before the fetch, so the SSRF is gated on a valid refresh token for this app's client. The download itself is uncapped (arrayBuffer) and has no host allowlist; this is recorded as hardening.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h02-social-files",
+        "reviewed_paths": [
+          "image-generator/cover.py",
+          "image-generator/summary_layout.py",
+          "image-generator/soccer_image_generator.py",
+          "image-generator/config_soccer.py",
+          "image-generator/app.py"
+        ],
+        "invariant": "Other sidecar inputs must not select local paths or arbitrary hosts.",
+        "method": "source",
+        "result": "The cover background and logo overrides are not exposed by /generate-cover. Team, league and channel logo URLs are built on the fixed imagedelivery.net host (USE_LOGO_PROXY=False), so caller ids only change the path on that host. The summary layout contains no path or URL keys. The league template path is used only for ids in LEAGUES_WITH_TEMPLATES.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+      "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "services/reel.js generateReel and generateMultiReel set reelInFlight=true before an fs.mkdtemp that sits outside the try/finally. A mkdtemp failure leaves the flag stuck, and every later reel request gets 429 until restart (observed in the first sandbox run). Move the assignment inside the try.",
+        "services/short-video.js downloadVideo buffers caller video_url with no host allowlist or size cap (only checked against 64 MB after the full download, for TikTok). Restrict it to R2_PUBLIC_BASE_URL and stream with a cap.",
+        "image-generator/soccer_image_generator.py template_cache keys are caller URLs and each requests.get body is unbounded before caching. Cap the response size.",
+        "GET /api/social/reel-audio returns the absolute REEL_AUDIO_DIR server path to anonymous callers."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fstandings.js%23adminRouter%3B%20routes%2Ffixtures-rounds.js%23%2Fadmin%3B%20routes%2Ffixtures.js%23ensureAdmin%20routes::routes%2Ffixtures.js%23ensureAdmin::routes%2Fstandings.js%2Broutes%2Ffixtures-rounds.js%2Broutes%2Ffixtures.js::ATTACK-CLASSES.md%23Access%20control",

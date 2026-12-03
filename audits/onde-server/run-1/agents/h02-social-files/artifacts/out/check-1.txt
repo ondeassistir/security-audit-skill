@@ -1,0 +1,39 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎬 Generating combined reel "probe" from 1 slide(s)...
+Combined reel generation error: Error: slide 1: could not fetch http://10.0.0.5:8080/internal-403 (HTTP 403)
+    at resolveSlideImages (file:///home/user/onde-server/services/reel.js:248:15)
+    at async file:///home/user/onde-server/services/reel.js:669:24
+CASE_A status 500 {"error":"Failed to generate combined reel: slide 1: could not fetch http://10.0.0.5:8080/internal-403 (HTTP 403)"}
+CASE_A fetches ["GET http://10.0.0.5:8080/internal-403"]
+🎬 Generating combined reel "day-2026-12-04" from 1 slide(s)...
+  🖼  1 slide(s) ready (url) [0.0s]
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+  📦 encoded remotely [0.1s]
+🎬 Combined reel ready: https://pub-dummy.r2.dev/social-media/reels/multi/day-2026-12-04.mp4?v=1 (undefineds, 0.0 MB, images from undefined)
+CASE_B status 200 {"video_url":"https://pub-dummy.r2.dev/social-media/reels/multi/day-2026-12-04.mp4?v=1","size":8,"slug":"day-2026-12-04","voice_script":null,"matches":[]}
+CASE_B fetches ["GET http://169.254.169.254/latest/meta-data/","POST http://reel-encoder.invalid/compose"]
+CASE_B encoder_form [{"key":"day-2026-12-04","slideCount":"1","image0_size":8,"image0_type":"image/jpeg"}]
+🎬 Generating combined reel "..-..-social-media-reels-123" from 1 slide(s)...
+  🖼  1 slide(s) ready (url) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Combined reel ready: https://pub-dummy.r2.dev/social-media/reels/multi/day-2026-12-04.mp4?v=1 (undefineds, 0.0 MB, images from undefined)
+CASE_C status 200 "..-..-social-media-reels-123"
+CASE_C encoder_form [{"key":"..-..-social-media-reels-123","slideCount":"1","image0_size":8,"image0_type":"image/jpeg"}]
+Template preview error: Error: image generator is not ready
+    at postToFlask (file:///home/user/onde-server/services/image-generator.js:169:17)
+    at previewImage (file:///home/user/onde-server/services/image-generator.js:351:10)
+    at file:///home/user/onde-server/routes/social.js:631:29
+    at nextHandler (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:78:21)
+    at next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:80:14)
+    at next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:52:22)
+    at next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:52:22)
+    at next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:52:22)
+    at next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:52:22)
+    at next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:52:22) {
+  status: 503
+}
+CASE_D status 503 {"error":"image generator is not ready"}

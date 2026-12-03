@@ -1,0 +1,236 @@
+[
+  {
+    "proposed_verdict": "confirmed",
+    "fingerprint": "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+    "title": "Anonymous SSRF through slide_urls in /api/social/generate-reel-multi, with fetched bytes published to the public R2 bucket",
+    "description": "POST /api/social/generate-reel-multi takes slide_urls from the body. Each URL is passed unchanged to a server-side fetch() with no scheme, host, port, redirect or size restriction. An anonymous caller can make onde-server send GET requests to internal and link-local addresses. The HTTP status of each target is echoed in the error response ('could not fetch <url> (HTTP n)'), which supports internal port and endpoint probing. When the target returns something ffmpeg can decode as an image, the bytes become a slide in an MP4. The raw first slide is uploaded verbatim as the thumbnail to the public R2 bucket at social-media/reels/multi/<caller slug>.(mp4|jpg), so image content from internal endpoints can be read back publicly. The same path lets any caller place arbitrary attacker-hosted imagery into the official bucket under any grouping slug, including canonical day slugs.",
+    "root_cause": "resolveSlideImages (services/reel.js:245-251) fetches slide.url directly, and routes/social.js:1111/1152 pass caller slide_urls through with only an array and count check. Nothing restricts slide URLs to the app's own R2_PUBLIC_BASE_URL summary objects, which is the only intended source per the route documentation.",
+    "intended_behavior": "slide_urls should accept only https URLs under R2_PUBLIC_BASE_URL with the social-media/summary/ prefix (or be replaced by summary slugs resolved server-side). Fetches should use no redirects and a byte cap, and upstream statuses should not be echoed to the caller.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 1104,
+        "scope": "POST /generate-reel-multi",
+        "description": "slide_urls and slug are read from the anonymous request body (router mounted without middleware at server.js:167)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1111,
+        "scope": "POST /generate-reel-multi",
+        "description": "Any array is accepted; only the combined count is checked against MAX_REEL_SLIDES."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1152,
+        "scope": "POST /generate-reel-multi",
+        "description": "Each caller URL becomes a {url} slide unchanged."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1191,
+        "scope": "POST /generate-reel-multi",
+        "description": "Slides and the caller slug are handed to generateMultiReel."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 669,
+        "scope": "generateMultiReel",
+        "description": "resolveSlideImages is called with the caller slides."
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel.js",
+        "line": 246,
+        "scope": "resolveSlideImages",
+        "description": "fetch(slide.url) is issued to the caller-chosen destination with default redirect following."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/reel.js",
+        "line": 248,
+        "description": "The upstream HTTP status and URL are returned in the thrown error, which the route sends to the caller (status oracle)."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 251,
+        "description": "The whole response body is buffered with arrayBuffer() with no size cap and written to the slide file."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 558,
+        "description": "Slide bytes are forwarded to the reel encoder, which performs the R2 write in production."
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 686,
+        "description": "The object key is social-media/reels/multi/<caller slug>.mp4 in the public bucket."
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 689,
+        "description": "The raw first slide (fetched bytes) is uploaded verbatim as the public thumbnail with content type image/jpeg."
+      },
+      {
+        "file": "server.js",
+        "line": 167,
+        "description": "/api/social is mounted with no authentication middleware."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: the /api/social router has no auth middleware."
+      },
+      {
+        "kind": "data_state",
+        "description": "No reel render may be in flight (otherwise the route returns 429)."
+      },
+      {
+        "kind": "network_routing",
+        "description": "Which internal or link-local hosts are reachable from the onde-server container depends on the Coolify network. Read-back requires the target to return an ffmpeg-decodable image; the status oracle needs no such condition."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "The R2 write requires R2 credentials on the encoder (production) or on onde-server (in-process path)."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Unauthenticated internet client calling the public onde-server API.",
+      "payloads": [
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://10.0.0.5:8080/internal-403\"],\"audio_id\":\"\",\"slug\":\"probe\"}",
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://169.254.169.254/latest/meta-data/\"],\"audio_id\":\"\",\"slug\":\"day-2026-12-04\"}"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network, stubbed fetch/S3), set dummy TMPDIR to the tmpfs and REEL_ENCODER_URL=http://reel-encoder.invalid/compose, import server.js, and dispatch the two payloads with empty headers.",
+        "Have the fetch stub return 403 for the internal URL and 200 for the others, and record every fetch URL and the encoder FormData fields."
+      ],
+      "observed_result": "Case A: one recorded GET to http://10.0.0.5:8080/internal-403. The response was 500 with 'Failed to generate combined reel: slide 1: could not fetch http://10.0.0.5:8080/internal-403 (HTTP 403)'. Case B: recorded GET to http://169.254.169.254/latest/meta-data/ followed by POST to the encoder, whose form had key='day-2026-12-04', slideCount='1', image0 size 8 bytes of type image/jpeg (the fetched bytes). Route status was 200."
+    },
+    "remediation": {
+      "strategy": "Allowlist slide sources to this app's R2 public summary prefix, refuse redirects, cap the body size, and return a generic error without the upstream URL or status. Also add authentication to /api/social (peer-owned).",
+      "code_changes": [
+        {
+          "file_name": "services/reel.js",
+          "fixed_code": "const SLIDE_PREFIX = `${R2_PUBLIC_BASE_URL}/social-media/summary/`;\nconst MAX_SLIDE_BYTES = 8 * 1024 * 1024;\nfunction assertAllowedSlideUrl(raw) {\n  let u; try { u = new URL(raw); } catch { throw new Error('invalid slide url'); }\n  if (u.protocol !== 'https:' || !u.href.startsWith(SLIDE_PREFIX) || u.username || u.password) {\n    throw new Error('slide urls must point at published summary pages');\n  }\n  return u.href;\n}\n// in resolveSlideImages:\nconst resp = await fetch(assertAllowedSlideUrl(slide.url), { redirect: 'error' });\nif (!resp.ok) throw new Error(`slide ${index + 1}: could not be fetched`);\nconst len = Number(resp.headers.get('content-length') || 0);\nif (len > MAX_SLIDE_BYTES) throw new Error('slide too large');\nconst buf = Buffer.from(await resp.arrayBuffer());\nif (buf.length > MAX_SLIDE_BYTES) throw new Error('slide too large');"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "One anonymous request with no prerequisites reaches the fetch; the route has no middleware."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Internal network reachability and status probing from the server, public read-back of image-typed internal responses, and arbitrary content placed into the official public bucket under any reel slug. Non-image internal responses are not returned."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The full source trace was confirmed by a sandboxed dispatch through the real routes and services. Which internal hosts exist is deployment-dependent, but the request is issued regardless."
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+    "title": "Anonymous background_url in template-preview and summary-preview opens arbitrary local paths and internal URLs in the root sidecar",
+    "description": "POST /api/social/template-preview and /api/social/summary-preview forward a caller-supplied background_url unchanged to the Python sidecar. The sidecar's _open_template issues requests.get for any http(s) URL (redirects followed, no size cap). For any other value it calls os.path.exists and then Image.open on the path, as the container's root user. The decoded image is composited into the JPEG returned to the caller. The result is anonymous read-back of any image-format file on the server and of image-typed internal HTTP responses, blind SSRF to any other internal endpoint, and a file-existence oracle: an existing non-image file returns the error 'cannot identify image file <path>', while a missing path renders normally.",
+    "claimed_root_cause": "Neither routes/social.js nor app.py validates background_url. _open_template treats any non-http string as a filesystem path and any http(s) string as a fetchable URL, instead of restricting backgrounds to templates/ or the Cloudflare Images origin.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 617,
+        "scope": "POST /template-preview",
+        "description": "background_url is read from the anonymous body."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 631,
+        "scope": "POST /template-preview",
+        "description": "Passed unchanged to previewImage."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/image-generator.js",
+        "line": 351,
+        "scope": "previewImage",
+        "description": "POSTed unchanged to the sidecar's /preview."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "background = body.get('background_url'), used as template_path."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 187,
+        "scope": "preview",
+        "description": "create_match_image is called with template_path=background."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 289,
+        "scope": "create_match_image",
+        "description": "_open_template(tpl) is called on the caller value."
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 237,
+        "scope": "_open_template",
+        "description": "Image.open(tpl) runs on an arbitrary local path after os.path.exists; lines 219-223 call requests.get on any http(s) URL."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "description": "requests.get(tpl, timeout=15) with no host allowlist, redirect restriction or size cap."
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 202,
+        "description": "Exception text (including 'cannot identify image file <path>') is returned to the caller, so file existence leaks."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 641,
+        "description": "The sidecar error message is relayed to the anonymous caller."
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 364,
+        "description": "The summary twin takes background_url from the body for render_preview."
+      },
+      {
+        "file": "image-generator/matchday_summary.py",
+        "line": 408,
+        "description": "The summary path calls the same _open_template on the caller background."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 855,
+        "description": "/summary-preview forwards background_url to previewSummary without validation."
+      }
+    ],
+    "blockers": [
+      "The Python sidecar cannot run in the parent sandbox (Flask and pytz are missing), so Pillow opening a caller path and the error-text oracle were not observed locally. Only Node-side forwarding was observed (check-2)."
+    ],
+    "validation_plan": {
+      "local": "In an isolated fixture with Flask, pytz and Pillow installed and no network, start image-generator/app.py on loopback. POST /preview with positions and match_data dummies and background_url set to (a) a fixture PNG outside templates/, (b) a fixture text file, (c) a nonexistent path. Expect (a) the fixture pixels in the returned JPEG, (b) a 500 with 'cannot identify image file', and (c) a 200 scratch render."
+    }
+  }
+]

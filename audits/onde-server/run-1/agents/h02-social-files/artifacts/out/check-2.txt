@@ -1,0 +1,16 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+[image-generator] spawning /nonexistent-python-for-h02 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+TEMPLATE_PREVIEW status 200 {"image":"data:image/jpeg;base64,QUFBQQ=="}
+[image-generator] failed to spawn python process: spawn /nonexistent-python-for-h02 ENOENT
+[image-generator] spawning /nonexistent-python-for-h02 app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] ready on http://127.0.0.1:5001
+sidecar ready (stubbed health): true
+SUMMARY_PREVIEW status 200 {"image":"data:image/jpeg;base64,QUFBQQ==","page":1,"pages":1,"match_count":1}
+SIDECAR_REQUEST http://127.0.0.1:5001/preview background_url= "/app/sources/some-private-image.png"
+SIDECAR_REQUEST http://127.0.0.1:5001/preview-summary background_url= "http://169.254.169.254/latest/meta-data/"
+[image-generator] sending SIGTERM to Flask child
