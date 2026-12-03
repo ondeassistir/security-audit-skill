@@ -1,0 +1,84 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust",
+    "title": "/auth limiter is keyed on a caller-supplied cf-connecting-ip header, so it can be bypassed and used to lock out a chosen user's sign-in and refresh",
+    "description": "Every /auth route (google, facebook, refresh, logout, user, code, discord, discord/callback) is guarded only by a per-key limit of 20 requests a minute. clientKey takes that key from the cf-connecting-ip request header whenever the header is present, without checking that the request came through Cloudflare. If the deployed ingress passes a client-supplied cf-connecting-ip through to Express, two things follow. First, an anonymous caller who sends a different value on each request is never limited, which allows unlimited Facebook Graph calls made with the app secret, Discord token exchanges and service-role database RPCs. Second, a caller who sends a victim's IP as the value uses up that victim's bucket: the victim's /auth/refresh and sign-in requests then return 429 for the rest of each minute, for as long as the attacker keeps going. The deployment docs suggest api.ondeassistir.tv resolves straight to the Coolify origin rather than a Cloudflare edge. Neither result depends on credential guessing, because tokens and codes have 256 bits of entropy. A fix would use cf-connecting-ip only when the request came from Cloudflare (check req.socket.remoteAddress against Cloudflare's ranges or an operator setting), and otherwise use trust proxy with the exact number of hops and req.ip.",
+    "claimed_root_cause": "routes/own-auth.js clientKey (lines 45-47) trusts the cf-connecting-ip request header without condition, and that header is the only input to the limiter's key. No source-visible layer (no trust proxy, no ingress configuration) ensures that only Cloudflare can set it.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 143,
+        "scope": "app.use('/auth', createOwnAuthRouter())",
+        "description": "The /auth router is mounted anonymously. There is no trust proxy setting and no header sanitising before it."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/own-auth.js",
+        "line": 67,
+        "scope": "createOwnAuthRouter handle()",
+        "description": "Every JSON /auth route calls rateLimited(clientKey(req)) before doing any work. The redirect handler at line 90 does the same for /auth/discord and its callback."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/own-auth.js",
+        "line": 46,
+        "scope": "clientKey",
+        "description": "req.get('cf-connecting-ip') is returned as the key whenever it is present. The X-Forwarded-For and req.ip fallbacks are never reached."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/own-auth.js",
+        "line": 27,
+        "scope": "rateLimited",
+        "description": "The hits map is keyed on that value. A fresh key resets the count, so a rotated value is never limited, and a forged victim key pushes the victim's count past LIMIT (line 38), which makes the handler return 429."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/own-auth.js",
+        "line": 42,
+        "description": "The comment says the server does not set trust proxy and relies on Cloudflare's header first. That assumption holds only if every request passes through Cloudflare."
+      },
+      {
+        "file": "routes/own-auth.js",
+        "line": 47,
+        "description": "if (cf) return cf.trim(); trusts any caller-supplied value and does not check its format or length."
+      },
+      {
+        "file": "test/own-auth.test.js",
+        "line": 262,
+        "description": "The test asserts that cf-connecting-ip overrides X-Forwarded-For. The limiter test at lines 252-254 shows that a different cf-connecting-ip gets a fresh bucket."
+      },
+      {
+        "file": "docs/coolify-deploy.md",
+        "line": 147,
+        "description": "Deployment instructions: point the DNS A record at the Vultr IP and let Coolify's proxy issue the certificate. This suggests no Cloudflare edge proxy, which would otherwise be the component that overwrites cf-connecting-ip."
+      },
+      {
+        "file": "docs/coolify-deploy.md",
+        "line": 205,
+        "description": "Containers cannot reach https://api.ondeassistir.tv because it is the server's own public IP. So the domain resolves to the origin, not to Cloudflare."
+      },
+      {
+        "file": "docs/coolify-deploy.md",
+        "line": 48,
+        "description": "An optional 3000:3000 port mapping publishes Express directly, with no proxy, which makes both cf-connecting-ip and X-Forwarded-For fully caller-controlled."
+      },
+      {
+        "file": "services/own-auth.js",
+        "line": 105,
+        "description": "Each /auth/facebook request that gets past the limiter makes Graph debug_token and /me calls using the app id and app secret."
+      }
+    ],
+    "blockers": [
+      "The repository does not show whether the deployed api.ondeassistir.tv is proxied through Cloudflare, or whether the Vultr origin (Coolify's proxy on 443, or a published 3000 port) accepts direct connections.",
+      "The repository does not show whether Coolify's reverse proxy (Traefik or Caddy) passes, overwrites or strips an incoming CF-Connecting-IP header. Without that, it is not known whether a client-supplied value reaches clientKey in production."
+    ],
+    "validation_plan": {
+      "local": "Already done in the sandbox against the real server.js (agents/h14-auth-limiter/artifacts/out/check-1.txt). Sixty POST /auth/refresh {} requests with a different cf-connecting-ip each: 60 x 400, no 429. After 21 requests forging cf-connecting-ip=198.51.100.23, a victim whose X-Forwarded-For hop is 198.51.100.23 gets 429 on /auth/refresh and /auth/google. Regression test for a fix: with the request's remote address outside Cloudflare's ranges, a forged cf-connecting-ip must be ignored, so that 21 requests from one socket address return 429 whatever the header says.",
+      "deployment": "Owner-observed checks. (1) Run dig api.ondeassistir.tv and confirm whether it resolves to Cloudflare or to the Vultr IP. (2) In Coolify, review the proxy configuration for CF-Connecting-IP handling, and whether port 3000 is published. (3) Temporarily log req.get('cf-connecting-ip') and req.socket.remoteAddress on /auth/refresh, then send one request from an owner-controlled machine with the header 'CF-Connecting-IP: 192.0.2.1'. If 192.0.2.1 appears in the log, the limiter key is caller-controlled in production."
+    }
+  }
+]

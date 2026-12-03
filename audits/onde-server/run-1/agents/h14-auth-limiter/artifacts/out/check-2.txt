@@ -1,0 +1,13 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+requests 0..1999: 42.5 ms per 2000
+requests 2000..3999: 36.6 ms per 2000
+requests 4000..5999: 31.3 ms per 2000
+requests 6000..7999: 35.8 ms per 2000
+requests 8000..9999: 33.7 ms per 2000
+requests 10000..11999: 382.1 ms per 2000
+requests 12000..13999: 427.9 ms per 2000
+requests 14000..15999: 482.3 ms per 2000
+heap delta MB: 8.1

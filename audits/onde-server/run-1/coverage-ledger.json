@@ -912,15 +912,101 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h14-auth-limiter",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "Dockerfile",
+      "docs/coolify-deploy.md",
+      "middleware/auth.js",
+      "reel-encoder/README.md",
+      "routes/fcm.js",
+      "routes/own-auth.js",
+      "server.js",
+      "services/own-auth.js",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "test/own-auth.test.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h14-auth-limiter",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "server.js",
+          "test/own-auth.test.js"
+        ],
+        "invariant": "The /auth/* limiter's key must come from an address that the trusted ingress sets, not from a header the caller can supply.",
+        "method": "source",
+        "result": "clientKey (routes/own-auth.js:45-54) returns the cf-connecting-ip request header whenever it is present, with no check that the request came from Cloudflare. It falls back to the last X-Forwarded-For hop and then to req.ip. server.js does not set trust proxy and adds no header-sanitising middleware before app.use('/auth', ...) at line 143. Both the JSON handler (line 67) and the Discord redirect handler (line 90) send every /auth route through rateLimited(clientKey(req)). The unit test at test/own-auth.test.js:260-264 confirms that cf-connecting-ip takes precedence over X-Forwarded-For.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h14-auth-limiter",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "server.js"
+        ],
+        "invariant": "A caller must not be able to bypass the 20/min limit, or use up another client's limit, by choosing the cf-connecting-ip value.",
+        "method": "local",
+        "result": "The real server.js was run in the sandbox with req.ip fixed at the proxy address 10.0.1.5. Sixty POST /auth/refresh {} requests, each with a different cf-connecting-ip, all returned 400 and none returned 429. The control (sixty requests with one fixed key) returned 20 x 400 and 40 x 429. A victim whose X-Forwarded-For hop is 198.51.100.23 got 400 before the attack. After 21 attacker requests that forged cf-connecting-ip: 198.51.100.23, the same victim got 429 too_many_requests on both /auth/refresh and /auth/google.",
+        "artifact": "agents/h14-auth-limiter/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h14-auth-limiter",
+        "reviewed_paths": [
+          "routes/own-auth.js"
+        ],
+        "invariant": "The hits map must stay bounded, and pruning it must not cost each request work that grows with the number of attacker-chosen keys.",
+        "method": "local",
+        "result": "16,000 /auth/logout requests were sent, each with a unique 200-character cf-connecting-ip. The first 10,000 took about 31-42 ms per 2,000 requests. Once the map held more than 10,000 live entries, 382, 428 and 482 ms per 2,000: roughly a tenfold rise that keeps growing with the map. The cause is that every new key now triggers a full scan of the map (routes/own-auth.js:32-34), and that scan removes nothing while the entries are still inside the 60 s window. Heap grew 8.1 MB. No saturation test was run.",
+        "artifact": "agents/h14-auth-limiter/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "h14-auth-limiter",
+        "reviewed_paths": [
+          "docs/coolify-deploy.md",
+          "reel-encoder/README.md",
+          "Dockerfile"
+        ],
+        "invariant": "Find out whether the deployed ingress sets or strips cf-connecting-ip before requests reach Express.",
+        "method": "source",
+        "result": "The repository does not settle this. docs/coolify-deploy.md:147-149 says to point the DNS A record at the Vultr IP and to let Coolify's proxy issue the Let's Encrypt certificate. docs/coolify-deploy.md:204-209 and reel-encoder/README.md:96-98 and 120-123 say that https://api.ondeassistir.tv from inside the server times out because it reaches the server's own public IP. Both point to the domain resolving straight to the Vultr origin (Coolify's proxy) rather than to a Cloudflare edge, which would set cf-connecting-ip. docs/coolify-deploy.md:47-50 also documents an optional 3000:3000 port mapping that skips the proxy altogether. No proxy configuration in the repo strips cf-connecting-ip.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h14-auth-limiter",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Find what the limiter protects: credential guessing versus provider and database work.",
+        "method": "source",
+        "result": "The limiter does not protect against credential guessing. Refresh tokens and one-time codes are 32 random bytes (services/own-auth.js:50-52, 537). Redeeming a code also needs the PKCE verifier. Imported Supabase refresh tokens are matched only against unrevoked rows (sql/own-auth/02_discord_and_supabase_sessions.sql:196-201). Google tokens are verified by signature. So bypassing the limiter allows unlimited anonymous Facebook Graph debug_token and /me calls made with the app secret (services/own-auth.js:105-115), Discord token exchanges, and RPCs to the service-role database. The limiter's effect on other users is the per-key lockout shown above.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h14-auth-limiter",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js"
+        ],
+        "invariant": "Check whether the same header-trust pattern appears in other limiters inside this unit.",
+        "method": "source",
+        "result": "No other limiter trusts cf-connecting-ip or X-Forwarded-For. middleware/auth.js:158 rateLimit keys on req.ip and is not mounted anywhere. The heartbeat limiter in routes/fcm.js:19-29 keys on the user or device and clears its map at 50k entries. No variant within this unit's scope.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust"
+    ],
     "unresolved": [],
     "bookkeeping": {
       "origin": "post-wave-1 coverage critic",
-      "critic_reason": "clientKey (routes/own-auth.js:45-54) uses the request's cf-connecting-ip header unchanged when it is present. The rateLimited Map (lines 22-39) is the per-caller limit for every /auth handler (line 67). Whether the origin is reachable without Cloudflare overwriting that header decides whether any caller can rotate keys to bypass the 20/min limit. The same choice decides whether the hits Map can grow for a whole 60 s window, since pruning removes only expired entries (lines 31-33). The coolify/README docs describe Coolify-proxy routing on api.ondeassistir.tv. No unit selected the Host and forwarded-header trust block, and the own-auth unit's checks (verification, provider binding, linking, revocation) never reviewed clientKey or the limiter."
+      "critic_reason": "clientKey (routes/own-auth.js:45-54) uses the request's cf-connecting-ip header unchanged when it is present. The rateLimited Map (lines 22-39) is the per-caller limit for every /auth handler (line 67). Whether the origin is reachable without Cloudflare overwriting that header decides whether any caller can rotate keys to bypass the 20/min limit. The same choice decides whether the hits Map can grow for a whole 60 s window, since pruning removes only expired entries (lines 31-33). The coolify/README docs describe Coolify-proxy routing on api.ondeassistir.tv. No unit selected the Host and forwarded-header trust block, and the own-auth unit's checks (verification, provider binding, linking, revocation) never reviewed clientKey or the limiter.",
+      "hardening": [
+        "routes/own-auth.js:32-34: once the hits map holds more than 10,000 live entries, every new key triggers a full scan of the map, and that scan removes nothing while the entries are still inside the 60 s window. In the sandbox (agents/h14-auth-limiter/artifacts/out/check-2.txt) the cost per request rose about tenfold past 10k keys (from about 17 us to about 240 us) and kept growing with the map, with heap growth of 8.1 MB for 16k keys of 200 bytes each. Even with a trusted key this can be triggered by sources that genuinely differ, such as IPv6 /64 rotation. Fix: use a time-bucketed or LRU structure with a fixed cap, or prune on a timer as the heartbeat limiter in routes/fcm.js does. Also bound the key length.",
+        "routes/own-auth.js:48-51: the X-Forwarded-For fallback takes the last hop, which is correct only when exactly one appending proxy sits in front. With the documented 3000:3000 direct port mapping, the value is entirely caller-supplied. A trust proxy hop count set in configuration would make this explicit.",
+        "The /auth limiter is not what stops credential guessing: refresh tokens and one-time codes have 256 bits of entropy, and codes also need PKCE. Its value is limiting provider and database work per caller, so per-process, per-IP state is adequate only if the key is trustworthy."
+      ]
     }
   },
   {
