@@ -4037,6 +4037,19 @@
         "method": "source",
         "result": "replace: replaced_nonmaterial. Non-material wording and line corrections only. I rechecked the current source at e794c3a and it supports the record. Both anonymous routes (server.js:167, routes/social.js:617 and 832) pass background_url unchanged to Flask through services/image-generator.js:351 and 307. It reaches app.py:148 and 190, and app.py:364, then render_preview and _render_page:364, then _summary_canvas:408 in the subclass MatchdaySummaryGenerator. Both paths end in _open_template. That function calls requests.get(tpl, timeout=15) at line 223 with no stream and no size check, buffers response.content (225-226), and decodes at line 231. There is no MAX_IMAGE_PIXELS override anywhere under image-generator/. Flask's app.run defaults to threaded=True at app.py:386; an INTEGRATION.md note calling it single-threaded is wrong. The Node 60s abort at line 175 only stops Node's wait. The restart cap (lines 29-30, 76-81, 118) leaves imageGeneratorReady=false after a give-up, so later calls return 503. The blockers are decisive, and both validation-plan fields are bounded and non-destructive. Corrections: (1) the 512MB comment in soccer_image_generator.py is at line 43, not 41; (2) the services/reel.js:16 comment names a Render 512MB instance, so the evidence wording now says so; (3) the local plan said to confirm the cache does not retain the image. A sub-1MB encoded body is in fact cached, because its cost is below the 48MB budget, so a repeat request with the same URL skips the download and decodes again. The plan now checks for exactly that. Root cause, trace, blockers, impact and verdict are unchanged.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-26-services-reel-js-resolveslideimages-unbo",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -4069,6 +4082,11 @@
           "verifier": "v5-03-image-generator-soccer-image-generator-p",
           "decision": "replace",
           "applied": "replaced_nonmaterial"
+        },
+        "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock": {
+          "verifier": "v5-26-services-reel-js-resolveslideimages-unbo",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }

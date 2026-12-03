@@ -29,6 +29,8 @@ def boundary(r):
 
 def first_sentence(s, n=260):
     s = " ".join(str(s).split())
+    s = re.sub(r"\(?agents/[A-Za-z0-9._/-]+\)?(\s+shows the following)?[.:]?\s*", "", s)
+    s = re.sub(r"^(From\s*:?\s*|Source:\s*)", "", s).strip(" .:-")
     m = re.match(r"(.{40,%d}?[.;])\s" % n, s)
     return m.group(1) if m else (s[:n] + ("…" if len(s) > n else ""))
 
@@ -50,8 +52,29 @@ def conditions_md(r):
 def code_md(r):
     out = []
     for c in r["remediation"].get("code_changes") or []:
-        out.append(f"`{c['file_name']}`:\n\n```js\n{c['fixed_code']}\n```")
+        lang = {"py": "python", "sql": "sql", "sh": "bash"}.get(c["file_name"].rsplit(".", 1)[-1], "js")
+        out.append(f"`{c['file_name']}`:\n\n```{lang}\n{c['fixed_code']}\n```")
     return "\n\n".join(out)
+
+# One-line table summaries, each restating the record's own observed_result (no new claims).
+SUMMARY = {
+ "server.js:app.use:/cloudflare:missing-requireBasicAuth": "Anonymous list, upload and delete of Cloudflare Images returned 200, and the server bearer token was sent upstream. The same calls on /admin/cloudflare returned 401.",
+ "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account": "The attacker's unverified Discord account with the victim's email captured the victim's later Google sign-in. Both got the same user id and sub, and the email stayed unconfirmed.",
+ "routes/social.js:anthropic-generation:anonymous-unmetered-spend": "Anonymous caption calls returned 200 and each triggered an Anthropic call. One request accepted 2000 match ids, and nothing returned 401 or 429.",
+ "routes/social.js:router:unauthenticated-mount-api-social": "Anonymous generate-summary wrote social-media/summary/<date>/ objects to R2. Anonymous generate-reel sent keyed ElevenLabs and encoder requests. Basic-Auth /image returned 401.",
+ "routes/trophies.js:unbounded-players-coachs-fanout": "One anonymous GET with N ids, duplicates or empty elements made exactly N keyed API-Football calls (1500 ids gave 1500 calls; 8000 one-character ids fit in one URL).",
+ "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId": "A 51k-character script was sent with the operator key. voice_id '../../v1/sound-generation#' redirected the keyed POST to /v1/sound-generation, and the request returned 200.",
+ "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock": "A 16 MiB slide was written in full. Throughout a trickled body, other operators' reel requests got 429 until the body ended.",
+ "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch": "Anonymous GETs reached 10.0.0.7:2375 and 127.0.0.1:5001. The upstream status was echoed back, and the fetched bytes were forwarded verbatim to the encoder as the slide under a caller-chosen slug.",
+ "services/youtube.js:match-videos-refresh-search-fanout": "One anonymous refresh=true request made 28 YouTube search calls (default region), 80 (all regions) or 400 (all regions, no results; 40,000 quota units). A new region string bypassed the cache.",
+ "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": "An anonymous call bound an attacker token to user B, so B's next push also went to the attacker's device. Another user's token row was moved from A to B.",
+ "routes/filmes.js:cacheKey:unescaped-query-key-collision": "A crafted query produced the same cache key as an honest request. The honest request was then served the attacker-shaped cached response (wrong filter or empty search) for the cache TTL.",
+ "routes/fixtures-rounds.js:rounds-cache-key-ignores-current": "After an anonymous current=true request, plain full-list readers received 1 round instead of 38 from the shared DB row, then from memory.",
+ "routes/notifications.js:team-subscription-user-id-from-request": "With user A's token and user_id=B, the caller read, added and deleted B's team follows. Requests with no token or a tampered token returned 401.",
+ "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth": "Anonymous requests listed the standings and rounds caches and ran service-role deletes on them (200). Basic-Auth /admin/cloudflare returned 401.",
+}
+missing = [r["fingerprint"] for r in F if r["verdict"] == "confirmed" and r["fingerprint"] not in SUMMARY]
+assert not missing, missing
 
 from collections import Counter
 st = Counter(u["status"] for u in L)
@@ -89,7 +112,7 @@ R.append("## 3. Confirmed findings\n")
 R.append(f"{len(conf)} confirmed ({', '.join(f'{sev[k]} {k}' for k in sorted(sev, key=SEV.get))}). Severity reflects only the impact demonstrated locally.\n")
 R.append("| # | Severity | Title | Affected boundary | Observed result (local) |\n|---|---|---|---|---|")
 for i, r in enumerate(conf, 1):
-    R.append(f"| C{i} | **{r['severity']['overall_severity']}** | {esc(r['title'])} | {esc(boundary(r))} | {esc(first_sentence(r['execution']['observed_result']))} |")
+    R.append(f"| C{i} | **{r['severity']['overall_severity']}** | {esc(r['title'])} | {esc(boundary(r))} | {esc(SUMMARY[r['fingerprint']])} |")
 R.append("")
 for i, r in enumerate(conf, 1):
     s = r["severity"]
@@ -134,11 +157,11 @@ R.append("""**Positive source patterns seen during validation**
 - `sql/own-auth/01_own_auth.sql` pairs `ENABLE ROW LEVEL SECURITY` with `revoke all … from anon, authenticated` for service-role-only tables. This is the pattern the other migrations should follow.
 """)
 R.append("## 6. Coverage summary\n")
-R.append(f"""Ledger: **{len(L)} units**, of which **{st['candidate']} candidate** (produced at least one independently decided record), **{st['covered']} covered** (checked, no candidate), **{st.get('blocked',0)} blocked**, **{st.get('deferred',0)} deferred**, **{st['out_of_scope']} out of scope**. The units came from 13 reconnaissance seeds plus critic-added units over three hunting waves (11 + 4 + 1 hunters).
+R.append(f"""Ledger: **{len(L)} units**, of which **{st['candidate']} candidate** (produced at least one independently decided record), **{st['covered']} covered** (checked, no candidate), **{st.get('blocked',0)} blocked**, **{st.get('deferred',0)} deferred**, **{st['out_of_scope']} out of scope**. The units came from {sum(1 for u in L if 'origin' not in u.get('bookkeeping',{}))} reconnaissance-seeded units plus {sum(1 for u in L if 'origin' in u.get('bookkeeping',{}))} critic-added units, worked over three hunting waves (11 + 4 + 1 hunters).
 
 - The post-wave-1 critic added 4 units and the post-wave-2 critic added 1. The post-wave-3 critic and the **distinct final-clean critic both returned a clean pass**: no missing units, no reassignments, `stop: true`. The final-clean prompt and result are in `critic/`.
 - Every one of the {len(F)} candidate fingerprints had a fresh Phase 3 verifier and a fresh Phase 5 record verifier. Final records: {len(conf)} confirmed, {len(nv)} needs_validation, {len(rej)} rejected.
-- Out of scope: {'; '.join(u['coverage_id'].split('::')[0] + ' — ' + (u.get('unresolved') or [''])[0] for u in L if u['status']=='out_of_scope')}. The legacy `sources/` copies are still copied into the Docker image (`COPY . .`), but `server.js` does not import them.
+- Out of scope: {'; '.join(u['coverage_id'].split('::')[0] + ' — ' + (u.get('unresolved') or [''])[0].rstrip('.') for u in L if u['status']=='out_of_scope')}. The legacy `sources/` copies are still copied into the Docker image (`COPY . .`), but `server.js` does not import them.
 - Known limits: the Python sidecar code could not be executed. Production configuration was not observed: Coolify, Supabase RLS, grants and functions, Cloudflare and R2 token scopes, edge rate limits, and upstream quotas. Each blocker is named in NEEDS-VALIDATION.md.
 """)
 open(f"{RUN}/REPORT.md", "w").write("\n".join(R) + "\n")

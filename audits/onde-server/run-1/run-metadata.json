@@ -53,7 +53,7 @@
     "FINDINGS-DETAIL.md": "parent",
     "NEEDS-VALIDATION.md": "parent"
   },
-  "run_status": "in_progress",
+  "run_status": "complete",
   "budget_plan": {
     "reconnaissance": 4,
     "wave1_hunters": 11,
@@ -88,7 +88,7 @@
     "phase5_verifiers": 30
   },
   "coverage_loop": "complete: post-wave-3 critic and distinct final-clean critic both returned no accepted work",
-  "phase": "phase5",
+  "phase": "done",
   "phase4": {
     "findings": 29,
     "confirmed": 14,
@@ -98,5 +98,23 @@
   },
   "budget_notes": [
     "v5-30: fresh independent verifier for v5-01 material replacement (image-generator/app.py:preview:unbounded-canvas-size)"
+  ],
+  "phase5": {
+    "records_verified": 29,
+    "verified_as_is": 24,
+    "nonmaterial_replacements": 4,
+    "material_replacements": 1,
+    "material_replacement_reverified_by": "v5-30",
+    "pending": 0,
+    "validators": "both PASS"
+  },
+  "agents_planned_vs_spent": {
+    "budget": 96,
+    "spent": 85
+  },
+  "reports": [
+    "REPORT.md",
+    "FINDINGS-DETAIL.md",
+    "NEEDS-VALIDATION.md"
   ]
 }
