@@ -1,0 +1,11 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"case":"players-5","url_bytes":27,"status":200,"upstream_trophies_calls":5,"key_header_values":["dummy-apf-key"]}
+{"case":"players-1500","url_bytes":6410,"status":200,"upstream_trophies_calls":1500,"key_header_values":["dummy-apf-key"]}
+{"case":"coachs-300","url_bytes":1108,"status":200,"upstream_trophies_calls":300,"key_header_values":["dummy-apf-key"]}
+{"case":"players-same-id-x3000","url_bytes":6017,"status":200,"upstream_trophies_calls":3000,"key_header_values":["dummy-apf-key"]}
+{"case":"players-empty-elements-x50","url_bytes":67,"status":200,"upstream_trophies_calls":50,"key_header_values":["dummy-apf-key"]}
+{"case":"no-auth-headers-control-player-1","url_bytes":18,"status":200,"upstream_trophies_calls":1,"key_header_values":["dummy-apf-key"]}
+sample_call [{"kind":"fetch","url":"https://v3.football.api-sports.io/trophies?player=1","method":"GET"}]

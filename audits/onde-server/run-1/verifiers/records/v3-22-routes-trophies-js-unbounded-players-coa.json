@@ -1,0 +1,121 @@
+{
+  "verdict": "confirmed",
+  "fingerprint": "routes/trophies.js:unbounded-players-coachs-fanout",
+  "title": "Anonymous /trophies?players= or ?coachs= makes one paid API-Football call per listed id, with no cap",
+  "description": "GET /trophies is mounted with no authentication or rate-limit middleware. When the players (or coachs) query value is present, the handler splits it on '-' and sends one parallel API-Football /trophies request per element. Each request carries the server's x-apisports-key. The list is not capped, deduplicated or validated: repeated ids and even empty elements each cause a call. The only limit on N is the request-line and header size that the front proxy and Node accept. Node's default 16 KiB allows roughly 8000 elements with 1-character ids. So one anonymous GET can use thousands of calls from the API-Football quota, and the client can repeat it without limit. The live-sync worker uses the same API_FOOTBALL_KEY quota for live fixtures and match state.",
+  "root_cause": "routes/trophies.js:53-61 maps every element of players.split('-') or coachs.split('-') to fetchFromApi('/trophies', ...) and runs them together with Promise.all. There is no maximum length, no dedupe, no numeric check, no cache and no auth. The rateLimit middleware in middleware/auth.js:158 is never mounted on this router (server.js:156) or anywhere else.",
+  "intended_behavior": "Each anonymous request should cause a small, fixed number of upstream calls. That means a small maximum list size, deduplicated numeric ids, ideally a per-id cache, and a per-client rate limit on anonymous routes that spend the shared API-Football key.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 156,
+      "scope": "app.use('/trophies', trophiesRouter)",
+      "description": "The router is mounted with no authentication or rate-limit middleware. The only app-wide middleware before it is cors and express.json (server.js:59-90), and neither limits anonymous non-browser requests."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/trophies.js",
+      "line": 30,
+      "scope": "router.get('/')",
+      "description": "players and coachs are taken directly from req.query. The only check is that some parameter is present (line 32)."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/trophies.js",
+      "line": 53,
+      "scope": "router.get('/')",
+      "description": "players.split('-') produces an array whose size the caller controls. coachs.split('-') at line 58 follows the same pattern."
+    },
+    {
+      "kind": "sink",
+      "file": "routes/trophies.js",
+      "line": 54,
+      "scope": "router.get('/')",
+      "description": "One fetchFromApi('/trophies', {player: id}) call is made per element, all at once through Promise.all at line 55 (coach variant at lines 59-60). fetchFromApi (lines 10-23) sends API_HEADERS, which holds the server's API-Football key, to https://v3.football.api-sports.io."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "routes/trophies.js",
+      "line": 8,
+      "description": "API_HEADERS holds process.env.API_FOOTBALL_KEY and is attached to every fan-out fetch (line 18)."
+    },
+    {
+      "file": "routes/trophies.js",
+      "line": 13,
+      "description": "Empty values are skipped rather than rejected, so empty elements from a string of hyphens still each send an unparameterised /trophies request."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 158,
+      "description": "A per-IP rateLimit middleware exists but is not mounted on any route. Grep finds no import or use outside its definition and a legacy copy under sources/."
+    },
+    {
+      "file": "services/api-football.js",
+      "line": 15,
+      "description": "The worker-side API-Football client uses the same API_FOOTBALL_KEY, so route-driven calls and worker calls draw on the same plan quota."
+    },
+    {
+      "file": "workers/live-sync.js",
+      "line": 36,
+      "description": "The live-sync worker fetches fixtures through that shared client (also at line 119), and its own code expects 429 rate-limit responses. If the quota is exhausted, live match syncing for all users stops until the quota resets."
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "authentication_level",
+      "description": "None. Any anonymous internet client can reach GET /trophies."
+    },
+    {
+      "kind": "third_party_dependency",
+      "description": "How much damage this does depends on the API-Football plan's daily request quota or per-call billing. Either way, one request spends N upstream calls."
+    },
+    {
+      "kind": "system_configuration",
+      "description": "N per request is limited only by the maximum request-line and header size of the deployed front proxy and Node (Node default 16 KiB, about 8000 elements with 1-character ids). Clients can repeat requests without limit because no rate limiter is mounted."
+    }
+  ],
+  "execution": {
+    "attacker_perspective": "An anonymous client with no credentials sends one GET request to the public /trophies endpoint with a long hyphen-separated players or coachs list.",
+    "payloads": [
+      "GET /trophies?players=1-2-3-...-1500 (6410-byte URL)",
+      "GET /trophies?coachs=1-2-3-...-300",
+      "GET /trophies?players=7-7-7-...(3000 times)",
+      "GET /trophies?players=------...(49 hyphens)"
+    ],
+    "instructions": [
+      "Run inside the parent sandbox (tools/sandbox.sh: no network, read-only target, recording fetch stand-in) with the dummy API_FOOTBALL_KEY=dummy-apf-key. Import the real /home/user/onde-server/server.js and dispatch each GET with no auth headers through globalThis.__expressApps[0].dispatch.",
+      "Count the fetch calls recorded in globalThis.__calls whose URL contains /trophies, and capture the x-apisports-key header passed to fetch. The output is in agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt."
+    ],
+    "observed_result": "Through the real router with no credentials, every request returned 200. players with 5 ids made 5 API-Football /trophies calls. players with 1500 ids (6410-byte URL) made 1500. coachs with 300 ids made 300. 3000 copies of the same id made 3000, so there is no dedupe. 49 hyphens (50 empty elements) made 50. Every call carried the server key header (dummy-apf-key). A single player=1 request made 1 call. Output: agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt. This matches the hunter's independent result (N=10/500/2000 gave exactly N calls)."
+  },
+  "remediation": {
+    "strategy": "Parse players and coachs into deduplicated numeric ids. Reject an empty list, or one with more than a small maximum (for example 20), with 400 before any upstream call. Mount a per-IP rate limit (for example the existing rateLimit middleware) on the anonymous API-Football proxy routers, including /trophies. Optionally cache trophies per id. Regression tests: players with 21 distinct ids returns 400 and makes no upstream call; players=1-1 makes exactly one call; players=--- returns 400.",
+    "code_changes": [
+      {
+        "file_name": "routes/trophies.js",
+        "fixed_code": "const MAX_IDS = 20;\nconst parseIds = (v) => [...new Set(String(v).split('-').filter(s => /^\\d{1,9}$/.test(s)))];\n// ...\n} else if (players) {\n  const playerIds = parseIds(players);\n  if (!playerIds.length || playerIds.length > MAX_IDS) return res.status(400).json({ error: `players must list 1-${MAX_IDS} numeric ids` });\n  const results = await Promise.all(playerIds.map(id => fetchFromApi('/trophies', { player: id })));\n  finalResponse = results.flatMap(r => r.response || []);\n} else if (coachs) {\n  const coachIds = parseIds(coachs);\n  if (!coachIds.length || coachIds.length > MAX_IDS) return res.status(400).json({ error: `coachs must list 1-${MAX_IDS} numeric ids` });\n  const results = await Promise.all(coachIds.map(id => fetchFromApi('/trophies', { coach: id })));\n  finalResponse = results.flatMap(r => r.response || []);\n}"
+      },
+      {
+        "file_name": "server.js",
+        "fixed_code": "import { rateLimit } from './middleware/auth.js';\n// ...\napp.use('/trophies', rateLimit, trophiesRouter);"
+      }
+    ]
+  },
+  "severity": {
+    "likelihood": {
+      "score": "high",
+      "reason": "The attacker needs no credentials, only one simple GET request, and the server key is attached server-side."
+    },
+    "impact": {
+      "score": "medium",
+      "reason": "One request spends thousands of paid upstream calls on the quota the live-sync worker also uses. Exhausting it breaks live match data and the API-Football-backed routes for all users until the quota resets, or adds per-call cost. No data is exposed, and the service recovers when the quota resets."
+    },
+    "overall_severity": "medium"
+  },
+  "confidence": {
+    "score": "high",
+    "reason": "The source path is direct, and it was reproduced independently through the real server.js routing with exact linear call counts for both players and coachs. The only external facts are the plan's quota size and the deployed request-line limit, and neither prevents the per-request amplification."
+  }
+}

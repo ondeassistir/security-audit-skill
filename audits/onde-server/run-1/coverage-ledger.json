@@ -722,6 +722,34 @@
         "method": "local",
         "result": "confirmed: check-1, unique schema: after GET ?league=140&season=2025&current=true, a plain GET ?league=140&season=2025 returned 1 round ('Regular Season - 30') instead of 38, from the DB row with no upstream call. A repeat was served from memory. With league 39 pre-seeded with 38 rounds, current=true&ttl=0 overwrote the row to 1 round, and the next plain GET returned 1 round with no upstream call. check-2, surrogate schema: current=true&ttl=0 alone added a second row, and the full-list read fell through to a correct 38-round fetch. After the anonymous DELETE /fixtures-rounds/admin/purge (200 {purged:true}) and current=true&ttl=0, the only row held 1 round. The next plain GET returned 1 round from the DB and the repeat was served from memory.",
         "artifact": "agents/v3-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "v3-22-routes-trophies-js-unbounded-players-coa",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/trophies.js",
+          "server.js",
+          "services/api-football.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/trophies.js:unbounded-players-coachs-fanout",
+        "method": "source",
+        "result": "confirmed: Through the real router with no credentials, every request returned 200. players with 5 ids made 5 API-Football /trophies calls. players with 1500 ids (6410-byte URL) made 1500. coachs with 300 ids made 300. 3000 copies of the same id made 3000, so there is no dedupe. 49 hyphens (50 empty elements) made 50. Every call carried the server key header (dummy-apf-key). A single player=1 request made 1 call. Output: agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt. This matches the hunter's independent result (N=10/500/2000 gave exactly N calls).",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-22-routes-trophies-js-unbounded-players-coa",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/trophies.js",
+          "server.js",
+          "services/api-football.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/trophies.js:unbounded-players-coachs-fanout",
+        "method": "local",
+        "result": "confirmed: Through the real router with no credentials, every request returned 200. players with 5 ids made 5 API-Football /trophies calls. players with 1500 ids (6410-byte URL) made 1500. coachs with 300 ids made 300. 3000 copies of the same id made 3000, so there is no dedupe. 49 hyphens (50 empty elements) made 50. Every call carried the server key header (dummy-apf-key). A single player=1 request made 1 call. Output: agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt. This matches the hunter's independent result (N=10/500/2000 gave exactly N calls).",
+        "artifact": "agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -744,6 +772,11 @@
           "verifier": "v3-14-routes-fixtures-rounds-js-rounds-cache-k",
           "decision": "confirmed",
           "record_fingerprint": "routes/fixtures-rounds.js:rounds-cache-key-ignores-current"
+        },
+        "routes/trophies.js:unbounded-players-coachs-fanout": {
+          "verifier": "v3-22-routes-trophies-js-unbounded-players-coa",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/trophies.js:unbounded-players-coachs-fanout"
         }
       }
     }
@@ -2238,6 +2271,34 @@
         "method": "local",
         "result": "I imported the real server.js and dispatched requests through the real router in the parent sandbox with a dummy TENNIS_API_KEY and the recording fetch stub (no network), all from one client IP and with no headers. 100 identical requests to /api/tennis/tournament/2363 returned 100x 200 and made 100 upstream fetches. 50 distinct ids made 50 upstream fetches. Every call carried the server x-rapidapi-key. No 429 was returned. An encoded-slash id produced https://tennisapi1.p.rapidapi.com/api/tennis/tournament/1/../../search/x, so the spend can target any endpoint on the same host (path injection itself is peer-owned).",
         "artifact": "agents/h12-tennis-spend/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-21-routes-tennis-js-tournament-proxy-anonym",
+        "reviewed_paths": [
+          ".env.example",
+          "middleware/auth.js",
+          "routes/tennis.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 3 independent verification of routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+        "method": "source",
+        "result": "needs_validation: The RapidAPI tennis plan's request quota (daily or monthly), and whether calls beyond it are blocked (hard cap) or billed as per-request overage, are not in the repository. This fact decides whether the impact is operator spend or denial of the admin tournament-import feature.; Whether TENNIS_API_KEY (or VITE_TENNIS_API_KEY) is actually set in the current Coolify deployment is not visible: render.yaml is legacy, and without the key the route returns 500 with no upstream call.; Whether an edge layer in front of the Coolify deployment (Cloudflare, or Traefik middleware) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-21-routes-tennis-js-tournament-proxy-anonym",
+        "reviewed_paths": [
+          ".env.example",
+          "middleware/auth.js",
+          "routes/tennis.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+        "method": "local",
+        "result": "needs_validation: The RapidAPI tennis plan's request quota (daily or monthly), and whether calls beyond it are blocked (hard cap) or billed as per-request overage, are not in the repository. This fact decides whether the impact is operator spend or denial of the admin tournament-import feature.; Whether TENNIS_API_KEY (or VITE_TENNIS_API_KEY) is actually set in the current Coolify deployment is not visible: render.yaml is legacy, and without the key the route returns 500 with no upstream call.; Whether an edge layer in front of the Coolify deployment (Cloudflare, or Traefik middleware) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source.",
+        "artifact": "agents/v3-21-routes-tennis-js-tournament-proxy-anonym/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2254,7 +2315,14 @@
         "routes/tennis.js:44-50 sends the upstream RapidAPI error body (details: errorText) to anonymous callers. This can reveal plan or quota status messages. Return a generic error and log the details server-side.",
         "routes/tennis.js:36 calls fetch with no AbortSignal timeout, so a slow upstream keeps anonymous request handlers open for undici's default timeouts (minutes). Add AbortSignal.timeout(10000).",
         "Suggested fix for the candidate: mount the route behind requireBasicAuth (and have the admin panel send its credentials), validate id with /^\\d+$/ before building the URL, and add a short TTL cache keyed by the numeric id."
-      ]
+      ],
+      "phase3": {
+        "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend": {
+          "verifier": "v3-21-routes-tennis-js-tournament-proxy-anonym",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+        }
+      }
     }
   },
   {
