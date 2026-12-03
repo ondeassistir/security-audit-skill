@@ -84,5 +84,7 @@
     "wave3_hunters": 1,
     "post_wave_3_critic": 1,
     "final_clean_critic": 1
-  }
+  },
+  "coverage_loop": "complete: post-wave-3 critic and distinct final-clean critic both returned no accepted work",
+  "phase": "phase3"
 }
