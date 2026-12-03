@@ -1,0 +1,2 @@
+# Agent scratch space is target-controlled and transient; only promoted artifacts are kept.
+*/run-*/agents/*/scratch/

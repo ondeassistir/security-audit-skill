@@ -1,0 +1,70 @@
+{
+  "run_id": "onde-server-run-1",
+  "repo": "ondeassistir/onde-server",
+  "target": "/home/user/onde-server",
+  "source_ref": {
+    "branch": "ccr-7f0167f1-d4qm1r",
+    "commit": "e794c3add42b1f8ae4d19c0d6171c1d78a79788f",
+    "dirty": false
+  },
+  "profile": "standard",
+  "scope_paths": [
+    "server.js",
+    "db.js",
+    "routes/",
+    "middleware/",
+    "services/",
+    "workers/",
+    "image-generator/",
+    "reel-encoder/",
+    "sql/",
+    "Dockerfile",
+    "render.yaml",
+    ".dockerignore",
+    "package.json",
+    "package-lock.json",
+    "repo-wide: committed secrets"
+  ],
+  "out_of_scope_paths": [
+    "sources/ (legacy pre-migration copies, not imported by server.js)",
+    "melhores-momentos/",
+    "analysis/",
+    "scripts/",
+    "docs/ (read as context only)"
+  ],
+  "budget": 64,
+  "agents_spent": 4,
+  "execution_policy": "sandboxed-source-and-local-only",
+  "sandbox_capability": "unshare -n -m (no network, ro bind mounts) + prlimit available as root; node v22 present; target node_modules and Python deps ABSENT and must not be installed, so most target code cannot execute",
+  "selected_companions": [
+    "WEB-PROTOCOL-AND-AUTH.md",
+    "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md",
+    "AI-AND-LLM.md",
+    "DATA-ISOLATION-AND-LIFECYCLE.md",
+    "CLOUD-AND-DEPLOYMENT.md"
+  ],
+  "prior_runs": [],
+  "shared_file_owners": {
+    "run-metadata.json": "parent",
+    "architecture.md": "parent",
+    "coverage-ledger.json": "parent",
+    "findings.json": "parent",
+    "REPORT.md": "parent",
+    "FINDINGS-DETAIL.md": "parent",
+    "NEEDS-VALIDATION.md": "parent"
+  },
+  "run_status": "in_progress",
+  "budget_plan": {
+    "reconnaissance": 4,
+    "wave1_hunters": 11,
+    "post_wave_critic": 1,
+    "final_clean_critic": 1,
+    "validation_reserve_min": 18,
+    "rationale": "standard profile: ~2 verifier invocations per candidate (Phase 3 + Phase 5); budget set by parent, no user budget given"
+  },
+  "local_execution_facility": {
+    "runner": "tools/sandbox.sh",
+    "stubs": "tools/stubs/",
+    "promotion": "tools/promote.py"
+  }
+}

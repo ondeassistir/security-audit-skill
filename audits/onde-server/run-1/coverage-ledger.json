@@ -1,0 +1,988 @@
+[
+  {
+    "coverage_id": "image-generator%2Fapp.py%23Flask%20app%3B%20reel-encoder%2Fserver.js%23http%20server::reel-encoder%2Fserver.js%23authorised%3B%20services%2Fimage-generator.js%23spawn%20env::image-generator%2Breel-encoder%2BDockerfile::CLOUD-AND-DEPLOYMENT.md%23Unexpected%20service%20or%20management-plane%20reachability",
+    "canonical_refs": {
+      "surface": "image-generator/app.py#Flask app; reel-encoder/server.js#http server",
+      "boundary": "reel-encoder/server.js#authorised; services/image-generator.js#spawn env",
+      "subsystem": "image-generator+reel-encoder+Dockerfile",
+      "attack_class": "CLOUD-AND-DEPLOYMENT.md#Unexpected service or management-plane reachability"
+    },
+    "surface": "image-generator Flask app and reel-encoder HTTP server",
+    "boundary": "network reachability, token fail-open, secret inheritance, container privileges",
+    "subsystem": "image-generator + reel-encoder + Dockerfile",
+    "attack_class": "Cloud and deployment",
+    "starting_paths": [
+      "image-generator/app.py",
+      "services/image-generator.js",
+      "reel-encoder/server.js",
+      "reel-encoder/Dockerfile",
+      "Dockerfile",
+      ".dockerignore",
+      "services/reel-compose.js",
+      "docs/coolify-deploy.md"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+      "CLOUD-AND-DEPLOYMENT.md#Unexpected service or management-plane reachability",
+      "CLOUD-AND-DEPLOYMENT.md#Secret exposure across workload boundaries",
+      "CLOUD-AND-DEPLOYMENT.md#Host or control-plane capability exposure",
+      "CLOUD-AND-DEPLOYMENT.md#Object and signed-URL policy confusion",
+      "CLOUD-AND-DEPLOYMENT.md#Universal moves",
+      "CLOUD-AND-DEPLOYMENT.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h09-sidecar-encoder",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "melhores-momentos::outside%20run%20scope::melhores-momentos::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "melhores-momentos",
+      "boundary": "outside run scope",
+      "subsystem": "melhores-momentos",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "melhores-momentos",
+    "boundary": "outside run scope",
+    "subsystem": "melhores-momentos",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "melhores-momentos"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Separate Python tool; not started by server.js or the Dockerfile."
+    ]
+  },
+  {
+    "coverage_id": "routes%2Fcloudflare.js%23router::server.js%23app.use%28%27%2Fcloudflare%27%2C%20cloudflareRouter%29::routes%2Fcloudflare.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/cloudflare.js#router",
+      "boundary": "server.js#app.use('/cloudflare', cloudflareRouter)",
+      "subsystem": "routes/cloudflare.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/cloudflare/* and /admin/cloudflare/*",
+    "boundary": "duplicate router mount, one without Basic Auth; imageId into Cloudflare API path",
+    "subsystem": "routes/cloudflare.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "server.js",
+      "routes/cloudflare.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h04-unauth-admin-routes",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Ffcm.js%23token%20and%20heartbeat%20routes%3B%20routes%2Fnotifications.js%23subscription%20routes::middleware%2Fauth.js%23requireUser%20and%20req.user.id%20binding::routes%2Ffcm.js%2Broutes%2Fnotifications.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Missing%20tenant%20or%20owner%20enforcement",
+    "canonical_refs": {
+      "surface": "routes/fcm.js#token and heartbeat routes; routes/notifications.js#subscription routes",
+      "boundary": "middleware/auth.js#requireUser and req.user.id binding",
+      "subsystem": "routes/fcm.js+routes/notifications.js",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement"
+    },
+    "surface": "/register-fcm-token, /unregister-token/:token, /app/heartbeat, /notifications/subscribe|subscriptions|match-subscribe",
+    "boundary": "user_id ownership binding of tokens and subscriptions",
+    "subsystem": "routes/fcm.js + routes/notifications.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "routes/fcm.js",
+      "routes/notifications.js",
+      "middleware/auth.js",
+      "services/audience.js",
+      "services/push.js",
+      "services/notification.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h06-user-scope",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Fpredictions.js%23GET%20%2F%3B%20routes%2Fvideos.js%23GET%20%2Fmatch-videos%2F%3AmatchId%3B%20routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ftrophies.js%23GET%20%2F::absence%20of%20rate%20limiting%20and%20cache%20bounds::routes%20%28public%20data%20proxies%29::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
+    "canonical_refs": {
+      "surface": "routes/fixtures.js#GET /; routes/predictions.js#GET /; routes/videos.js#GET /match-videos/:matchId; routes/standings.js#GET /; routes/fixtures-rounds.js#GET /; routes/trophies.js#GET /",
+      "boundary": "absence of rate limiting and cache bounds",
+      "subsystem": "routes (public data proxies)",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance"
+    },
+    "surface": "anonymous data proxies and in-memory caches",
+    "boundary": "per-request paid upstream calls and unbounded caches",
+    "subsystem": "routes (public data proxies)",
+    "attack_class": "Resource exhaustion",
+    "starting_paths": [
+      "routes/fixtures.js",
+      "routes/predictions.js",
+      "routes/videos.js",
+      "services/youtube.js",
+      "routes/standings.js",
+      "routes/fixtures-rounds.js",
+      "routes/trophies.js",
+      "routes/leagues.js",
+      "routes/players.js"
+    ],
+    "ordinary_attack_class_block": null,
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Database and downstream query amplification",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#Injection",
+        "reason": "Assigned to the separate public-proxy injection unit."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h05-public-proxies",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Ftransfers.js%23GET%20%2F%3B%20routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid%3B%20routes%2Fsocial.js%23GET%20%2Fsearch-matches::supabase-js%20.or%28%29%20filter%20strings%3B%20upstream%20URL%20interpolation::routes%20%28public%20data%20proxies%29::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "routes/fixtures.js#GET /; routes/transfers.js#GET /; routes/tennis.js#GET /tournament/:id; routes/social.js#GET /search-matches",
+      "boundary": "supabase-js .or() filter strings; upstream URL interpolation",
+      "subsystem": "routes (public data proxies)",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "public query/path parameters of fixtures, transfers, social search, tennis, players, teams",
+    "boundary": "PostgREST filter strings and upstream API URL paths",
+    "subsystem": "routes/fixtures.js + routes/transfers.js + routes/tennis.js + routes/social.js + routes/players.js + routes/teams.js",
+    "attack_class": "Injection",
+    "starting_paths": [
+      "routes/fixtures.js",
+      "routes/transfers.js",
+      "routes/tennis.js",
+      "routes/social.js",
+      "routes/players.js",
+      "routes/teams.js",
+      "services/players.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h05-public-proxies",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Fnotifications-v2.js%23router%3B%20routes%2Fnotifications.js%23admin%20routes%3B%20routes%2Fops.js%23router%3B%20routes%2Fpage-content.js%23POST%20routes%3B%20routes%2Ffcm.js%23send%20routes::middleware%2Fauth.js%23requireBasicAuth%3B%20middleware%2Fauth.js%23requireAdminOrApiKey%3B%20middleware%2Fops-admin.js%23requireOpsAdmin::middleware%2Badmin%20routes::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/notifications-v2.js#router; routes/notifications.js#admin routes; routes/ops.js#router; routes/page-content.js#POST routes; routes/fcm.js#send routes",
+      "boundary": "middleware/auth.js#requireBasicAuth; middleware/auth.js#requireAdminOrApiKey; middleware/ops-admin.js#requireOpsAdmin",
+      "subsystem": "middleware+admin routes",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/notifications/*, /notifications/v2/*, /image/*, /api/notifications/campaign, /send-*, /ops/*, /generate-page-content, /trigger-build",
+    "boundary": "shared Basic Auth, API keys, ops-admin JWT + admin_users",
+    "subsystem": "middleware/auth.js + middleware/ops-admin.js + admin routes",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/notifications-v2.js",
+      "routes/notifications.js",
+      "routes/ops.js",
+      "routes/page-content.js",
+      "routes/fcm.js",
+      "routes/campaign.js",
+      "routes/images.js",
+      "services/ops/coolify.js",
+      "server.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport",
+      "WEB-PROTOCOL-AND-AUTH.md#Ordinary CSRF",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h08-admin-tier-crypto",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Fown-auth.js%23createOwnAuthRouter::services%2Fown-auth.js%23ownAuth::services%2Fown-auth.js%2Bsql%2Fown-auth::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
+    "canonical_refs": {
+      "surface": "routes/own-auth.js#createOwnAuthRouter",
+      "boundary": "services/own-auth.js#ownAuth",
+      "subsystem": "services/own-auth.js+sql/own-auth",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding"
+    },
+    "surface": "/auth/* sign-in, refresh, logout, user, code, discord",
+    "boundary": "own token issuance, OAuth/OIDC binding, account linking, session revocation",
+    "subsystem": "routes/own-auth.js + services/own-auth.js + sql/own-auth",
+    "attack_class": "Authentication",
+    "starting_paths": [
+      "routes/own-auth.js",
+      "services/own-auth.js",
+      "sql/own-auth/01_own_auth.sql",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "docs/own-auth.md"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding",
+      "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Account linking and identity collision",
+      "WEB-PROTOCOL-AND-AUTH.md#Session fixation and invalidation",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Soft-delete and tombstone bypass",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h07-own-auth",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Fsocial.js%23router::routes%2Fsocial.js%23Anthropic%2FElevenLabs%2Fsidecar%20invocations::routes%2Fsocial.js::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
+    "canonical_refs": {
+      "surface": "routes/social.js#router",
+      "boundary": "routes/social.js#Anthropic/ElevenLabs/sidecar invocations",
+      "subsystem": "routes/social.js",
+      "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage"
+    },
+    "surface": "/api/social caption, reel, image, voice routes",
+    "boundary": "operator-owned paid API spend and model output",
+    "subsystem": "routes/social.js + services/reel.js",
+    "attack_class": "Feature abuse and data leakage",
+    "starting_paths": [
+      "routes/social.js",
+      "services/reel.js",
+      "services/image-generator.js",
+      "routes/page-content.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Indirect injection through retrieved or ingested content",
+      "AI-AND-LLM.md#Insecure output rendering",
+      "AI-AND-LLM.md#Tool-argument injection into a downstream sink",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h03-social-spend-ai",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Fsocial.js%23router::server.js%23app.use%28%27%2Fapi%2Fsocial%27%2C%20socialRouter%29::routes%2Fsocial.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/social.js#router",
+      "boundary": "server.js#app.use('/api/social', socialRouter)",
+      "subsystem": "routes/social.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/api/social/* (all routes)",
+    "boundary": "server.js mount without middleware",
+    "subsystem": "routes/social.js + services/reel*, short-video",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "server.js",
+      "routes/social.js",
+      "services/reel.js",
+      "services/reel-compose.js",
+      "services/reel-library.js",
+      "services/short-video.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h01-social-access",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Fsocial.js%23router::services%2Freel.js%23fetch%20slide_urls%3B%20image-generator%2Fsoccer_image_generator.py%23background_url%3B%20services%2Freel-compose.js%23R2%20key::routes%2Fsocial.js::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "routes/social.js#router",
+      "boundary": "services/reel.js#fetch slide_urls; image-generator/soccer_image_generator.py#background_url; services/reel-compose.js#R2 key",
+      "subsystem": "routes/social.js",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "/api/social reel, preview, summary, short-video inputs",
+    "boundary": "server-side fetch, local path open and R2 object keys",
+    "subsystem": "routes/social.js + services/reel*, short-video + image-generator",
+    "attack_class": "Resource and file handling",
+    "starting_paths": [
+      "routes/social.js",
+      "services/reel.js",
+      "services/reel-compose.js",
+      "services/short-video.js",
+      "image-generator/app.py",
+      "image-generator/soccer_image_generator.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/cover.py"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+      "CLOUD-AND-DEPLOYMENT.md#Object and signed-URL policy confusion",
+      "CLOUD-AND-DEPLOYMENT.md#Universal moves",
+      "CLOUD-AND-DEPLOYMENT.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h02-social-files",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "routes%2Fstandings.js%23adminRouter%3B%20routes%2Ffixtures-rounds.js%23%2Fadmin%3B%20routes%2Ffixtures.js%23ensureAdmin%20routes::routes%2Ffixtures.js%23ensureAdmin::routes%2Fstandings.js%2Broutes%2Ffixtures-rounds.js%2Broutes%2Ffixtures.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/standings.js#adminRouter; routes/fixtures-rounds.js#/admin; routes/fixtures.js#ensureAdmin routes",
+      "boundary": "routes/fixtures.js#ensureAdmin",
+      "subsystem": "routes/standings.js+routes/fixtures-rounds.js+routes/fixtures.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/admin/standings/*, /fixtures-rounds/admin/*, /fixtures/refresh-match|search-matches|add-match",
+    "boundary": "missing admin middleware and no-op ensureAdmin",
+    "subsystem": "routes/standings.js + routes/fixtures-rounds.js + routes/fixtures.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "server.js",
+      "routes/standings.js",
+      "routes/fixtures-rounds.js",
+      "routes/fixtures.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h04-unauth-admin-routes",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "scripts::outside%20run%20scope::scripts::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "scripts",
+      "boundary": "outside run scope",
+      "subsystem": "scripts",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "scripts",
+    "boundary": "outside run scope",
+    "subsystem": "scripts",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "scripts"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Developer scripts that call deployed endpoints; not part of the served application."
+    ]
+  },
+  {
+    "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Cryptography%20and%20secrets",
+    "canonical_refs": {
+      "surface": "server.js#app",
+      "boundary": "repo-wide",
+      "subsystem": "repo-in-scope",
+      "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets"
+    },
+    "surface": "whole in-scope server",
+    "boundary": "secret handling, randomness and comparisons",
+    "subsystem": "repo (in scope)",
+    "attack_class": "Cryptography and secrets",
+    "starting_paths": [
+      "middleware/auth.js",
+      "services/own-auth.js",
+      "reel-encoder/server.js",
+      "routes/cloudflare.js",
+      "services/ops",
+      "services/firebase.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h08-admin-tier-crypto",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Obvious%20things",
+    "canonical_refs": {
+      "surface": "server.js#app",
+      "boundary": "repo-wide",
+      "subsystem": "repo-in-scope",
+      "attack_class": "ATTACK-CLASSES.md#Obvious things"
+    },
+    "surface": "whole in-scope server",
+    "boundary": "basic exposures, secrets handling and secret comparison",
+    "subsystem": "repo (in scope)",
+    "attack_class": "Obvious things",
+    "starting_paths": [
+      "server.js",
+      "middleware/auth.js",
+      "routes",
+      "services",
+      ".gitignore",
+      ".dockerignore",
+      "package-lock.json"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Obvious things",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h11-wildcard-obvious",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "server.js#app",
+      "boundary": "repo-wide",
+      "subsystem": "repo-in-scope",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "whole in-scope server",
+    "boundary": "any boundary not covered above",
+    "subsystem": "repo (in scope)",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "server.js",
+      "routes",
+      "services",
+      "workers",
+      "middleware"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h11-wildcard-obvious",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "sources::outside%20run%20scope::sources::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "sources",
+      "boundary": "outside run scope",
+      "subsystem": "sources",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "sources",
+    "boundary": "outside run scope",
+    "subsystem": "sources",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "sources"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Legacy pre-migration copies; not imported by server.js (still COPY'd into the image)."
+    ]
+  },
+  {
+    "coverage_id": "workers%2Fnotification-engine.js%3B%20workers%2Fcampaign-scheduler.js%3B%20workers%2Flive-sync.js%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fpage-content.js::services%2Fcampaigns.js%20validation%3B%20services%2Fpush.js%20audience%20resolution::workers%2Bpage-content::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+    "canonical_refs": {
+      "surface": "workers/notification-engine.js; workers/campaign-scheduler.js; workers/live-sync.js; workers/sport-notifications.js; routes/page-content.js",
+      "boundary": "services/campaigns.js validation; services/push.js audience resolution",
+      "subsystem": "workers+page-content",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries"
+    },
+    "surface": "background workers and stored AI page content",
+    "boundary": "third-party and stored data turned into pushes, campaigns and public content",
+    "subsystem": "workers/ + routes/page-content.js + services/campaigns.js",
+    "attack_class": "Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      "workers/notification-engine.js",
+      "workers/campaign-scheduler.js",
+      "workers/live-sync.js",
+      "workers/sport-notifications.js",
+      "services/campaigns.js",
+      "services/audience.js",
+      "services/push.js",
+      "routes/page-content.js",
+      "services/sport-alerts.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Indirect injection through retrieved or ingested content",
+      "AI-AND-LLM.md#Insecure output rendering",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h10-workers-chains",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  }
+]
