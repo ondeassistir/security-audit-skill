@@ -1,0 +1,36 @@
+harness start
+server.js copy: occurrences of import specifier=1; only that specifier rewritten; identical otherwise=true
+[reel] ffmpeg binary: /usr/bin/ffmpeg
+[reel-encoder] listening on 8080
+[reel-encoder] REEL_ENCODER_TOKEN is unset — requests are unauthenticated
+🎬 Encoding reel 12345 (3s)...
+  🎞  encoded 3s video [1.9s]
+  ☁️  uploaded to R2 [1.9s]
+🎬 Reel ready: https://pub.example.invalid/social-media/reels/12345.mp4?v=1796308334138 (0.1 MB)
+A1 token unset, no X-Reel-Token, apiFootballId=12345 -> 200 {"video_url":"https://pub.example.invalid/social-media/reels/12345.mp4?v=1796308334138","thumbnail_url":"https://pub.example.invalid/social-media/reels/12345.jpg?v=1796308334138","duration":3,"cover_seconds":0,"size":88548,"image_source":null,"audio":null}
+A1 recorded calls: [
+  '{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/12345.mp4","Body":"<88548 bytes>","ContentType":"video/mp4"}}',
+  '{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/12345.jpg","Body":"<139244 bytes>","ContentType":"image/jpeg"}}'
+]
+🎬 Encoding reel multi/day-2026-09-05 (3s)...
+  🎞  encoded 3s video [1.7s]
+  ☁️  uploaded to R2 [1.7s]
+🎬 Reel ready: https://pub.example.invalid/social-media/reels/multi/day-2026-09-05.mp4?v=1796308335816 (0.1 MB)
+A2 token unset, no X-Reel-Token, apiFootballId=multi/day-2026-09-05 -> 200 {"video_url":"https://pub.example.invalid/social-media/reels/multi/day-2026-09-05.mp4?v=1796308335816","thumbnail_url":"https://pub.example.invalid/social-media/reels/multi/day-2026-09-05.jpg?v=1796308335816","duration":3,"cover_seconds":0,"size":88548,"image_source":null,"audio":null}
+A2 recorded calls: [
+  '{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/multi/day-2026-09-05.mp4","Body":"<88548 bytes>","ContentType":"video/mp4"}}',
+  '{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/multi/day-2026-09-05.jpg","Body":"<139244 bytes>","ContentType":"image/jpeg"}}'
+]
+[reel-encoder] listening on 8080
+B1 token set, no header -> 401 {"error":"unauthorized"}
+B2 token set, wrong header -> 401 {"error":"unauthorized"}
+B1+B2 recorded calls: []
+🎬 Encoding reel 777 (3s)...
+  🎞  encoded 3s video [1.6s]
+  ☁️  uploaded to R2 [1.6s]
+🎬 Reel ready: https://pub.example.invalid/social-media/reels/777.mp4?v=1796308337431 (0.1 MB)
+B3 token set, correct header -> 200 {"video_url":"https://pub.example.invalid/social-media/reels/777.mp4?v=1796308337431","thumbnail_url":"https://pub.example.invalid/social-media/reels/777.jpg?v=1796308337431","duration":3,"cover_seconds":0,"size":88548,"image_source":null,"audio":null}
+B3 recorded calls: [
+  '{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/777.mp4","Body":"<88548 bytes>","ContentType":"video/mp4"}}',
+  '{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/777.jpg","Body":"<139244 bytes>","ContentType":"image/jpeg"}}'
+]

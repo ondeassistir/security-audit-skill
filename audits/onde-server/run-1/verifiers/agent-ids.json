@@ -13,5 +13,20 @@
   "v3-12-routes-fcm-js-register-fcm-token-anonymo": "a97cd0538b163b0fe",
   "v3-13-routes-filmes-js-cachekey-unescaped-quer": "ab732f47454e0f185",
   "v3-14-routes-fixtures-rounds-js-rounds-cache-k": "ae65717919ffb6e50",
-  "v3-15-routes-fixtures-js-ensureadmin-no-op": "a5754380791db5c11"
+  "v3-15-routes-fixtures-js-ensureadmin-no-op": "a5754380791db5c11",
+  "v3-16-routes-notifications-js-team-subscriptio": "a54524afa5567d3bc",
+  "v3-17-routes-own-auth-js-clientkey-uncondition": "aa148f6da73730638",
+  "v3-18-routes-public-proxies-anonymous-api-foot": "ac81ec22e99a77f7f",
+  "v3-19-routes-social-js-anthropic-generation-an": "a86a93b604abc208e",
+  "v3-20-routes-social-js-router-unauthenticated": "a783cfee21e58353b",
+  "v3-21-routes-tennis-js-tournament-proxy-anonym": "ac4966a18b017b871",
+  "v3-22-routes-trophies-js-unbounded-players-coa": "aee026dec9c9df78e",
+  "v3-23-server-js-routes-fixtures-rounds-js-admi": "abacbf1c54b29d885",
+  "v3-24-server-js-app-use-cloudflare-missing-req": "a553a20cbb83f2313",
+  "v3-25-services-reel-js-generatevoiceover-unbou": "a939f0a4d06f6cd7f",
+  "v3-26-services-reel-js-resolveslideimages-unbo": "a4ccccfbf02144454",
+  "v3-27-services-reel-js-resolveslideimages-unre": "a28418b57c315fca8",
+  "v3-28-services-youtube-js-match-videos-refresh": "a8292df953e4698a4",
+  "v3-29-sql-wiki-migration-03-copy-tables-sh-pg": "aae9b9a7832e755fc",
+  "v3-30-onde-server-services-campaigns-js-execut": "aab094923dc7aeac1"
 }

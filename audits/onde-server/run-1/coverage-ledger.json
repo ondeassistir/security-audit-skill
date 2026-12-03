@@ -142,6 +142,34 @@
         "method": "source",
         "result": ".dockerignore excludes .git, .env and .env.*. Recon found only placeholders in the tree, and COPY . . adds no secret. Neither the main image nor the reel-encoder image sets USER, so node, Python and ffmpeg run as root inside the container. No privileged mode, host mount or socket is declared in the repo. Running as root is hardening with no reachable crossing that the source shows. render.yaml is legacy and was not treated as active.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-09-reel-encoder-server-js-authorised-token",
+        "reviewed_paths": [
+          "reel-encoder/README.md",
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent verification of reel-encoder/server.js:authorised:token-fail-open",
+        "method": "source",
+        "result": "needs_validation: Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment is a deployment setting not present in the repository; with a non-empty token the /compose path returns 401 to callers without the secret.; Whether https://api.ondeassistir.tv/reel-encoder (or another externally reachable address) actually routes to the reel-encoder container in production is an owner-observed proxy/domain fact; the README states it but no proxy configuration is committed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-09-reel-encoder-server-js-authorised-token",
+        "reviewed_paths": [
+          "reel-encoder/README.md",
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for reel-encoder/server.js:authorised:token-fail-open",
+        "method": "local",
+        "result": "needs_validation: Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment is a deployment setting not present in the repository; with a non-empty token the /compose path returns 401 to callers without the secret.; Whether https://api.ondeassistir.tv/reel-encoder (or another externally reachable address) actually routes to the reel-encoder container in production is an owner-observed proxy/domain fact; the README states it but no proxy configuration is committed.",
+        "artifact": "agents/v3-09-reel-encoder-server-js-authorised-token/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -156,7 +184,14 @@
         "reel-encoder/server.js:230 compares the token with ===, which is not constant-time; use crypto.timingSafeEqual on equal-length buffers.",
         "reel-encoder/server.js:164-184 checks busy before buffering up to 64 MiB and sets it only after parsing. Concurrent authorised requests can all pass the check and run several ffmpeg encodes at once, against the one-at-a-time design. Set busy before readBody.",
         "services/reel-compose.js:563 should run apiFootballId through sanitiseReelKey (or a strict numeric check) as the multi path does at line 663. Keys from the token holder would then also stay inside social-media/reels/."
-      ]
+      ],
+      "phase3": {
+        "reel-encoder/server.js:authorised:token-fail-open": {
+          "verifier": "v3-09-reel-encoder-server-js-authorised-token",
+          "decision": "needs_validation",
+          "record_fingerprint": "reel-encoder/server.js:authorised:token-fail-open"
+        }
+      }
     }
   },
   {
@@ -1271,10 +1306,12 @@
     "status": "candidate",
     "agent_id": "h07-own-auth",
     "reviewed_paths": [
+      "docs/own-auth.md",
       "middleware/auth.js",
       "middleware/ops-admin.js",
       "routes/own-auth.js",
       "services/own-auth.js",
+      "sources/onde-futebol-admin/src/App.jsx",
       "sql/own-auth/01_own_auth.sql",
       "sql/own-auth/02_discord_and_supabase_sessions.sql"
     ],
@@ -1366,6 +1403,36 @@
         "method": "local",
         "result": "confirmed: agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt. V1: the attacker's Discord sign-in created user e3171314-... with email victim@example.test and email_confirmed_at NULL. V2: the victim's Google sign-in returned the same user id (same as attacker: true), which now has identities discord:910000000000000001 and google:g-victim-9. email_confirmed_at is still NULL after the link. V3: the attacker's next Discord sign-in returned the same user. The attacker's GET /auth/user listed [discord mallory#0, google g-victim-9 'Victim Person'], and the victim's and attacker's access tokens carry the same sub. Controls: a verified->verified link joins the same user (intended). An unverified newcomer for an existing email is refused (database_error), not linked. With the lookup requiring email_confirmed_at and the unverified email not stored, attacker and victim got separate user ids.",
         "artifact": "agents/v3-06-own-auth-onde-auth-sign-in-email-link-to/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-08-own-auth-signout-supabase-refresh-token",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent verification of own-auth/signOut/supabase-refresh-token-not-revoked",
+        "method": "source",
+        "result": "needs_validation: Whether the shipped Android app or the website (client code that is not in this repository) ever calls onde-server POST /auth/logout while still holding a Supabase Auth refresh token, instead of Supabase's own /auth/v1/logout or first refreshing through onde's /auth/refresh. The only in-repo clients (the admin panels) use supabase.auth.signOut(), which does not reach this path. Without such a client call, no user's sign-out is actually left incomplete.; Whether Supabase Auth (GoTrue) /logout is still deployed. If it has been removed, as docs/own-auth.md plans, then onde's /auth/logout is the only sign-out endpoint available for a not-yet-migrated Supabase token. This is a deployment fact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-08-own-auth-signout-supabase-refresh-token",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent local reproduction for own-auth/signOut/supabase-refresh-token-not-revoked",
+        "method": "local",
+        "result": "needs_validation: Whether the shipped Android app or the website (client code that is not in this repository) ever calls onde-server POST /auth/logout while still holding a Supabase Auth refresh token, instead of Supabase's own /auth/v1/logout or first refreshing through onde's /auth/refresh. The only in-repo clients (the admin panels) use supabase.auth.signOut(), which does not reach this path. Without such a client call, no user's sign-out is actually left incomplete.; Whether Supabase Auth (GoTrue) /logout is still deployed. If it has been removed, as docs/own-auth.md plans, then onde's /auth/logout is the only sign-out endpoint available for a not-yet-migrated Supabase token. This is a deployment fact.",
+        "artifact": "agents/v3-08-own-auth-signout-supabase-refresh-token/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1393,6 +1460,11 @@
           "verifier": "v3-06-own-auth-onde-auth-sign-in-email-link-to",
           "decision": "confirmed",
           "record_fingerprint": "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account"
+        },
+        "own-auth/signOut/supabase-refresh-token-not-revoked": {
+          "verifier": "v3-08-own-auth-signout-supabase-refresh-token",
+          "decision": "needs_validation",
+          "record_fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked"
         }
       }
     }

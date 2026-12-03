@@ -1,0 +1,20 @@
+schema true
+load 01 true 
+load 02 true 
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+
+=== 1. POST /auth/logout with a live Supabase refresh token ===
+logout status 204 body null
+auth.refresh_tokens.revoked after logout: f
+onde_auth_sessions rows for user after logout: 0
+
+=== 2. POST /auth/refresh with the same token after logout ===
+refresh status 200 | user.id matches seeded user: true | access_token issued: true | new refresh_token issued: true | onde session expires in days: 180
+auth.refresh_tokens.revoked after refresh: t
+
+=== 3. Control: logout with the onde-server refresh token just issued ===
+logout status 204 | onde session revoked: t
+refresh after onde logout -> 401 {"error":"invalid_refresh_token"}
