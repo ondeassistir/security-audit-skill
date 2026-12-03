@@ -1,0 +1,30 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎙 Reel narration (2002): Narracao escolhida pelo chamador. Narracao escolhida pelo chamador. Narracao escolhida pelo ch ...[truncated 51025]
+🎬 Generating reel for H2002 x A2002 (2002)...
+  🖼  vertical image ready (r2) [0.0s]
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+  📦 encoded remotely [0.1s]
+🎬 Reel ready: https://pub.example/social-media/reels/x.mp4 (0.0 MB, image from r2)
+RESULT {"path":"/api/social/generate-reel","voice_id":null,"script_chars":51000,"status":200,"video_url":"https://pub.example/social-media/reels/x.mp4","elevenlabs":[{"raw":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","native_request_url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","method":"POST","key":true,"chars":50999}],"encoder_posts":1}
+🎙 Reel narration (2002): Ola.
+🎬 Generating reel for H2002 x A2002 (2002)...
+  🖼  vertical image ready (r2) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Reel ready: https://pub.example/social-media/reels/x.mp4 (0.0 MB, image from r2)
+RESULT {"path":"/api/social/generate-reel","voice_id":"../../v1/sound-generation#","script_chars":4,"status":200,"video_url":"https://pub.example/social-media/reels/x.mp4","elevenlabs":[{"raw":"https://api.elevenlabs.io/v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128","native_request_url":"https://api.elevenlabs.io/v1/sound-generation#?output_format=mp3_44100_128","method":"POST","key":true,"chars":4}],"encoder_posts":1}
+🎙 Reel narration (2002): Ola.
+🎬 Generating reel for H2002 x A2002 (2002)...
+  🖼  vertical image ready (r2) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Reel ready: https://pub.example/social-media/reels/x.mp4 (0.0 MB, image from r2)
+RESULT {"path":"/api/social/generate-reel","voice_id":"abc?enable_logging=false#","script_chars":4,"status":200,"video_url":"https://pub.example/social-media/reels/x.mp4","elevenlabs":[{"raw":"https://api.elevenlabs.io/v1/text-to-speech/abc?enable_logging=false#?output_format=mp3_44100_128","native_request_url":"https://api.elevenlabs.io/v1/text-to-speech/abc?enable_logging=false#?output_format=mp3_44100_128","method":"POST","key":true,"chars":4}],"encoder_posts":1}
+🎙 Combined reel narration (set-b5d9aad750): Narracao escolhida pelo chamador. Narracao escolhida pelo chamador. Narraca ...[truncated 51044]
+🎬 Generating combined reel "set-b5d9aad750" from 2 slide(s)...
+  🖼  2 slide(s) ready (r2) [0.0s]
+  📦 encoded remotely [0.0s]
+🎬 Combined reel ready: https://pub.example/social-media/reels/x.mp4 (10s, 0.0 MB, images from r2)
+RESULT {"path":"/api/social/generate-reel-multi","voice_id":"../../v1/sound-generation#","script_chars":51000,"status":200,"video_url":"https://pub.example/social-media/reels/x.mp4","elevenlabs":[{"raw":"https://api.elevenlabs.io/v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128","native_request_url":"https://api.elevenlabs.io/v1/sound-generation#?output_format=mp3_44100_128","method":"POST","key":true,"chars":50999}],"encoder_posts":1}

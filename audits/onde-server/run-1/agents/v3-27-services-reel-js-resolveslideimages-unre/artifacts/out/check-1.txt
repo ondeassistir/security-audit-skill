@@ -1,0 +1,20 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎬 Generating combined reel "v327-probe" from 1 slide(s)...
+Combined reel generation error: Error: slide 1: could not fetch http://10.0.0.7:2375/version (HTTP 404)
+    at resolveSlideImages (file:///home/user/onde-server/services/reel.js:248:15)
+    at async file:///home/user/onde-server/services/reel.js:669:24
+A status 500 {"error":"Failed to generate combined reel: slide 1: could not fetch http://10.0.0.7:2375/version (HTTP 404)"}
+A fetches ["GET http://10.0.0.7:2375/version redirect=default(follow)"]
+🎬 Generating combined reel "day-2026-12-05" from 1 slide(s)...
+  🖼  1 slide(s) ready (url) [0.0s]
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+  📦 encoded remotely [0.1s]
+🎬 Combined reel ready: https://pub-dummy.r2.dev/social-media/reels/multi/x.mp4 (undefineds, 0.0 MB, images from undefined)
+B status 200 {"video_url":"https://pub-dummy.r2.dev/social-media/reels/multi/x.mp4","thumbnail_url":"https://pub-dummy.r2.dev/social-media/reels/multi/x.jpg","size":1,"slug":"day-2026-12-05","voice_script":null,"matches":[]}
+B fetches ["GET http://127.0.0.1:5001/health redirect=default(follow)","POST http://reel-encoder.invalid/compose redirect=default(follow)"]
+B encoder_forms [{"key":"day-2026-12-05","slideCount":"1","image0":"INTERNAL-SECRET-IMAGE-BYTES-v327","image0_type":"image/jpeg"}]
+B image0 equals fetched marker true

@@ -1,0 +1,562 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+
+🔍 Fetching videos for match 555
+   Regions: BR
+   Strict mode: false
+RESULT {"label":"control-cache-hit-no-refresh","url":"/match-videos/555?league=39&season=2024","status":200,"cached":true,"search_calls":0,"videos_calls":0,"distinct_channels":0,"distinct_queries":0,"all_have_server_key":false,"auth_headers_sent":false,"upsert_regions":[]}
+
+🔍 Fetching videos for match 555
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta FC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta FC
+🔒 WHITELIST MODE: BR
+✅ 7 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+RESULT {"label":"refresh-true-with-fresh-cache-row","url":"/match-videos/555?league=39&season=2024&refresh=true","status":200,"cached":false,"quota_used_field":2828,"search_calls":28,"videos_calls":4,"distinct_channels":7,"distinct_queries":4,"all_have_server_key":true,"auth_headers_sent":false,"upsert_regions":["BR"]}
+
+🔍 Fetching videos for match 555
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta FC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta FC
+🔒 WHITELIST MODE: BR
+✅ 7 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+RESULT {"label":"videos-prefix-refresh","url":"/videos/match-videos/555?league=39&season=2024&refresh=true","status":200,"cached":false,"quota_used_field":5656,"search_calls":28,"videos_calls":4,"distinct_channels":7,"distinct_queries":4,"all_have_server_key":true,"auth_headers_sent":false,"upsert_regions":["BR"]}
+
+🔍 Fetching videos for match 555
+   Regions: BR, US, UK, ES, IT, DE, FR, GLOBAL
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta FC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta FC
+🔒 WHITELIST MODE: BR, US, UK, ES, IT, DE, FR, GLOBAL
+✅ 20 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+RESULT {"label":"all-regions-results","url":"/match-videos/555?league=39&season=2024&refresh=true&region=BR,US,UK,ES,IT,DE,FR,GLOBAL","status":200,"cached":false,"quota_used_field":13696,"search_calls":80,"videos_calls":4,"distinct_channels":20,"distinct_queries":4,"all_have_server_key":true,"auth_headers_sent":false,"upsert_regions":["BR,US,UK,ES,IT,DE,FR,GLOBAL"]}
+
+🔍 Fetching videos for match 555
+   Regions: BR, US, UK, ES, IT, DE, FR, GLOBAL
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta FC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta FC
+🔒 WHITELIST MODE: BR, US, UK, ES, IT, DE, FR, GLOBAL
+✅ 20 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta highlights"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta highlights"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta goals"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta goals"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta interview"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta interview"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta analysis"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta analysis"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+RESULT {"label":"all-regions-no-results","url":"/match-videos/555?league=39&season=2024&refresh=true&region=BR,US,UK,ES,IT,DE,FR,GLOBAL","status":200,"cached":false,"quota_used_field":53696,"search_calls":400,"videos_calls":0,"distinct_channels":20,"distinct_queries":14,"all_have_server_key":true,"auth_headers_sent":false,"upsert_regions":["BR,US,UK,ES,IT,DE,FR,GLOBAL"]}
+
+🔍 Fetching videos for match 555
+   Regions: BR, US, UK, ES, IT, DE, FR, GLOBAL
+   Strict mode: false
+RESULT {"label":"no-refresh-cache-hit-all","url":"/match-videos/555?league=39&season=2024&region=BR,US,UK,ES,IT,DE,FR,GLOBAL","status":200,"cached":true,"search_calls":0,"videos_calls":0,"distinct_channels":0,"distinct_queries":0,"all_have_server_key":false,"auth_headers_sent":false,"upsert_regions":[]}
+
+🔍 Fetching videos for match 555
+   Regions: BR, US, UK, ES, IT, DE, FR, GLOBAL, q1
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta FC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta FC
+🔒 WHITELIST MODE: BR, US, UK, ES, IT, DE, FR, GLOBAL, q1
+✅ 20 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+RESULT {"label":"no-refresh-novel-region-key","url":"/match-videos/555?league=39&season=2024&region=BR,US,UK,ES,IT,DE,FR,GLOBAL,q1","status":200,"cached":false,"quota_used_field":61736,"search_calls":80,"videos_calls":4,"distinct_channels":20,"distinct_queries":4,"all_have_server_key":true,"auth_headers_sent":false,"upsert_regions":["BR,US,UK,ES,IT,DE,FR,GLOBAL,q1"]}
+
+🔍 Fetching videos for match 555
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: false }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta FC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta FC
+🔒 WHITELIST MODE: BR
+✅ 7 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+RESULT {"label":"match-details-fallback","url":"/match-videos/555?league=1&season=x&refresh=true","status":200,"cached":false,"quota_used_field":64564,"search_calls":28,"videos_calls":4,"distinct_channels":7,"distinct_queries":4,"all_have_server_key":true,"auth_headers_sent":false,"upsert_regions":["BR"]}
+
+🔍 Fetching videos for match 999
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: false }
+RESULT {"label":"unknown-match","url":"/match-videos/999?league=39&season=2024&refresh=true","status":404,"search_calls":0,"videos_calls":0,"distinct_channels":0,"distinct_queries":0,"all_have_server_key":false,"auth_headers_sent":false,"upsert_regions":[]}

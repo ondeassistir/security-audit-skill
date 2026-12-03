@@ -1,0 +1,153 @@
+{
+  "decision": "confirmed",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+    "title": "Anonymous reel narration spends the operator's ElevenLabs credits on caller text of any length, and a raw voice_id lets the caller redirect the keyed request to other ElevenLabs API paths",
+    "description": "POST /api/social/generate-reel and POST /api/social/generate-reel-multi are mounted with no authentication (server.js:167; routes/social.js has no router-level middleware). Both take voice_script and voice_id from the request body. When voice_over is true and voice_script is not blank, the trimmed script is passed unchanged to generateVoiceOver. That function POSTs it to ElevenLabs text-to-speech with the operator's xi-api-key header. ElevenLabs bills text-to-speech per character, and the only bound on the script in source is the 15mb JSON body limit (server.js:90). voice_id is placed raw into the URL path by template interpolation. Fetch resolves the URL with the WHATWG parser, so '../' segments move the request to another path under api.elevenlabs.io, '?' adds caller-chosen query parameters, and a trailing '#' turns the code's own '?output_format=...' into a fragment that is never sent. The caller therefore sends a keyed POST with body {text, model_id, voice_settings} to an api.elevenlabs.io path of their choosing, for example /v1/sound-generation. The host cannot be changed. GET /api/social/reel-voices lists the account's voice ids to anonymous callers, so any of the account's voices, including custom ones, can be chosen. If ElevenLabs returns 200, the audio is sent to the encoder, muxed into the reel and uploaded to the public R2 bucket under social-media/reels/ (or social-media/reels/multi/), and the route returns the public video_url. When ElevenLabs refuses a request, its error detail, including quota messages, is echoed in the route's 500 response.",
+    "root_cause": "generateVoiceOver (services/reel.js:336-371) trusts both its text and requestedVoiceId arguments. It interpolates voiceId into `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=...` with no format check, no allowlist and no encodeURIComponent. The anonymous routes pass voice_script.trim() and voice_id straight from req.body (routes/social.js:704 and 729 for /generate-reel; 1162 and 1197 for /generate-reel-multi) with no length cap and no voice-id validation. No authentication guards the /api/social mount.",
+    "intended_behavior": "Only an authenticated admin can start a reel render that synthesizes narration. Narration text is capped to what fits the reel's runtime, for example a fixed character limit derived from the maximum clip length. voice_id must match ElevenLabs' id format and be one of the account's listed voices, and it is URL-encoded as a single path segment so it can only select a voice under /v1/text-to-speech/.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 659,
+        "scope": "POST /api/social/generate-reel",
+        "description": "Anonymous handler on the unguarded /api/social mount (server.js:167). It destructures voice_over, voice_script and voice_id from req.body. The only checks are api_football_id present and matching a matches row, duration between 3 and 60 seconds, and no reel currently in flight."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 704,
+        "scope": "POST /api/social/generate-reel",
+        "description": "voiceText = voice_script.trim(), with no length bound and no type check beyond optional-chained trim."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 729,
+        "scope": "POST /api/social/generate-reel",
+        "description": "voiceId: voice_id is passed unvalidated into generateReel."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 617,
+        "scope": "generateReel",
+        "description": "generateVoiceOver(voiceText.trim(), voicePath, voiceId) is called whenever the text is not blank."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 341,
+        "scope": "generateVoiceOver",
+        "description": "voiceId = requestedVoiceId || ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID, with no format check or allowlist."
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel.js",
+        "line": 345,
+        "scope": "generateVoiceOver",
+        "description": "Keyed POST to `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, with header xi-api-key = ELEVENLABS_API_KEY and the caller's full text in the JSON body. The WHATWG URL parsing used by fetch removes dot segments, and the fragment is not sent."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/reel.js",
+        "line": 345,
+        "description": "voiceId is interpolated into the URL path as raw template text, with no encodeURIComponent."
+      },
+      {
+        "file": "server.js",
+        "line": 167,
+        "description": "app.use('/api/social', socialRouter) is mounted with no auth middleware, unlike the Basic-Auth mounts nearby (for example server.js:161 and 169)."
+      },
+      {
+        "file": "server.js",
+        "line": 90,
+        "description": "The only size control on the script is express.json({ limit: '15mb' })."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 1162,
+        "description": "/generate-reel-multi takes voiceText = voice_script.trim() the same way, and passes voice_id unvalidated at line 1197 into generateMultiReel, which calls generateVoiceOver."
+      },
+      {
+        "file": "routes/social.js",
+        "line": 529,
+        "description": "GET /reel-voices returns listVoices() (voice id, name and preview_url for every voice in the account) to anonymous callers."
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 563,
+        "description": "The single-reel output is uploaded to social-media/reels/{apiFootballId}.mp4 in the public R2 bucket (multi reels go to social-media/reels/multi/{key}.mp4 at line 686). The route returns the resulting video_url."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 360,
+        "description": "ElevenLabs error detail, including quota messages, becomes the thrown message, which the route echoes in its 500 response."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: any internet client that can reach onde-server."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "ELEVENLABS_API_KEY is configured on onde-server, as the admin voice-over feature requires."
+      },
+      {
+        "kind": "data_state",
+        "description": "For /generate-reel, api_football_id must exist in matches. For /generate-reel-multi, every supplied api_football_id must exist, or only slide_urls are supplied. No other reel can be rendering at that moment: renders are single-flight, so a concurrent request gets 429."
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "ElevenLabs' own per-request character limit, per-key credit quota and per-endpoint request validation are outside the repository. They cap what one request can spend, and they decide whether a redirected path such as /v1/sound-generation accepts the {text, model_id, voice_settings} body. Each request ElevenLabs accepts spends operator credits on caller-chosen text."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Unauthenticated internet client sending JSON POSTs to /api/social/generate-reel or /api/social/generate-reel-multi with no headers.",
+      "payloads": [
+        "POST /api/social/generate-reel {\"api_football_id\":2002,\"audio_id\":\"\",\"duration\":10,\"voice_over\":true,\"voice_script\":\"<51,000 characters of caller text>\"}",
+        "POST /api/social/generate-reel {\"api_football_id\":2002,\"audio_id\":\"\",\"duration\":10,\"voice_over\":true,\"voice_script\":\"Ola.\",\"voice_id\":\"../../v1/sound-generation#\"}",
+        "POST /api/social/generate-reel {\"api_football_id\":2002,\"audio_id\":\"\",\"duration\":10,\"voice_over\":true,\"voice_script\":\"Ola.\",\"voice_id\":\"abc?enable_logging=false#\"}",
+        "POST /api/social/generate-reel-multi {\"api_football_ids\":[2002,2003],\"audio_id\":\"\",\"slide_duration\":3,\"voice_over\":true,\"voice_script\":\"<51,000 characters of caller text>\",\"voice_id\":\"../../v1/sound-generation#\"}"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network, read-only target), set dummy ELEVENLABS_API_KEY and ANTHROPIC_API_KEY and REEL_ENCODER_URL=http://127.0.0.1:9/compose. Shape the matches .single() and .in() results to return dummy rows 2002 and 2003, and stub fetch so ElevenLabs and the encoder answer 200.",
+        "Import the real server.js and dispatch each payload through globalThis.__expressApps[0].dispatch with empty headers.",
+        "For each ElevenLabs fetch, record the raw URL, the URL as normalized by Node's native WHATWG Request constructor (new Request(url).url), whether the operator xi-api-key header is attached, and the character length of the JSON text field. Count the encoder posts. The output is in agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt."
+      ],
+      "observed_result": "(agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt)\n\nPayload 1: status 200. One POST to https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128 carried the operator key and all 50,999 trimmed characters. One encoder post followed, and the public video_url was returned.\n\nPayload 2: status 200. The raw URL .../v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128 was normalized by native Request to https://api.elevenlabs.io/v1/sound-generation; the fragment is not sent. It was POSTed with the operator key and the caller's text.\n\nPayload 3: the effective request was /v1/text-to-speech/abc?enable_logging=false, with output_format pushed into the unsent fragment.\n\nPayload 4: /generate-reel-multi sent 50,999 characters with the operator key to the normalized /v1/sound-generation URL, and returned 200 with a video_url.\n\nWhat ElevenLabs actually does with these requests was not observed, because it is an external service."
+    },
+    "remediation": {
+      "strategy": "Require admin authentication for every reel, voice-listing and other paid route under /api/social. Cap narration length to what the reel can hold. Validate voice_id against a strict id format and the account's voice list, and URL-encode it as a single path segment. Do not echo raw ElevenLabs error details to callers.",
+      "code_changes": [
+        {
+          "file_name": "services/reel.js",
+          "fixed_code": "const MAX_NARRATION_CHARS = 1500;\nconst VOICE_ID_RE = /^[A-Za-z0-9]{16,40}$/;\nexport async function generateVoiceOver(text, outputPath, requestedVoiceId) {\n  const apiKey = process.env.ELEVENLABS_API_KEY;\n  if (!apiKey) throw new Error('ELEVENLABS_API_KEY not configured on the server');\n  if (typeof text !== 'string' || !text.trim() || text.length > MAX_NARRATION_CHARS) throw new Error('narration must be 1-1500 characters');\n  const voiceId = requestedVoiceId || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID;\n  if (typeof voiceId !== 'string' || !VOICE_ID_RE.test(voiceId)) throw new Error('invalid voice id');\n  if (requestedVoiceId && !(await listVoices()).some((v) => v.id === voiceId)) throw new Error('unknown voice id');\n  const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, { /* unchanged */ });\n  // ...\n}"
+        },
+        {
+          "file_name": "routes/social.js",
+          "fixed_code": "router.use(['/generate-reel', '/generate-reel-multi', '/reel-voices'], requireBasicAuth);\n// in both reel handlers, before any paid call:\nif (voice_script !== undefined && (typeof voice_script !== 'string' || voice_script.length > 1500)) {\n  return res.status(400).json({ error: 'voice_script must be a string of at most 1500 characters' });\n}\nif (voice_id !== undefined && (typeof voice_id !== 'string' || !/^[A-Za-z0-9]{16,40}$/.test(voice_id))) {\n  return res.status(400).json({ error: 'invalid voice_id' });\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "No credentials are needed. One JSON POST does it, and an anonymous route lists the voice ids. The only friction is a valid api_football_id and the single-flight lock."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Operator-paid ElevenLabs credits are spent on attacker-chosen text in the account's voices, up to ElevenLabs' own per-request limit and per-key quota. The keyed POST can be redirected to other api.elevenlabs.io paths, though whether those accept the fixed body is an ElevenLabs fact. The resulting narration is published at an operator-branded public R2 URL. Because rendering is single-flight, the admin reel feature is unavailable while abuse runs. The key is not disclosed, and the host cannot be changed."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The source trace is complete and every cited line was checked at commit e794c3a. An independent sandboxed dispatch through the real server.js recorded the keyed ElevenLabs requests on both routes, and Node's native Request constructor confirmed the dot-segment normalization. Only ElevenLabs' server-side behavior is unobserved, and it does not change the source defect."
+    }
+  }
+}

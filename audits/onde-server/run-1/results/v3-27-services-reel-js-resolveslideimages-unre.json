@@ -1,0 +1,147 @@
+{
+  "decision": "confirmed",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+    "title": "Anonymous SSRF through slide_urls in /api/social/generate-reel-multi, with fetched image bytes published to the public R2 bucket",
+    "description": "POST /api/social/generate-reel-multi reads slide_urls from the request body. Each URL goes unchanged to a server-side fetch() with no restriction on scheme, host, port, redirects or size. An anonymous caller can therefore make onde-server send GET requests to internal, loopback and link-local addresses. The route returns the error message to the caller, and that message contains the target URL and its HTTP status ('could not fetch <url> (HTTP n)'). This works as an internal status and endpoint oracle. A refused connection surfaces as a different fetch error, which also tells the caller whether a port is open. When the target answers 2xx, the bytes are written as a slide and sent as image0 to the reel encoder under the caller's grouping slug. The encoder is reel-encoder in production (or composeAndUploadMulti in-process). It runs ffmpeg on the slides and uploads social-media/reels/multi/<slug>.mp4 to the public R2 bucket. Without a cover frame, it also uploads the raw first slide verbatim as social-media/reels/multi/<slug>.jpg. Internal responses that ffmpeg can decode as images can thus be read back publicly. The same path lets any caller put attacker-hosted imagery into the official bucket under any sanitised slug, including canonical day slugs.",
+    "root_cause": "resolveSlideImages (services/reel.js:245-251) calls fetch(slide.url) directly. The route (routes/social.js:1111, 1152) passes caller slide_urls through with only an array check and a combined count check. No code restricts slide sources to the app's own R2_PUBLIC_BASE_URL summary objects, which the route and function comments describe as the intended source. The /api/social router is mounted with no authentication (server.js:167).",
+    "intended_behavior": "slide_urls should accept only https URLs under R2_PUBLIC_BASE_URL with the social-media/summary/ prefix, or the route should take summary slugs and resolve them server-side. Fetches should refuse redirects and cap the body size. Errors should not echo the upstream URL or status to the caller.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 1102,
+        "scope": "POST /generate-reel-multi",
+        "description": "Anonymous route handler. slide_urls and slug are destructured from req.body on lines 1103-1107. The router is mounted without middleware at server.js:167."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1111,
+        "scope": "POST /generate-reel-multi",
+        "description": "Any array is accepted as urls. The only check is the combined count against MAX_REEL_SLIDES (line 1115)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1152,
+        "scope": "POST /generate-reel-multi",
+        "description": "Each caller URL becomes a {url} slide unchanged."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1191,
+        "scope": "POST /generate-reel-multi",
+        "description": "The slides and the caller-derived grouping slug are passed to generateMultiReel."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 669,
+        "scope": "generateMultiReel",
+        "description": "resolveSlideImages is called with the caller slides."
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel.js",
+        "line": 246,
+        "scope": "resolveSlideImages",
+        "description": "fetch(slide.url) is sent to the caller-chosen destination with default options, so redirects are followed."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/reel.js",
+        "line": 248,
+        "description": "A non-2xx upstream puts the URL and HTTP status into the thrown error. The route sends it to the caller at routes/social.js:1213, which makes a status oracle."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 251,
+        "description": "The whole response body is buffered with arrayBuffer() with no size cap and written as the slide file."
+      },
+      {
+        "file": "services/reel.js",
+        "line": 558,
+        "description": "The slide bytes, sent as image0..N together with the caller key, are posted to the reel encoder. Without REEL_ENCODER_URL, line 697 composes and uploads in-process instead."
+      },
+      {
+        "file": "reel-encoder/server.js",
+        "line": 150,
+        "description": "The encoder passes the received slides and key to composeAndUploadMulti, which does the ffmpeg encode and the R2 writes."
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 686,
+        "description": "The video object key is social-media/reels/multi/<sanitised caller slug>.mp4 in the public bucket (sanitiseReelKey stops prefix escape but lets the caller choose any slug)."
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 689,
+        "description": "After a successful ffmpeg encode, slides[0] is uploaded verbatim as the public thumbnail with content type image/jpeg. Without a cover, slides[0] holds the raw fetched bytes."
+      },
+      {
+        "file": "server.js",
+        "line": 167,
+        "description": "/api/social is mounted with no authentication middleware."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None. The /api/social router has no auth middleware."
+      },
+      {
+        "kind": "data_state",
+        "description": "No reel render may be in flight, or the route returns 429."
+      },
+      {
+        "kind": "network_routing",
+        "description": "Which internal, loopback or link-local hosts the onde-server container can reach depends on the deployed Coolify network. The status oracle needs only the request to be sent. Public read-back also needs the target to return a 2xx body that ffmpeg decodes as an image, and the request must not use cover=true."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "The R2 write needs R2 credentials on the reel encoder (production, REEL_ENCODER_URL set) or on onde-server (in-process path). The bucket is served publicly at R2_PUBLIC_BASE_URL."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Unauthenticated internet client calling the public onde-server API.",
+      "payloads": [
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://10.0.0.7:2375/version\"],\"audio_id\":\"\",\"slug\":\"v327-probe\"}",
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://127.0.0.1:5001/health\"],\"audio_id\":\"\",\"slug\":\"day-2026-12-05\"}"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network, stubbed fetch and S3), run agents/v3-27-services-reel-js-resolveslideimages-unre/scratch/v327check1.mjs with TMPDIR set to the tmpfs and REEL_ENCODER_URL=http://reel-encoder.invalid/compose. It imports the real server.js and dispatches both payloads with empty headers.",
+        "The harness wraps fetch. It returns 404 for the internal host:port, returns marker bytes 'INTERNAL-SECRET-IMAGE-BYTES-v327' for the loopback URL, and records every fetch URL plus the encoder FormData (key, slideCount, image0 content). Output is in agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt.",
+        "The ffmpeg decode and the R2 PutObject on the encoder were not executed locally (no ffmpeg or encoder process in the sandbox). They are established from source at reel-encoder/server.js:150 and services/reel-compose.js:678-689."
+      ],
+      "observed_result": "Case A: one recorded GET to http://10.0.0.7:2375/version with the default redirect mode, sent anonymously. The route returned 500 {\"error\":\"Failed to generate combined reel: slide 1: could not fetch http://10.0.0.7:2375/version (HTTP 404)\"}. Case B: a recorded GET to http://127.0.0.1:5001/health, then a POST to the encoder. Its form had key='day-2026-12-05', slideCount='1', image0 of type image/jpeg whose content equalled the fetched marker bytes. The route returned 200 with slug 'day-2026-12-05' (agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt)."
+    },
+    "remediation": {
+      "strategy": "Allow slide sources only from this app's R2 public summary prefix, or accept summary slugs and build the URLs server-side. Refuse redirects, cap the body size, and return a generic error without the upstream URL or status. Separately, add authentication to /api/social (owned by the peer access-control unit).",
+      "code_changes": [
+        {
+          "file_name": "services/reel.js",
+          "fixed_code": "const SLIDE_PREFIX = `${R2_PUBLIC_BASE_URL}/social-media/summary/`;\nconst MAX_SLIDE_BYTES = 8 * 1024 * 1024;\nfunction assertAllowedSlideUrl(raw) {\n  let u; try { u = new URL(raw); } catch { throw new Error('invalid slide url'); }\n  if (u.protocol !== 'https:' || u.username || u.password || !u.href.startsWith(SLIDE_PREFIX)) {\n    throw new Error('slide urls must point at published summary pages');\n  }\n  return u.href;\n}\n// in resolveSlideImages:\nlet resp;\ntry { resp = await fetch(assertAllowedSlideUrl(slide.url), { redirect: 'error' }); }\ncatch { throw new Error(`slide ${index + 1}: could not be fetched`); }\nif (!resp.ok) throw new Error(`slide ${index + 1}: could not be fetched`);\nconst len = Number(resp.headers.get('content-length') || 0);\nif (len > MAX_SLIDE_BYTES) throw new Error('slide too large');\nconst buf = Buffer.from(await resp.arrayBuffer());\nif (buf.length > MAX_SLIDE_BYTES) throw new Error('slide too large');"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "One anonymous request with no prerequisites reaches the fetch. The route has no middleware and needs no knowledge beyond a URL."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "The server can be used to reach internal networks, and the error text gives a status and port oracle. Image-typed internal responses can be read back publicly. Arbitrary content can be placed in the official public bucket under any reel slug. Non-image internal responses are not returned to the caller, and the set of reachable internal services depends on the deployment."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Every trace line was checked against source at e794c3a. An independent sandboxed dispatch through the real routes and services showed the anonymous internal GET, the echoed upstream status, and the fetched bytes forwarded verbatim as image0 under the caller slug. The encoder-side ffmpeg decode and R2 upload come from source only, and internal host reachability depends on the deployment."
+    }
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "verdict": "confirmed",
+  "fingerprint": "routes/social.js:router:unauthenticated-mount-api-social",
+  "title": "/api/social/* has no authentication: anonymous callers overwrite public R2 summary cards and reels, and spend server-credentialed render, TTS, encoder and LLM work",
+  "description": "server.js mounts the social-media router at /api/social with no middleware. None of the router's handlers checks who is calling, and the router has no router.use guard either. Any client that can reach onde-server can call the admin dashboard's social-media back end. POST /generate-summary takes date, slug, title and subtitle from the request body. It sends the caller's headline and subtitle to the image-generator sidecar, then writes the rendered pages and manifest.json to social-media/summary/<slug-or-date>/ using the server's R2 credentials. That is the same dated key that GET /summary later reads for the dashboard's 'publish today's summary' flow, so an anonymous caller can replace that day's card. POST /generate-reel and /generate-reel-multi send caller-written narration to ElevenLabs with the server's API key. They then send the job to the reel encoder with the server's X-Reel-Token. The encoder runs the same services/reel-compose.js, which stores the result at social-media/reels/<api_football_id>.mp4 or social-media/reels/multi/<slug>.mp4. GET /reels lists those objects for publishing. The same open mount also exposes the Anthropic caption routes and the TikTok/YouTube publishers. The publishers attach the server's OAuth client secrets to any refresh token the caller sends. The sibling /image router reaches the same sidecar and requires Basic Auth.",
+  "root_cause": "server.js:167 runs app.use('/api/social', socialRouter) with no authentication middleware. routes/social.js has no router-level guard and no per-route authorization on any handler, including the POST routes that change state and use the R2 write credentials, the reel-encoder token, or the Anthropic, ElevenLabs, TikTok and Google keys. Comparable admin surfaces are gated: /image (server.js:169) and /admin/cloudflare (server.js:161) use requireBasicAuth, and /ops uses requireOpsAdmin.",
+  "intended_behavior": "Only authenticated admin-panel operators should be able to trigger social-media renders, write or overwrite objects in the public R2 bucket, drive the reel encoder, or spend the server's Anthropic, ElevenLabs, TikTok and Google credentials. Anonymous requests should get 401 before any of that work starts, as they do on /image/generate.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 167,
+      "scope": "app.use('/api/social', socialRouter)",
+      "description": "The router is mounted for every caller with no middleware. The only middleware registered before it is cors (line 59) and express.json (line 90), and neither authenticates. Compare line 169, where /image uses requireBasicAuth."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 897,
+      "scope": "router.post('/generate-summary')",
+      "description": "The handler has no auth check. date, slug, title, subtitle and format come straight from req.body (lines 898-901). The only gate is the R2-configuration check at line 914."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 935,
+      "scope": "groupingSlug({slug,date,seed})",
+      "description": "The caller's slug, or the date when no slug is given (lines 757-760), becomes the R2 grouping key. A plain date therefore targets the same dated object that GET /summary serves."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 940,
+      "scope": "generateSummaryImages({matches,format,title,subtitle,max_pages})",
+      "description": "The caller's title and subtitle go to the sidecar renderer through services/image-generator.js:250 (postToFlask '/generate-summary')."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 958,
+      "scope": "uploadToR2(`${SUMMARY_KEY_PREFIX}${setSlug}/${filename}`)",
+      "description": "Each rendered page is written to social-media/summary/<slug>/{feed,vertical}-N.jpg. The manifest is written at line 978."
+    },
+    {
+      "kind": "sink",
+      "file": "services/reel-compose.js",
+      "line": 497,
+      "scope": "uploadToR2 -> r2Client.send(new PutObjectCommand)",
+      "description": "PutObject runs with the server's R2 access key against the configured public bucket and replaces any object already at that key."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "server.js",
+      "line": 167,
+      "description": "app.use('/api/social', socialRouter) has no auth middleware."
+    },
+    {
+      "file": "server.js",
+      "line": 169,
+      "description": "app.use('/image', requireBasicAuth, imagesRouter): the sibling sidecar-render path requires Basic Auth."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 413,
+      "description": "The comment 'Unlike POST /image/generate (basic auth, ...)' shows the authors knew the parallel path is gated. Lines 607-609 make the same point."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 1008,
+      "description": "GET /summary reads social-media/summary/<slug>/manifest.json from public R2 for the dashboard's publish-today flow (comment at lines 1001-1006). An anonymously overwritten manifest and card become the content offered for publishing."
+    },
+    {
+      "file": "routes/social.js",
+      "line": 703,
+      "description": "generate-reel uses voice_script from the anonymous request body as the narration text (lines 703-704)."
+    },
+    {
+      "file": "services/reel.js",
+      "line": 394,
+      "description": "postToEncoder adds the server's REEL_ENCODER_TOKEN as X-Reel-Token to jobs built from anonymous input."
+    },
+    {
+      "file": "services/reel-compose.js",
+      "line": 563,
+      "description": "The reel is stored at the fixed key social-media/reels/<apiFootballId>.mp4, or social-media/reels/multi/<slug>.mp4 at line 686. The remote encoder runs the same reel-compose.js (reel-encoder/server.js:61), so regenerating a reel replaces the library copy that GET /reels (social.js:1350) lists."
+    },
+    {
+      "file": "services/short-video.js",
+      "line": 133,
+      "description": "The TikTok refresh exchange sends TIKTOK_CLIENT_SECRET with the refresh_token the caller supplies. This is reachable anonymously through /api/social/tiktok-reel (social.js:1306)."
+    },
+    {
+      "file": "middleware/ops-admin.js",
+      "line": 5,
+      "description": "A source comment says the Basic Auth credentials ship inside the admin's JavaScript. The stronger operator control, requireOpsAdmin (JWT plus admin_users), already exists and is the better gate for these routes."
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "authentication_level",
+      "description": "None. The caller sends no credentials."
+    },
+    {
+      "kind": "network_routing",
+      "description": "The attacker's network can reach onde-server's /api/social path. The Dockerfile exposes the Express port (3000), and the admin panel calls these routes directly."
+    },
+    {
+      "kind": "system_configuration",
+      "description": "The summary overwrite needs R2 credentials configured on onde-server; without them generate-summary returns 503 before rendering. The reel overwrite needs REEL_ENCODER_URL and REEL_ENCODER_TOKEN (or in-process ffmpeg plus R2), and narration needs ELEVENLABS_API_KEY."
+    },
+    {
+      "kind": "environmental_dependency",
+      "description": "The image-generator sidecar must be running so renders succeed. Matches must exist for the chosen date or IDs."
+    },
+    {
+      "kind": "user_interaction",
+      "description": "An admin has to publish the tampered asset from the dashboard before it reaches the brand's social accounts. The public R2 overwrite itself needs no interaction."
+    }
+  ],
+  "execution": {
+    "attacker_perspective": "Unauthenticated client with no credentials, calling onde-server's /api/social routes directly.",
+    "payloads": [
+      "POST /image/generate {\"match_data\":{...},\"format\":\"feed\"} (no headers; control)",
+      "POST /image/generate with Authorization: Basic eDp5 (wrong credentials; control)",
+      "POST /api/social/generate-summary {\"date\":\"2026-12-04\",\"title\":\"V3 DUMMY TITLE\",\"subtitle\":\"v3 dummy sub\",\"format\":\"both\"} (no headers)",
+      "POST /api/social/generate-reel {\"api_football_id\":202,\"audio_id\":\"\",\"duration\":8,\"voice_over\":true,\"voice_script\":\"v3 dummy narration\"} (no headers)"
+    ],
+    "instructions": [
+      "The independent harness scratch/v3-social.mjs sets only dummy env values: HTTP_USER/PASS, R2_*, ELEVENLABS_API_KEY, REEL_ENCODER_URL=http://127.0.0.1:9/compose, REEL_ENCODER_TOKEN, a nonexistent PYTHON_BIN and TMPDIR=cwd. It shapes the stubbed Supabase rows to one dummy match (api_football_id 202) and stubs the sidecar and encoder responses.",
+      "It imports the real server.js, starts the sidecar stand-in, and dispatches each payload through globalThis.__expressApps[0].dispatch with an empty headers object, except the wrong-Basic control.",
+      "Run: tools/sandbox.sh v3-20-routes-social-js-router-unauthenticated v3-social.mjs check-1. Controls: no network, read-only target, uid 65534, allowlisted env, prlimit CPU 60s / AS 2 GiB, 90s timeout. Output: agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt. It agrees with the hunter's agents/h01-social-access/artifacts/out/check-1.txt."
+    ],
+    "observed_result": "agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt shows the following. /image/generate returned 401 'Authentication required.' with no credentials and 401 'Authentication failed.' with wrong Basic credentials, with no outbound calls either time. Anonymous POST /api/social/generate-summary with only a date returned 200 with slug '2026-12-04'. It sent the sidecar a body with title 'V3 DUMMY TITLE' and subtitle 'v3 dummy sub', then recorded S3 PutObjectCommand to Bucket=v3-bucket for Key=social-media/summary/2026-12-04/feed-1.jpg, vertical-1.jpg and manifest.json. Anonymous POST /api/social/generate-reel returned 200. It first POSTed to api.elevenlabs.io/v1/text-to-speech/... with the server's xi-api-key header and text 'v3 dummy narration', then POSTed to the encoder http://127.0.0.1:9/compose with the server's X-Reel-Token header and apiFootballId=202. The encoder-side R2 write of social-media/reels/202.mp4 happens in the separate encoder process. Locally it is source-traced (reel-compose.js:563), not observed."
+  },
+  "remediation": {
+    "strategy": "Gate the whole social router at the mount point, and fix the root cause by authorizing per operator rather than with the shared Basic credential. Prefer requireOpsAdmin (bearer token plus an admin_users row), because middleware/ops-admin.js says the Basic credentials ship in the admin panel's JavaScript. Apply requireBasicAuth at minimum so the routes match /image right away. If GET /template-backgrounds/:filename must stay public for the canvas editor, carve out only that read-only route explicitly. Regression test: dispatch every /api/social route with no Authorization header, assert 401, and assert zero s3, fetch and anthropic entries in globalThis.__calls.",
+    "code_changes": [
+      {
+        "file_name": "server.js",
+        "fixed_code": "import { requireOpsAdmin } from './middleware/ops-admin.js';\n// ...\napp.use('/api/social', requireOpsAdmin, socialRouter); // operator-only: R2 writes, encoder token, paid API keys"
+      }
+    ]
+  },
+  "severity": {
+    "likelihood": {
+      "score": "high",
+      "reason": "No credential or precondition is needed beyond reaching the server. The routes and their request bodies are documented in the source and called by the admin panel's client code."
+    },
+    "impact": {
+      "score": "medium",
+      "reason": "An anonymous caller can overwrite operator-owned public R2 objects with headlines and narration they choose: the dated summary cards and their manifests, and the reel MP4s in the publishing library. They can also spend the server-credentialed encoder, TTS and LLM quota. Getting content onto the brand's social accounts still needs an admin to publish the tampered asset. No user data or server secret is disclosed."
+    },
+    "overall_severity": "medium"
+  },
+  "confidence": {
+    "score": "high",
+    "reason": "There is a complete source trace from the unguarded mount to PutObject. An independent sandboxed run of the real route code reproduced the anonymous R2 writes to the dated summary key and the credentialed ElevenLabs and encoder calls. In the same run, the Basic-Auth sibling rejected both anonymous and wrong-credential requests."
+  }
+}

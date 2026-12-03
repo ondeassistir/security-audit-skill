@@ -1,0 +1,10 @@
+Firebase Admin initialized
+validateContent: REJECTED -> Title is too long (max 120 characters)
+[push] ▶ campaign #9001 → all devices
+[push] ✔ campaign #9001: 1/3 delivered, 0 failed, 0 dead tokens removed
+executeCampaign result: {"recipients":3,"success":1,"failure":0,"removed":0,"errorCodes":{},"payloadError":null,"logId":1}
+audience rpc args: [{"p_audience":{"mode":"all"},"p_after":"","p_limit":1000}]
+fcm sends: 1
+fcm method: sendEachForMulticast tokens: ["dummy-token-a","dummy-token-b","dummy-token-c"]
+fcm data.title length: 150 | link: intent://dummy#Intent;end | url: intent://dummy#Intent;end | imageUrl: http://127.0.0.1/dummy.png
+final campaign status patch: "sent"

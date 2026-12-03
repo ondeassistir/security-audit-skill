@@ -1,0 +1,43 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+[image-generator] spawning /nonexistent/v3-no-python app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] failed to spawn python process: spawn /nonexistent/v3-no-python ENOENT
+[image-generator] ready on http://127.0.0.1:5001
+
+### 1 control: /image/generate anonymous
+POST /image/generate request_headers={}
+status: 401
+body: "Authentication required."
+calls: []
+fetch: []
+
+### 2 control: /image/generate wrong Basic
+POST /image/generate request_headers={"authorization":"Basic eDp5"}
+status: 401
+body: "Authentication failed."
+calls: []
+fetch: []
+🗓  Summary "2026-12-04": 1 match(es) → 1 feed + 1 vertical page(s)
+
+### 3 anonymous generate-summary, date only (default dated key)
+POST /api/social/generate-summary request_headers={}
+status: 200
+body: {"slug":"2026-12-04","match_count":1,"matches":[{"api_football_id":202,"league_id":2,"league":"V3 League","home_team":"V3 Home","away_team":"V3 Away","kickoff":"2026-12-04T20:00:00Z","match_status":"NS"}],"pages":{"feed":["https://r2.v3.invalid/social-media/summary/2026-12-04/feed-1.jpg?v=1796308422372"],"vertical":["https://r2.v3.invalid/social-media/summary/2026-12-04/vertical-1.jpg?v=1796308422372"]},"manifest_url":"https://r2.v3.invalid/social-media/summary/2026-12-04/manifest.json"}
+calls: [{"kind":"fetch","url":"http://127.0.0.1:5001/generate-summary","method":"POST"},{"s3":"PutObjectCommand","Bucket":"v3-bucket","Key":"social-media/summary/2026-12-04/feed-1.jpg"},{"s3":"PutObjectCommand","Bucket":"v3-bucket","Key":"social-media/summary/2026-12-04/vertical-1.jpg"},{"s3":"PutObjectCommand","Bucket":"v3-bucket","Key":"social-media/summary/2026-12-04/manifest.json"}]
+fetch: [{"url":"http://127.0.0.1:5001/generate-summary","headers":{"content-type":"application/json"},"title":"V3 DUMMY TITLE","subtitle":"v3 dummy sub"}]
+🎙 Reel narration (202): v3 dummy narration
+🎬 Generating reel for V3 Home x V3 Away (202)...
+  🖼  vertical image ready (r2) [0.0s]
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+  📦 encoded remotely [0.1s]
+🎬 Reel ready: https://r2.v3.invalid/social-media/reels/202.mp4?v=2 (0.0 MB, image from undefined)
+
+### 4 anonymous generate-reel with caller narration
+POST /api/social/generate-reel request_headers={}
+status: 200
+body: {"video_url":"https://r2.v3.invalid/social-media/reels/202.mp4?v=2","size":1,"duration":8,"voice_script":"v3 dummy narration"}
+calls: [{"kind":"fetch","url":"https://r2.v3.invalid/social-media/202_vertical.jpg","method":"HEAD"},{"kind":"fetch","url":"https://r2.v3.invalid/social-media/202_vertical.jpg","method":"GET"},{"kind":"fetch","url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","method":"POST"},{"kind":"fetch","url":"http://127.0.0.1:9/compose","method":"POST"}]
+fetch: [{"url":"https://r2.v3.invalid/social-media/202_vertical.jpg"},{"url":"https://r2.v3.invalid/social-media/202_vertical.jpg"},{"url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB","headers":{"xi-api-key":"<v3-eleven>","Content-Type":"application/json"},"text":"v3 dummy narration"},{"url":"http://127.0.0.1:9/compose","headers":{"X-Reel-Token":"<v3-enc-token>"},"form_apiFootballId":"202"}]

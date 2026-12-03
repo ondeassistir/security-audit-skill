@@ -1,0 +1,31 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+== GET /admin/cloudflare/images (no Authorization header)
+status 401 body "Authentication required."
+calls []
+== GET /admin/standings/cache (no Authorization header)
+status 200 body {"results":1,"cache":[{"league_id":39,"season":2024,"updated_at":"2024-01-01T00:00:00Z","size_kb":0}]}
+calls [{"kind":"supabase","table":"standings_cache","chain":[{"m":"select","args":["league_id,season,updated_at,payload"]}]}]
+== DELETE /admin/standings/purge/all (no Authorization header)
+status 200 body {"purged_all":true}
+calls [{"kind":"supabase","table":"standings_cache","chain":[{"m":"delete","args":[]},{"m":"neq","args":["league_id",-1]}]}]
+== DELETE /admin/standings/purge?league=39&season=2024 (no Authorization header)
+status 200 body {"purged":true,"league":"39","season":"2024"}
+calls [{"kind":"supabase","table":"standings_cache","chain":[{"m":"delete","args":[]},{"m":"eq","args":["league_id","39"]},{"m":"eq","args":["season","2024"]}]}]
+== POST /admin/standings/refresh (no Authorization header)
+status 200 body {"refreshed":true,"data":{"get":"stub","response":[]}}
+calls [{"kind":"fetch","url":"https://v3.football.api-sports.io/standings?league=39&season=2024","method":"GET"},{"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"39","season":"2024","payload":{"get":"stub","response":[]},"updated_at":"2026-12-03T14:34:51.649Z"}]}]}]
+== GET /fixtures-rounds/admin/cache (no Authorization header)
+status 200 body {"results":1,"cache":[{"league_id":39,"season":2024,"updated_at":"2024-01-01T00:00:00Z","size_kb":0}]}
+calls [{"kind":"supabase","table":"rounds_cache","chain":[{"m":"select","args":["league_id,season,updated_at,payload"]}]}]
+== DELETE /fixtures-rounds/admin/purge/all (no Authorization header)
+status 200 body {"purged_all":true}
+calls [{"kind":"supabase","table":"rounds_cache","chain":[{"m":"delete","args":[]},{"m":"neq","args":["league_id",-1]}]}]
+== DELETE /fixtures-rounds/admin/purge?league=39&season=2024 (no Authorization header)
+status 200 body {"purged":true,"league":"39","season":"2024"}
+calls [{"kind":"supabase","table":"rounds_cache","chain":[{"m":"delete","args":[]},{"m":"eq","args":["league_id","39"]},{"m":"eq","args":["season","2024"]}]}]
+== GET /standings?league=39&season=2024&ttl=0 (no Authorization header)
+status 200 body {"get":"stub","response":[]}
+calls [{"kind":"fetch","url":"https://v3.football.api-sports.io/standings?league=39&season=2024","method":"GET"},{"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"39","season":"2024","payload":{"get":"stub","response":[]},"updated_at":"2026-12-03T14:34:51.649Z"}]}]}]

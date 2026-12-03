@@ -1,0 +1,144 @@
+{
+  "verdict": "confirmed",
+  "fingerprint": "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+  "title": "Anonymous callers can list and purge the standings and rounds caches through unauthenticated admin routes",
+  "description": "The standings admin router is mounted at /admin/standings in server.js with no middleware. The original service required basicAuth on this mount. The fixtures-rounds admin router is nested at /admin inside the public /fixtures-rounds router, which is also mounted with no middleware. That nesting was already unauthenticated in the original service. As a result, an anonymous caller can:\n- list the inventory of standings_cache and rounds_cache\n- delete every row of either table through the service-role Supabase client (DELETE .../purge/all)\n- delete chosen league/season rows\n- trigger POST /admin/standings/refresh, which forces an API-Football fetch and a standings_cache upsert\nThe refresh adds no new capability, because the public GET /standings?ttl=0 and GET /fixtures-rounds?ttl=0 already force a fresh upstream fetch and upsert anonymously. The new capability is the unauthenticated deletion and listing of cache rows. Both tables are caches that API-Football refills on the next miss. The impact is lost cache state, extra upstream quota use and added latency, not durable data loss or disclosure of sensitive data.",
+  "root_cause": "server.js:151 mounts standingsAdminRouter as app.use('/admin/standings', standingsAdminRouter) without requireBasicAuth (defined at middleware/auth.js:104). The same file applies requireBasicAuth to /admin/cloudflare at server.js:161. routes/fixtures-rounds.js:124 attaches adminRouter under the public router, and server.js:148 mounts that router with no middleware. No handler on either admin path checks identity or authorization before it runs service-role deletes on standings_cache or rounds_cache.",
+  "intended_behavior": "Cache-management routes are admin operations and should require the admin tier (requireBasicAuth), as the original service did for /admin/standings at sources/onde-futebol/server.js:392. Anonymous requests should get 401 before any service-role delete, listing, upsert or forced upstream fetch.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 151,
+      "scope": "app.use('/admin/standings', standingsAdminRouter)",
+      "description": "Anonymous internet requests to /admin/standings/* reach the admin router. No auth middleware runs, unlike the requireBasicAuth mount for /admin/cloudflare at server.js:161."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/standings.js",
+      "line": 206,
+      "scope": "adminRouter.delete('/purge/all')",
+      "description": "The handler runs with no identity or authorization check and clears the in-memory standings cache."
+    },
+    {
+      "kind": "sink",
+      "file": "routes/standings.js",
+      "line": 208,
+      "scope": "adminRouter.delete('/purge/all')",
+      "description": "supabase.from('standings_cache').delete().neq('league_id', -1) deletes every row through the service-role client (db.js:6-10) for an anonymous caller."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "server.js",
+      "line": 151,
+      "description": "app.use('/admin/standings', standingsAdminRouter); with no middleware."
+    },
+    {
+      "file": "server.js",
+      "line": 161,
+      "description": "The same app applies requireBasicAuth to /admin/cloudflare, so the admin-tier control exists but is missing from /admin/standings."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 104,
+      "description": "requireBasicAuth is the admin-tier control. In the local check it returned 401 for an anonymous /admin/cloudflare request."
+    },
+    {
+      "file": "sources/onde-futebol/server.js",
+      "line": 392,
+      "description": "Baseline: app.use('/admin/standings', basicAuth, standingsAdminRouter). The standings admin routes were protected before consolidation."
+    },
+    {
+      "file": "routes/standings.js",
+      "line": 202,
+      "description": "DELETE /admin/standings/purge runs a service-role delete of standings_cache rows for the league and season the caller names."
+    },
+    {
+      "file": "routes/standings.js",
+      "line": 213,
+      "description": "GET /admin/standings/cache returns the standings_cache inventory (league_id, season, updated_at, size_kb)."
+    },
+    {
+      "file": "routes/standings.js",
+      "line": 185,
+      "description": "POST /admin/standings/refresh forces an API-Football fetch and a standings_cache upsert. The public GET /standings?ttl=0 at routes/standings.js:137 already allows the same thing anonymously, so this adds no capability."
+    },
+    {
+      "file": "server.js",
+      "line": 148,
+      "description": "app.use('/fixtures-rounds', fixturesRoundsRouter); with no middleware. It exposes the nested admin router."
+    },
+    {
+      "file": "routes/fixtures-rounds.js",
+      "line": 124,
+      "description": "router.use('/admin', adminRouter) nests the cache admin routes under the public router with no check. The baseline at sources/onde-futebol/fixtures_rounds_router.js:124 nested it the same way, so this gap predates consolidation."
+    },
+    {
+      "file": "routes/fixtures-rounds.js",
+      "line": 98,
+      "description": "supabase.from('rounds_cache').delete().neq('league_id', -1) deletes every rounds_cache row for an anonymous caller."
+    },
+    {
+      "file": "db.js",
+      "line": 6,
+      "description": "The supabase client is created with SUPABASE_SERVICE_KEY, so RLS does not limit these deletes."
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "authentication_level",
+      "description": "None. The caller sends no credential and no Authorization header."
+    },
+    {
+      "kind": "network_routing",
+      "description": "The Express app is reachable from the internet (Dockerfile exposes 3000, and the app listens on 0.0.0.0). The repository has no reverse-proxy rule that restricts /admin/standings or /fixtures-rounds/admin."
+    }
+  ],
+  "execution": {
+    "attacker_perspective": "An anonymous internet client with no credentials.",
+    "payloads": [
+      "GET /admin/standings/cache",
+      "DELETE /admin/standings/purge/all",
+      "DELETE /admin/standings/purge?league=39&season=2024",
+      "POST /admin/standings/refresh {\"league\":\"39\",\"season\":\"2024\"}",
+      "GET /fixtures-rounds/admin/cache",
+      "DELETE /fixtures-rounds/admin/purge/all",
+      "DELETE /fixtures-rounds/admin/purge?league=39&season=2024"
+    ],
+    "instructions": [
+      "Run the parent sandbox (tools/sandbox.sh) with no network and the parent stand-ins for express, supabase-js and fetch. Set dummy SUPABASE_URL, SUPABASE_SERVICE_KEY, API_FOOTBALL_KEY, HTTP_USER and HTTP_PASS, then import the real server.js.",
+      "Dispatch each payload through the real middleware chain with no Authorization header. As a control, also dispatch GET /admin/cloudflare/images, and for calibration GET /standings?league=39&season=2024&ttl=0.",
+      "Record the response status and the supabase and fetch calls for each request (agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt)."
+    ],
+    "observed_result": "The control GET /admin/cloudflare/images returned 401 'Authentication required.' and recorded no calls. Every /admin/standings/* and /fixtures-rounds/admin/* request returned 200 with no credentials:\n- The cache endpoints returned the inventory rows.\n- DELETE /admin/standings/purge/all recorded standings_cache.delete().neq('league_id',-1).\n- DELETE /fixtures-rounds/admin/purge/all recorded rounds_cache.delete().neq('league_id',-1).\n- The targeted purges recorded delete().eq('league_id','39').eq('season','2024') on each table.\n- POST /admin/standings/refresh recorded a fetch to https://v3.football.api-sports.io/standings?league=39&season=2024 and a standings_cache upsert. The public GET /standings?ttl=0 recorded the same calls.\nSource: agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt."
+  },
+  "remediation": {
+    "strategy": "Put both admin cache routers behind the admin tier:\n- Add requireBasicAuth to the /admin/standings mount.\n- For rounds, export the admin router separately and mount it in server.js behind requireBasicAuth, or add the middleware to the nested use.\n- Add regression tests: anonymous requests to these paths return 401 and record no supabase delete, select or upsert and no upstream fetch.",
+    "code_changes": [
+      {
+        "file_name": "server.js",
+        "fixed_code": "app.use('/admin/standings', requireBasicAuth, standingsAdminRouter);"
+      },
+      {
+        "file_name": "routes/fixtures-rounds.js",
+        "fixed_code": "import { requireBasicAuth } from '../middleware/auth.js';\n// ...\nrouter.use('/admin', requireBasicAuth, adminRouter);"
+      }
+    ]
+  },
+  "severity": {
+    "likelihood": {
+      "score": "high",
+      "reason": "The paths are predictable, need no authentication or preconditions, and work with a single request."
+    },
+    "impact": {
+      "score": "low",
+      "reason": "Only cache tables are affected, and API-Football refills them on the next miss. The effect is wiped cache state, repeated paid upstream calls and added latency. There is no durable data loss, and the inventory leaks only league/season metadata. Forced refresh is already possible through the public ttl=0 routes."
+    },
+    "overall_severity": "low"
+  },
+  "confidence": {
+    "score": "high",
+    "reason": "The source trace is complete. The baseline shows the intended basicAuth control on /admin/standings. An independent bounded local dispatch through the real server.js middleware chain recorded the service-role deletes for an anonymous caller, while the Basic-Auth-protected /admin/cloudflare control returned 401."
+  }
+}

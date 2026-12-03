@@ -853,6 +853,32 @@
         "method": "local",
         "result": "needs_validation: The API-Football plan's daily and per-minute request quota, and what happens when it is exceeded (hard 429 or paid overage), are not in the repository. Whether anonymous traffic can exhaust the quota shared with workers/live-sync.js cannot be decided from source.; Whether an edge layer in front of the Coolify deployment (Cloudflare, WAF, or Traefik middleware) rate-limits or caches GET /fixtures, /predictions, /standings, /fixtures-rounds and /leagues is not visible in source. Such a layer would bound or remove the shared impact.",
         "artifact": "agents/v3-18-routes-public-proxies-anonymous-api-foot/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-28-services-youtube-js-match-videos-refresh",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/videos.js",
+          "server.js",
+          "services/youtube.js"
+        ],
+        "invariant": "Phase 3 independent verification of services/youtube.js:match-videos-refresh-search-fanout",
+        "method": "source",
+        "result": "confirmed: agents/v3-28-services-youtube-js-match-videos-refresh/artifacts/out/check-1.txt: Control without refresh and with a fresh BR cache row: 200 cached, 0 YouTube calls. With refresh=true and the same fresh cache row: 28 search calls over 7 channels plus 4 videos calls, at both /match-videos and /videos/match-videos. All regions with results: 80 search calls over 20 distinct channels. All regions with no results: 400 search calls (40,000 units at the code's 100 units per call). Without refresh, a new region key (all regions plus 'q1') missed the cache and made 80 search calls. The match_details fallback with a non-year season made 28 calls. An unknown match returned 404 with 0 calls. Every search call carried the server key, and each refresh upserted a cache row keyed by the raw region string.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-28-services-youtube-js-match-videos-refresh",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/videos.js",
+          "server.js",
+          "services/youtube.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for services/youtube.js:match-videos-refresh-search-fanout",
+        "method": "local",
+        "result": "confirmed: agents/v3-28-services-youtube-js-match-videos-refresh/artifacts/out/check-1.txt: Control without refresh and with a fresh BR cache row: 200 cached, 0 YouTube calls. With refresh=true and the same fresh cache row: 28 search calls over 7 channels plus 4 videos calls, at both /match-videos and /videos/match-videos. All regions with results: 80 search calls over 20 distinct channels. All regions with no results: 400 search calls (40,000 units at the code's 100 units per call). Without refresh, a new region key (all regions plus 'q1') missed the cache and made 80 search calls. The match_details fallback with a non-year season made 28 calls. An unknown match returned 404 with 0 calls. Every search call carried the server key, and each refresh upserted a cache row keyed by the raw region string.",
+        "artifact": "agents/v3-28-services-youtube-js-match-videos-refresh/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -885,6 +911,11 @@
           "verifier": "v3-18-routes-public-proxies-anonymous-api-foot",
           "decision": "needs_validation",
           "record_fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit"
+        },
+        "services/youtube.js:match-videos-refresh-search-fanout": {
+          "verifier": "v3-28-services-youtube-js-match-videos-refresh",
+          "decision": "confirmed",
+          "record_fingerprint": "services/youtube.js:match-videos-refresh-search-fanout"
         }
       }
     }
@@ -1825,6 +1856,32 @@
         "method": "local",
         "result": "confirmed: Through the real server.js middleware chain with no auth headers: /generate-caption returned 200 and made 1 Anthropic call (claude-sonnet-5, max_tokens 500). /generate-caption-multi with 2000 ids returned 200; all 2000 ids were passed to .in(), 2000 matches were echoed back, and it made 1 Anthropic call (max_tokens 700) built from all returned rows. Five identical repeats made 5 more Anthropic calls. A request from a different IP was also served. No 401 or 429 occurred at any point (agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt).",
         "artifact": "agents/v3-19-routes-social-js-anthropic-generation-an/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-25-services-reel-js-generatevoiceover-unbou",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent verification of services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+        "method": "source",
+        "result": "confirmed: (agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt)\n\nPayload 1: status 200. One POST to https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128 carried the operator key and all 50,999 trimmed characters. One encoder post followed, and the public video_url was returned.\n\nPayload 2: status 200. The raw URL .../v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128 was normalized by native Request to https://api.elevenlabs.io/v1/sound-generation; the fragment is not sent. It was POSTed with the operator key and the caller's text.\n\nPayload 3: the effective request was /v1/text-to-speech/abc?enable_logging=false, with output_format pushed into the unsent fragment.\n\nPayload 4: /generate-reel-multi sent 50,999 characters with the operator key to the normalized /v1/sound-generation URL, and returned 200 with a video_url.\n\nWhat ElevenLabs actually does with these requests was not observed, because it is an external service.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-25-services-reel-js-generatevoiceover-unbou",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+        "method": "local",
+        "result": "confirmed: (agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt)\n\nPayload 1: status 200. One POST to https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128 carried the operator key and all 50,999 trimmed characters. One encoder post followed, and the public video_url was returned.\n\nPayload 2: status 200. The raw URL .../v1/text-to-speech/../../v1/sound-generation#?output_format=mp3_44100_128 was normalized by native Request to https://api.elevenlabs.io/v1/sound-generation; the fragment is not sent. It was POSTed with the operator key and the caller's text.\n\nPayload 3: the effective request was /v1/text-to-speech/abc?enable_logging=false, with output_format pushed into the unsent fragment.\n\nPayload 4: /generate-reel-multi sent 50,999 characters with the operator key to the normalized /v1/sound-generation URL, and returned 200 with a video_url.\n\nWhat ElevenLabs actually does with these requests was not observed, because it is an external service.",
+        "artifact": "agents/v3-25-services-reel-js-generatevoiceover-unbou/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1852,6 +1909,11 @@
           "verifier": "v3-19-routes-social-js-anthropic-generation-an",
           "decision": "confirmed",
           "record_fingerprint": "routes/social.js:anthropic-generation:anonymous-unmetered-spend"
+        },
+        "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId": {
+          "verifier": "v3-25-services-reel-js-generatevoiceover-unbou",
+          "decision": "confirmed",
+          "record_fingerprint": "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId"
         }
       }
     }
@@ -1912,6 +1974,7 @@
     "agent_id": "h01-social-access",
     "reviewed_paths": [
       "middleware/auth.js",
+      "middleware/ops-admin.js",
       "routes/images.js",
       "routes/social.js",
       "server.js",
@@ -1969,6 +2032,36 @@
         "method": "local",
         "result": "I imported the real server.js through the parent stubs, with dummy env only, and sent requests with no headers. POST /image/generate returned 401 with no outbound calls. POST /api/social/generate-summary {date,slug:'2026-12-03',title:'H01 DUMMY HEADLINE'} returned 200. It forwarded the caller's title to the sidecar and recorded S3 PutObject to dummy-bucket keys social-media/summary/2026-12-03/feed-1.jpg and social-media/summary/2026-12-03/manifest.json. POST /api/social/generate-reel {api_football_id:101,voice_over:true,voice_script:'h01 dummy narration text'} returned 200 after an ElevenLabs TTS POST (xi-api-key header, text = caller script) and an encoder POST that carried the X-Reel-Token header and apiFootballId=101 with a voice file. POST /api/social/generate-caption returned 200 after one Anthropic messages.create call. POST /api/social/tiktok-reel sent client_key, client_secret, grant_type and refresh_token to the TikTok token endpoint for a caller-supplied refresh token.",
         "artifact": "agents/h01-social-access/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-20-routes-social-js-router-unauthenticated",
+        "reviewed_paths": [
+          "middleware/ops-admin.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js",
+          "services/short-video.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/social.js:router:unauthenticated-mount-api-social",
+        "method": "source",
+        "result": "confirmed: agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt shows the following. /image/generate returned 401 'Authentication required.' with no credentials and 401 'Authentication failed.' with wrong Basic credentials, with no outbound calls either time. Anonymous POST /api/social/generate-summary with only a date returned 200 with slug '2026-12-04'. It sent the sidecar a body with title 'V3 DUMMY TITLE' and subtitle 'v3 dummy sub', then recorded S3 PutObjectCommand to Bucket=v3-bucket for Key=social-media/summary/2026-12-04/feed-1.jpg, vertical-1.jpg and manifest.json. Anonymous POST /api/social/generate-reel returned 200. It first POSTed to api.elevenlabs.io/v1/text-to-speech/... with the server's xi-api-key header and text 'v3 dummy narration', then POSTed to the encoder http://127.0.0.1:9/compose with the server's X-Reel-Token header and apiFootballId=202. The encoder-side R2 write of social-media/reels/202.mp4 happens in the separate encoder process. Locally it is source-traced (reel-compose.js:563), not observed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-20-routes-social-js-router-unauthenticated",
+        "reviewed_paths": [
+          "middleware/ops-admin.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js",
+          "services/short-video.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/social.js:router:unauthenticated-mount-api-social",
+        "method": "local",
+        "result": "confirmed: agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt shows the following. /image/generate returned 401 'Authentication required.' with no credentials and 401 'Authentication failed.' with wrong Basic credentials, with no outbound calls either time. Anonymous POST /api/social/generate-summary with only a date returned 200 with slug '2026-12-04'. It sent the sidecar a body with title 'V3 DUMMY TITLE' and subtitle 'v3 dummy sub', then recorded S3 PutObjectCommand to Bucket=v3-bucket for Key=social-media/summary/2026-12-04/feed-1.jpg, vertical-1.jpg and manifest.json. Anonymous POST /api/social/generate-reel returned 200. It first POSTed to api.elevenlabs.io/v1/text-to-speech/... with the server's xi-api-key header and text 'v3 dummy narration', then POSTed to the encoder http://127.0.0.1:9/compose with the server's X-Reel-Token header and apiFootballId=202. The encoder-side R2 write of social-media/reels/202.mp4 happens in the separate encoder process. Locally it is source-traced (reel-compose.js:563), not observed.",
+        "artifact": "agents/v3-20-routes-social-js-router-unauthenticated/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1980,7 +2073,14 @@
         "The /api/social/graph/* relay and /fb-reel use only tokens the caller supplies, so they give no server authority. They are still an open Graph relay, and the admin dashboard puts page access tokens in GET query strings (SocialMediaDashboard.jsx:185, 241, 283), where they can land in proxy and access logs.",
         "The /api/social/tiktok-reel and /youtube-short handlers attach TIKTOK_CLIENT_SECRET or GOOGLE_CLIENT_SECRET to any refresh token the caller sends (short-video.js:127-135, 240-248), and tiktok-reel returns the rotated refresh token. That makes a leaked refresh token usable without the client secret. Covered by the main candidate's fix; noted separately because the secret binding should not depend only on route auth.",
         "GET /api/social/reel-audio returns the absolute server path REEL_AUDIO_DIR (social.js:518), which is minor information disclosure."
-      ]
+      ],
+      "phase3": {
+        "routes/social.js:router:unauthenticated-mount-api-social": {
+          "verifier": "v3-20-routes-social-js-router-unauthenticated",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/social.js:router:unauthenticated-mount-api-social"
+        }
+      }
     }
   },
   {
@@ -2174,6 +2274,34 @@
         "method": "local",
         "result": "needs_validation: The Python sidecar cannot run in the parent-approved sandbox (Flask and pytz are missing; Python is not exposed through tools/sandbox.sh). So three decisive sidecar-side results remain unobserved: Pillow opening a caller-chosen local path and compositing it into the returned JPEG; the uncaught 'cannot identify image file' error for an existing non-image file versus a normal render for a missing path; and requests.get being issued for a caller URL. Only the Node half was observed locally: agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt shows verbatim forwarding of '/app/sources/dummy-fixture.png', 'http://127.0.0.1:9999/internal-dummy', '/app/.env' and '/app/package.json' to /preview and /preview-summary, and a stubbed sidecar 500 error string relayed to the anonymous caller as a 502 with that exact text.; Deployment-side reachability and impact are not source-visible. It is not known whether the deployed Coolify container exposes /api/social publicly, which internal HTTP services are reachable from the container, and whether the container runs as root with readable image files outside templates/.",
         "artifact": "agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-27-services-reel-js-resolveslideimages-unre",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent verification of services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+        "method": "source",
+        "result": "confirmed: Case A: one recorded GET to http://10.0.0.7:2375/version with the default redirect mode, sent anonymously. The route returned 500 {\"error\":\"Failed to generate combined reel: slide 1: could not fetch http://10.0.0.7:2375/version (HTTP 404)\"}. Case B: a recorded GET to http://127.0.0.1:5001/health, then a POST to the encoder. Its form had key='day-2026-12-05', slideCount='1', image0 of type image/jpeg whose content equalled the fetched marker bytes. The route returned 200 with slug 'day-2026-12-05' (agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt).",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-27-services-reel-js-resolveslideimages-unre",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+        "method": "local",
+        "result": "confirmed: Case A: one recorded GET to http://10.0.0.7:2375/version with the default redirect mode, sent anonymously. The route returned 500 {\"error\":\"Failed to generate combined reel: slide 1: could not fetch http://10.0.0.7:2375/version (HTTP 404)\"}. Case B: a recorded GET to http://127.0.0.1:5001/health, then a POST to the encoder. Its form had key='day-2026-12-05', slideCount='1', image0 of type image/jpeg whose content equalled the fetched marker bytes. The route returned 200 with slug 'day-2026-12-05' (agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt).",
+        "artifact": "agents/v3-27-services-reel-js-resolveslideimages-unre/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2193,6 +2321,11 @@
           "verifier": "v3-02-image-generator-soccer-image-generator-p",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+        },
+        "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch": {
+          "verifier": "v3-27-services-reel-js-resolveslideimages-unre",
+          "decision": "confirmed",
+          "record_fingerprint": "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch"
         }
       }
     }
@@ -2246,6 +2379,7 @@
     "agent_id": "h04-unauth-admin-routes",
     "reviewed_paths": [
       "db.js",
+      "middleware/auth.js",
       "routes/fixtures-rounds.js",
       "routes/fixtures.js",
       "routes/social.js",
@@ -2316,6 +2450,36 @@
         "method": "local",
         "result": "needs_validation: The matches table DDL is not in the repository. Only sources/onde-futebol/database/migration_new_notification_events.sql:17 alters it, adding lineups_available_at. Source alone cannot show whether PostgREST accepts an upsert or update whose top-level keys are fixture, league, teams, goals and score. If any key is not a column, PostgREST rejects the whole request (PGRST204) and nothing is written. The upsert also has no match_id or onConflict, so required-column constraints cannot be determined from source.; Local sandbox evidence cannot settle this. In agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt, anonymous POST /fixtures/add-match and POST /fixtures/refresh-match/1 reached matches.upsert and matches.update with the nested payload and returned 200 {success:true}. They returned the same 200 {success:true} when the stubbed client returned a PGRST204 unknown-column error. So the HTTP response does not show whether a row was written, and the stub applies no schema.",
         "artifact": "agents/v3-15-routes-fixtures-js-ensureadmin-no-op/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-31-server-js-routes-fixtures-rounds-js-admi",
+        "reviewed_paths": [
+          "db.js",
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 3 independent verification of server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+        "method": "source",
+        "result": "confirmed: The control GET /admin/cloudflare/images returned 401 'Authentication required.' and recorded no calls. Every /admin/standings/* and /fixtures-rounds/admin/* request returned 200 with no credentials:\n- The cache endpoints returned the inventory rows.\n- DELETE /admin/standings/purge/all recorded standings_cache.delete().neq('league_id',-1).\n- DELETE /fixtures-rounds/admin/purge/all recorded rounds_cache.delete().neq('league_id',-1).\n- The targeted purges recorded delete().eq('league_id','39').eq('season','2024') on each table.\n- POST /admin/standings/refresh recorded a fetch to https://v3.football.api-sports.io/standings?league=39&season=2024 and a standings_cache upsert. The public GET /standings?ttl=0 recorded the same calls.\nSource: agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-31-server-js-routes-fixtures-rounds-js-admi",
+        "reviewed_paths": [
+          "db.js",
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+        "method": "local",
+        "result": "confirmed: The control GET /admin/cloudflare/images returned 401 'Authentication required.' and recorded no calls. Every /admin/standings/* and /fixtures-rounds/admin/* request returned 200 with no credentials:\n- The cache endpoints returned the inventory rows.\n- DELETE /admin/standings/purge/all recorded standings_cache.delete().neq('league_id',-1).\n- DELETE /fixtures-rounds/admin/purge/all recorded rounds_cache.delete().neq('league_id',-1).\n- The targeted purges recorded delete().eq('league_id','39').eq('season','2024') on each table.\n- POST /admin/standings/refresh recorded a fetch to https://v3.football.api-sports.io/standings?league=39&season=2024 and a standings_cache upsert. The public GET /standings?ttl=0 recorded the same calls.\nSource: agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt.",
+        "artifact": "agents/v3-31-server-js-routes-fixtures-rounds-js-admi/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2335,6 +2499,11 @@
           "verifier": "v3-15-routes-fixtures-js-ensureadmin-no-op",
           "decision": "needs_validation",
           "record_fingerprint": "routes/fixtures.js:ensureAdmin:no-op"
+        },
+        "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth": {
+          "verifier": "v3-31-server-js-routes-fixtures-rounds-js-admi",
+          "decision": "confirmed",
+          "record_fingerprint": "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth"
         }
       }
     }
@@ -3433,6 +3602,7 @@
       "sql/fixtures-single-table/03_swap.sql",
       "sql/fixtures-single-table/04_drop_old_partitions.sql",
       "sql/fixtures-single-table/README.md",
+      "sql/own-auth/01_own_auth.sql",
       "sql/wiki-migration/00_setup_link.sql",
       "sql/wiki-migration/01_inventory.sql",
       "sql/wiki-migration/02_compare.sql",
@@ -3506,6 +3676,26 @@
         "method": "source",
         "result": "db.js:2 says the Wiki tables now live in main (so the migration was applied) and uses only the service-role client. Anonymous GET /match-details (server.js:118-131) returns match_details.details spread into the response and broadcasts.channels verbatim. /transfers (routes/transfers.js:27), /teams/statistics (routes/teams.js:225) and services/youtube.js:520 (getCachedVideos) also serve rows as stored. No server-side validation would catch rows written directly through PostgREST.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-29-sql-wiki-migration-03-copy-tables-sh-pg",
+        "reviewed_paths": [
+          "db.js",
+          "docs/notifications.md",
+          "server.js",
+          "sources/onde-futebol/db.js",
+          "sources/onde-futebol/fixtures_fetcher.js",
+          "sql/fixtures-single-table/README.md",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/wiki-migration/03_copy_tables.sh",
+          "sql/wiki-migration/04_verify.sql",
+          "sql/wiki-migration/05_cleanup.sql",
+          "sql/wiki-migration/README.md"
+        ],
+        "invariant": "Phase 3 independent verification of sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+        "method": "source",
+        "result": "needs_validation: Main project's pg_default_acl for the restoring role in schema public is a deployment fact not visible in the repository. Supabase's usual setting grants ALL on tables to anon, authenticated and service_role.; The relrowsecurity flag and policies of each Wiki table at dump time are not visible in source. If every copied table had RLS enabled with no permissive write policy for anon or authenticated, the end state is safe.; Which of match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos and the fixtures_league_* tables were actually MIGRATE is decided by wiki_mig.compare_report and to_regclass at run time. Only those tables went through this path; MERGE and SKIP tables kept main's existing access state.; Any later REVOKE or ENABLE ROW LEVEL SECURITY applied through the Supabase dashboard or an MCP migration outside this repository would close the exposure, and cannot be seen here.; Postgres 16 server binaries exist on the host (/usr/lib/postgresql/16/bin), but the approved OS-enforced execution facility (tools/sandbox.sh) runs only Node harnesses. No approved sandboxed way exists to start a disposable Postgres and observe pg_dump section placement and default-ACL inheritance. Such a local check would only confirm generic pg_dump behaviour, not the decisive deployment state.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3519,7 +3709,14 @@
         "The pre-data/data/post-data ordering in 03_copy_tables.sh:55 means that, under default anon grants, even tables with RLS enabled in Wiki were exposed with RLS off for the whole data pass. A future re-run should revoke anon/authenticated and enable RLS right after each pre-data batch, before loading data. 04_verify.sql's identical-hash check would flag rows added during that window for MIGRATE tables, but not deletions on MERGE tables or tampering after verification.",
         "04_verify.sql should add an access-state check (relrowsecurity = true and no anon/authenticated INSERT/UPDATE/DELETE privilege) for every migrated public table, and the README's 'copies RLS' wording should say that privileges are intentionally not copied.",
         "Running sql/fixtures-single-table/04_drop_old_partitions.sql removes the 7,319 migrated fixtures_league_* tables, along with whatever access state they inherited from the migration."
-      ]
+      ],
+      "phase3": {
+        "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants": {
+          "verifier": "v3-29-sql-wiki-migration-03-copy-tables-sh-pg",
+          "decision": "needs_validation",
+          "record_fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+        }
+      }
     }
   },
   {
@@ -3593,6 +3790,8 @@
       "services/own-auth.js",
       "services/push.js",
       "services/sport-alerts.js",
+      "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+      "sources/onde-futebol-admin/src/NotificationsDashboard.jsx",
       "workers/campaign-scheduler.js",
       "workers/live-sync.js",
       "workers/notification-engine.js",
@@ -3650,6 +3849,40 @@
         "method": "source",
         "result": "Claim-before-send via sport_notification_events upsert with ignoreDuplicates gives at-most-once; empty team lists return no users; KINDS gate restricts kinds; user_notification_preferences opt-outs are removed; deep-link ids are encodeURIComponent'd; collapseKey caps APNs id at 64 bytes. Inputs are pipeline tables (nba/nfl/f1/volleybr) not written by any route in this repository. No boundary failure found.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-30-onde-server-services-campaigns-js-execut",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "services/audience.js",
+          "services/campaigns.js",
+          "services/own-auth.js",
+          "services/push.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "sources/onde-futebol-admin/src/NotificationsDashboard.jsx",
+          "workers/campaign-scheduler.js"
+        ],
+        "invariant": "Phase 3 independent verification of onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+        "method": "source",
+        "result": "needs_validation: The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration grants 'authenticated' INSERT/UPDATE/DELETE. Whether onde-futebol-admin database/migrations/20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked against the owner's database or that repository.; The body of notif_claim_due_campaigns (which statuses, scheduled_at condition and server_scope values it claims, and whether it accepts legacy rows with a NULL audience) is not in this repository. The NULL-scope claim is documented only by the comment at workers/campaign-scheduler.js:11-13.; Impact only, not the trust gap: whether the mobile app opens data.url/data.link with non-https schemes depends on app code that is not in this repository.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-30-onde-server-services-campaigns-js-execut",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "services/audience.js",
+          "services/campaigns.js",
+          "services/own-auth.js",
+          "services/push.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "sources/onde-futebol-admin/src/NotificationsDashboard.jsx",
+          "workers/campaign-scheduler.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+        "method": "local",
+        "result": "needs_validation: The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration grants 'authenticated' INSERT/UPDATE/DELETE. Whether onde-futebol-admin database/migrations/20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked against the owner's database or that repository.; The body of notif_claim_due_campaigns (which statuses, scheduled_at condition and server_scope values it claims, and whether it accepts legacy rows with a NULL audience) is not in this repository. The NULL-scope claim is documented only by the comment at workers/campaign-scheduler.js:11-13.; Impact only, not the trust gap: whether the mobile app opens data.url/data.link with non-https schemes depends on app code that is not in this repository.",
+        "artifact": "agents/v3-30-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -3661,7 +3894,14 @@
         "services/campaigns.js:51-58 isUrlLike accepts any URL scheme for link_url (javascript:, intent:, file:, data:) on the validated admin path; restrict to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and fail the row on error so the consumer no longer depends on the writer.",
         "routes/page-content.js legacy generators (requireApiSecret) store raw model output as public page_content without the content-engine's broadcaster/kickoff validation noted in the file header; inputs are pipeline/provider tables only, so this is an integrity/accuracy hardening item, not a cross-principal finding.",
         "services/notification.js:365-369 maps any automation_rules.target_type other than all_users/team_followers to targetType 'teams' with teamIds null, so sendCampaign throws and match subscribers are skipped; reliability issue with no security boundary."
-      ]
+      ],
+      "phase3": {
+        "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation": {
+          "verifier": "v3-30-onde-server-services-campaigns-js-execut",
+          "decision": "needs_validation",
+          "record_fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+        }
+      }
     }
   }
 ]
