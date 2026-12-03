@@ -1029,6 +1029,33 @@
         "method": "source",
         "result": "replace: replaced_nonmaterial. Non-material wording correction only. The verdict, root cause, trace, payloads, observed result, impact score and severity are unchanged. Source matches every cited line (routes/fixtures-rounds.js:16,26,36-45,50,53-58,81-87,124; server.js:148 with no auth/limiter middleware; HANDOFF.md:58). The independent local runs (agents/v5-14-routes-fixtures-rounds-js-rounds-cache-k/artifacts/out/check-1.txt..check-3.txt) reproduced the 1-round result under PK, surrogate, and surrogate-plus-unique schemas. Correction: supabase-js upsert without onConflict resolves conflicts on the primary key only, so a non-PK unique (league_id, season) constraint does not give an overwrite. The ttl=0 overwrite then fails silently, but the cold path and the purge path still poison the row. In that case a ttl=0 full refetch does not restore the DB row (check-3: recover-ttl0-full left 61/2025 at 1 round). The conditions, description, owner-check instruction and impact recovery wording are corrected to match.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-28-services-youtube-js-match-videos-refresh",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/videos.js",
+          "server.js",
+          "services/youtube.js"
+        ],
+        "invariant": "Phase 5 independent record verification of services/youtube.js:match-videos-refresh-search-fanout",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-22-routes-trophies-js-unbounded-players-coa",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/trophies.js",
+          "server.js",
+          "services/api-football.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/trophies.js:unbounded-players-coachs-fanout",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material change only. Source lines, the anonymous entry, the trace, the conditions, the impact and the severity all check out. A fresh sandbox run through the real server.js (agents/v5-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt) gave the same results: players with 1500 ids made 1500 calls, coachs with 300 made 300, 3000 copies of one id made 3000, 49 hyphens made 50, and 8000 one-character ids (a 16017-byte URL) made 8000, each carrying the server key. The verdict, root cause, trace, execution and severity are unchanged. Only the remediation is corrected. It said to mount the existing rateLimit middleware unchanged. That middleware keys on req.ip, and with no trust proxy setting req.ip is the reverse proxy's address (routes/own-auth.js:42-43 and routes/fcm.js:15-18 say so), so all anonymous clients would share one 100-per-minute bucket. That swaps quota exhaustion for an easy denial of /trophies to everyone. The corrected remediation keys the limiter on the proxy-appended client address and keeps its Map bounded.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1076,6 +1103,16 @@
         },
         "routes/fixtures-rounds.js:rounds-cache-key-ignores-current": {
           "verifier": "v5-14-routes-fixtures-rounds-js-rounds-cache-k",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
+        },
+        "services/youtube.js:match-videos-refresh-search-fanout": {
+          "verifier": "v5-28-services-youtube-js-match-videos-refresh",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "routes/trophies.js:unbounded-players-coachs-fanout": {
+          "verifier": "v5-22-routes-trophies-js-unbounded-players-coa",
           "decision": "replace",
           "applied": "replaced_nonmaterial"
         }
@@ -2178,7 +2215,36 @@
         ],
         "invariant": "Phase 5 independent record verification of image-generator/app.py:preview:unbounded-canvas-size",
         "method": "source",
-        "result": "replace: pending_material. Treat this as material. The verdict, fingerprint, root cause, trace, impact framing and severity are unchanged, but the change adds a new local observed result and removes a blocker. Every cited source location was rechecked at e794c3a and matches: server.js:167 and :90, routes/social.js:832-858, services/image-generator.js:26/174-175/315/351, image-generator/app.py:144/354/386, matchday_summary.py:366/385/386/410 (MatchdaySummaryGenerator extends EnhancedSoccerImageGenerator), and soccer_image_generator.py:437/444/460/471. The ellipse count max(size)//10 and the cubic fill cost are correct. Flask>=3.1 app.run is threaded by default. previewImage does not forward a canvas size. Blocker 2 was not decisive: it could be answered locally without running any Python. In the parent sandbox, the harness replaced child_process.spawn with an inert stand-in and the fetch stub answered /health, so the real startImageGenerator/waitForFlask set the ready flag. Anonymous POST /api/social/summary-preview, dispatched through the real server.js chain, returned 200 with no Supabase call. The sidecar request body carried canvas_width/canvas_height 8000/8000 (numbers) and '20000'/'20000' (strings) unchanged, with background_url null (agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt). The replacement removes that blocker, adds the result as evidence, and drops the now-done Node step from the local plan. Blockers 1 and 3 remain decisive, so the verdict stays needs_validation.",
+        "result": "replace: replaced_material_verified. Treat this as material. The verdict, fingerprint, root cause, trace, impact framing and severity are unchanged, but the change adds a new local observed result and removes a blocker. Every cited source location was rechecked at e794c3a and matches: server.js:167 and :90, routes/social.js:832-858, services/image-generator.js:26/174-175/315/351, image-generator/app.py:144/354/386, matchday_summary.py:366/385/386/410 (MatchdaySummaryGenerator extends EnhancedSoccerImageGenerator), and soccer_image_generator.py:437/444/460/471. The ellipse count max(size)//10 and the cubic fill cost are correct. Flask>=3.1 app.run is threaded by default. previewImage does not forward a canvas size. Blocker 2 was not decisive: it could be answered locally without running any Python. In the parent sandbox, the harness replaced child_process.spawn with an inert stand-in and the fetch stub answered /health, so the real startImageGenerator/waitForFlask set the ready flag. Anonymous POST /api/social/summary-preview, dispatched through the real server.js chain, returned 200 with no Supabase call. The sidecar request body carried canvas_width/canvas_height 8000/8000 (numbers) and '20000'/'20000' (strings) unchanged, with background_url null (agents/v5-01-image-generator-app-py-preview-unbounded/artifacts/out/check-1.txt). The replacement removes that blocker, adds the result as evidence, and drops the now-done Node step from the local plan. Blockers 1 and 3 remain decisive, so the verdict stays needs_validation.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-30-image-generator-app-py-preview-unbounded",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/soccer_image_generator.py",
+          "routes/social.js",
+          "server.js",
+          "services/image-generator.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/app.py:preview:unbounded-canvas-size",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-25-services-reel-js-generatevoiceover-unbou",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
         "artifact": null
       }
     ],
@@ -2223,7 +2289,14 @@
         "image-generator/app.py:preview:unbounded-canvas-size": {
           "verifier": "v5-01-image-generator-app-py-preview-unbounded",
           "decision": "replace",
-          "applied": "pending_material"
+          "applied": "replaced_material_verified",
+          "reverified_by": "v5-30-image-generator-app-py-preview-unbounded",
+          "reverify_decision": "verified"
+        },
+        "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId": {
+          "verifier": "v5-25-services-reel-js-generatevoiceover-unbou",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }

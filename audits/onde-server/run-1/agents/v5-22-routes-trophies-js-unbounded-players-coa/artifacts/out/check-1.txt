@@ -1,0 +1,11 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"case":"control-player-1","url_bytes":18,"status":200,"upstream_trophies_calls":1,"distinct_urls":1,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":1,"first_url":"https://v3.football.api-sports.io/trophies?player=1"}
+{"case":"players-7","url_bytes":31,"status":200,"upstream_trophies_calls":7,"distinct_urls":7,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":7,"first_url":"https://v3.football.api-sports.io/trophies?player=1"}
+{"case":"players-1500","url_bytes":6410,"status":200,"upstream_trophies_calls":1500,"distinct_urls":1500,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":1500,"first_url":"https://v3.football.api-sports.io/trophies?player=1"}
+{"case":"coachs-300","url_bytes":1108,"status":200,"upstream_trophies_calls":300,"distinct_urls":300,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":300,"first_url":"https://v3.football.api-sports.io/trophies?coach=1"}
+{"case":"players-same-id-x3000","url_bytes":6017,"status":200,"upstream_trophies_calls":3000,"distinct_urls":1,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":3000,"first_url":"https://v3.football.api-sports.io/trophies?player=7"}
+{"case":"players-49-hyphens","url_bytes":67,"status":200,"upstream_trophies_calls":50,"distinct_urls":1,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":50,"first_url":"https://v3.football.api-sports.io/trophies"}
+{"case":"players-1char-ids-8000","url_bytes":16017,"status":200,"upstream_trophies_calls":8000,"distinct_urls":1,"hosts":["v3.football.api-sports.io"],"key_header_values":["dummy-apf-key"],"results":8000,"first_url":"https://v3.football.api-sports.io/trophies?player=1"}
