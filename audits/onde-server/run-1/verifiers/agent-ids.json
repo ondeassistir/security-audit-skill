@@ -1,0 +1,17 @@
+{
+  "v3-01-image-generator-app-py-preview-unbounded": "a30a222267bee420a",
+  "v3-02-image-generator-soccer-image-generator-p": "a88cc313f69288e91",
+  "v3-03-image-generator-soccer-image-generator-p": "a576b6da016efd2e1",
+  "v3-04-middleware-auth-js-requirebasicauth-shar": "a6778f2b81b21beff",
+  "v3-05-onde-server-services-campaigns-js-execut": "a6927b81b05ed0625",
+  "v3-06-own-auth-onde-auth-sign-in-email-link-to": "a4353a1fc4f4be653",
+  "v3-07-own-auth-onde-auth-sign-in-identity-bran": "a305ffea91d21007e",
+  "v3-08-own-auth-signout-supabase-refresh-token": "a3275b3ef562ee0b2",
+  "v3-09-reel-encoder-server-js-authorised-token": "a42abe983c2618c5a",
+  "v3-10-routes-cloudflare-js-delete-images-image": "a2ed15bf65b67c3bd",
+  "v3-11-routes-fcm-js-app-heartbeat-anonymous-us": "a8d2e7ab5d3eb5640",
+  "v3-12-routes-fcm-js-register-fcm-token-anonymo": "a97cd0538b163b0fe",
+  "v3-13-routes-filmes-js-cachekey-unescaped-quer": "ab732f47454e0f185",
+  "v3-14-routes-fixtures-rounds-js-rounds-cache-k": "ae65717919ffb6e50",
+  "v3-15-routes-fixtures-js-ensureadmin-no-op": "a5754380791db5c11"
+}
