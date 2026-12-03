@@ -1,0 +1,13 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"case":"trophies-players","ids":10,"request_url_bytes":38,"status":200,"api_football_calls":10,"distinct_urls":10,"first":"https://v3.football.api-sports.io/trophies?player=1","last":"https://v3.football.api-sports.io/trophies?player=10"}
+{"case":"trophies-players","ids":500,"request_url_bytes":1909,"status":200,"api_football_calls":500,"distinct_urls":500,"first":"https://v3.football.api-sports.io/trophies?player=1","last":"https://v3.football.api-sports.io/trophies?player=500"}
+{"case":"trophies-players","ids":2000,"request_url_bytes":8910,"status":200,"api_football_calls":2000,"distinct_urls":2000,"first":"https://v3.football.api-sports.io/trophies?player=1","last":"https://v3.football.api-sports.io/trophies?player=2000"}
+{"note":"ids per ~16KiB URL using 1-char ids","approx":8172}
+{"case":"trophies-repeated-same-id","ids":1000,"status":200,"api_football_calls":1000}
+{"case":"fixtures-id","status":200,"api_football_calls":5,"urls":["https://v3.football.api-sports.io/fixtures?id=1","https://v3.football.api-sports.io/fixtures/events?fixture=1","https://v3.football.api-sports.io/fixtures/lineups?fixture=1","https://v3.football.api-sports.io/fixtures/statistics?fixture=1","https://v3.football.api-sports.io/fixtures/players?fixture=1"]}
+{"case":"fixtures-id-x3-same-id","api_football_calls":15}
+{"case":"predictions-150-sequential-same-ip","statuses_unique":[200],"api_football_calls":150}
+{"case":"standings-ttl0-x3","api_football_calls":3}

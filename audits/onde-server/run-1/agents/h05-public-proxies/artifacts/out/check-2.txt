@@ -1,0 +1,364 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+
+🔍 Fetching videos for match 1
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Dummy League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: BR
+✅ 7 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 7 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+      ✅ Found 7 total results from whitelist
+      ✅ Found 7 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+{"case":"default-region-results-found","url":"/match-videos/1?league=39&season=2024&refresh=true","status":200,"cached":false,"quota_used_reported":2828,"youtube_search_calls":28,"youtube_videos_calls":4,"search_units_at_100_each":2800,"distinct_channels":7,"key_param_present":true,"cache_upsert_region":["BR"],"ms":40}
+
+🔍 Fetching videos for match 1
+   Regions: BR, US, UK, ES, IT, DE, FR, GLOBAL
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Dummy League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: BR, US, UK, ES, IT, DE, FR, GLOBAL
+✅ 20 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ highlights: 0 videos
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ goals: 0 videos
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ interview: 0 videos
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 20 approved channels
+         ✓ 1 from TNT Sports Brasil
+         ✓ 1 from Premiere
+         ✓ 1 from SporTV
+         ✓ 1 from Globo Esporte
+         ✓ 1 from ESPN Brasil
+         ✓ 1 from CONMEBOL
+         ✓ 1 from OneFootball Brasil
+         ✓ 1 from beIN SPORTS USA
+         ✓ 1 from Fox Sports
+         ✓ 1 from CBS Sports
+         ✓ 1 from NBC Sports
+         ✓ 1 from Sky Sports Football
+         ✓ 1 from BT Sport
+         ✓ 1 from Premier League
+         ✓ 1 from LaLiga
+         ✓ 1 from Serie A
+         ✓ 1 from UC6J3m7l3kkxdyVcwCvQH6aA
+         ✓ 1 from Bundesliga
+         ✓ 1 from Ligue 1
+         ✓ 1 from UEFA
+      ✅ Found 20 total results from whitelist
+      ✅ Found 10 from approved channels
+      🔒 Final count: 0 videos from whitelist
+   ✅ analysis: 0 videos
+{"case":"all-regions-results-found","url":"/match-videos/1?league=39&season=2024&refresh=true&region=BR,US,UK,ES,IT,DE,FR,GLOBAL","status":200,"cached":false,"quota_used_reported":10868,"youtube_search_calls":80,"youtube_videos_calls":4,"search_units_at_100_each":8000,"distinct_channels":20,"key_param_present":true,"cache_upsert_region":["BR,US,UK,ES,IT,DE,FR,GLOBAL"],"ms":96}
+
+🔍 Fetching videos for match 1
+   Regions: BR, US, UK, ES, IT, DE, FR, GLOBAL
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Dummy League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: BR, US, UK, ES, IT, DE, FR, GLOBAL
+✅ 20 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away goals"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away interview"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 20 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+{"case":"all-regions-no-results","url":"/match-videos/1?league=39&season=2024&refresh=true&region=BR,US,UK,ES,IT,DE,FR,GLOBAL","status":200,"cached":false,"quota_used_reported":50868,"youtube_search_calls":400,"youtube_videos_calls":0,"search_units_at_100_each":40000,"distinct_channels":20,"key_param_present":true,"cache_upsert_region":["BR,US,UK,ES,IT,DE,FR,GLOBAL"],"ms":493}
+
+🔍 Fetching videos for match 1
+   Regions: GLOBAL, zz1
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Dummy League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: GLOBAL, zz1
+✅ 1 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away goals"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away interview"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Dummy League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+{"case":"arbitrary-region-key","url":"/match-videos/1?league=39&season=2024&refresh=true&region=GLOBAL,zz1","status":200,"cached":false,"quota_used_reported":52868,"youtube_search_calls":20,"youtube_videos_calls":0,"search_units_at_100_each":2000,"distinct_channels":1,"key_param_present":true,"cache_upsert_region":["GLOBAL,zz1"],"ms":50}

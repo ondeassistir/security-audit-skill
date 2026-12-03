@@ -1,0 +1,8 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"step":"1-baseline-victim-league-71","url":"/fixtures-rounds?league=71&season=2025","status":200,"rounds_returned":38,"first_round":"Regular Season - 1","upstream_calls":["https://v3.football.api-sports.io/fixtures/rounds?league=71&season=2025"],"db_select_filters":[[["league_id","71"],["season","2025"]]],"db_upsert_columns":[["league_id","season","payload","updated_at"]],"db_upsert_key":[["71","2025",38]]}
+{"step":"2-attacker-current-true-ttl0-on-other-league-39","url":"/fixtures-rounds?league=39&season=2025&current=true&ttl=0","status":200,"rounds_returned":1,"first_round":"Regular Season - 30","upstream_calls":["https://v3.football.api-sports.io/fixtures/rounds?league=39&season=2025&current=true"],"db_select_filters":[],"db_upsert_columns":[["league_id","season","payload","updated_at"]],"db_upsert_key":[["39","2025",1]]}
+{"step":"3-victim-league-39-all-rounds-after-poison","url":"/fixtures-rounds?league=39&season=2025","status":200,"rounds_returned":1,"first_round":"Regular Season - 30","upstream_calls":[],"db_select_filters":[[["league_id","39"],["season","2025"]]],"db_upsert_columns":[],"db_upsert_key":[]}
+{"step":"4-victim-league-39-repeat-memory-cached","url":"/fixtures-rounds?league=39&season=2025","status":200,"rounds_returned":1,"first_round":"Regular Season - 30","upstream_calls":[],"db_select_filters":[],"db_upsert_columns":[],"db_upsert_key":[]}
