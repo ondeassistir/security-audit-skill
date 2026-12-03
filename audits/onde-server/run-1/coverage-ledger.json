@@ -1680,15 +1680,70 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h12-tennis-spend",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": [],
+    "reviewed_paths": [
+      ".env.example",
+      "middleware/auth.js",
+      "render.yaml",
+      "routes/tennis.js",
+      "server.js",
+      "sources/onde-futebol-admin/server/notificationServer.js",
+      "sources/onde-futebol-admin/src/App.jsx"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h12-tennis-spend",
+        "reviewed_paths": [
+          "routes/tennis.js",
+          "server.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "An anonymous request must not cause an operator-paid RapidAPI tennis call unless it passes an auth, cache, or per-client rate gate first",
+        "method": "source",
+        "result": "server.js:168 mounts tennisRouter at /api/tennis with no middleware. The global middleware (server.js:59-90) is only cors, which allows any request without an Origin header, and express.json. routes/tennis.js:16-55 makes one fetch to https://<TENNIS_API_HOST>/api/tennis/tournament/${id} on every request, with x-rapidapi-key = TENNIS_API_KEY (lines 19, 33, 36-41). There is no cache, no id validation, no timeout, and no auth. middleware/auth.js:158 defines rateLimit, but nothing in server.js, routes/ or services/ mounts it. Only this route uses TENNIS_API_KEY, so the quota's only consumer is this anonymous proxy.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h12-tennis-spend",
+        "reviewed_paths": [
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol-admin/server/notificationServer.js",
+          "render.yaml",
+          ".env.example"
+        ],
+        "invariant": "Who legitimately calls this route and what the quota protects",
+        "method": "source",
+        "result": "The only in-repo caller is the admin panel's tournament-import form (sources/onde-futebol-admin/src/App.jsx:6276-6282). It sends a plain GET with no credentials. The legacy notificationServer.js:431 had the same unauthenticated route. render.yaml:56-59 and .env.example:45-47 show TENNIS_API_KEY is provisioned in deployment. So an admin-only import feature is reachable by anyone and spends the operator's RapidAPI key.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h12-tennis-spend",
+        "reviewed_paths": [
+          "routes/tennis.js",
+          "server.js"
+        ],
+        "invariant": "Repeated or distinct anonymous requests are not deduplicated, cached, or limited before the paid upstream call",
+        "method": "local",
+        "result": "I imported the real server.js and dispatched requests through the real router in the parent sandbox with a dummy TENNIS_API_KEY and the recording fetch stub (no network), all from one client IP and with no headers. 100 identical requests to /api/tennis/tournament/2363 returned 100x 200 and made 100 upstream fetches. 50 distinct ids made 50 upstream fetches. Every call carried the server x-rapidapi-key. No 429 was returned. An encoded-slash id produced https://tennisapi1.p.rapidapi.com/api/tennis/tournament/1/../../search/x, so the spend can target any endpoint on the same host (path injection itself is peer-owned).",
+        "artifact": "agents/h12-tennis-spend/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+    ],
+    "unresolved": [
+      "The RapidAPI tennis plan's request quota and overage billing policy (hard cap vs per-request overage) are not in the repository.",
+      "Whether an edge layer (Cloudflare or Coolify Traefik) rate-limits or caches /api/tennis/* is not source-visible."
+    ],
     "bookkeeping": {
       "origin": "post-wave-1 coverage critic",
-      "critic_reason": "server.js:168 mounts tennisRouter at /api/tennis with no middleware. routes/tennis.js:16-41 sends one fetch per anonymous request, with the server x-rapidapi-key, to https://<host>/api/tennis/tournament/${id}. There is no cache, dedupe or limiter, and the rateLimit at middleware/auth.js:158 is never mounted. The public-proxy resource unit's starting_paths and reviewed_paths leave out routes/tennis.js, and its candidate 'routes/public-proxies:anonymous-api-football-no-rate-limit' covers only the API-Football key. The injection unit reviewed tennis.js only for URL interpolation. The architecture names the RapidAPI tennis quota as a protected resource, and no unit has checked spend on it."
+      "critic_reason": "server.js:168 mounts tennisRouter at /api/tennis with no middleware. routes/tennis.js:16-41 sends one fetch per anonymous request, with the server x-rapidapi-key, to https://<host>/api/tennis/tournament/${id}. There is no cache, dedupe or limiter, and the rateLimit at middleware/auth.js:158 is never mounted. The public-proxy resource unit's starting_paths and reviewed_paths leave out routes/tennis.js, and its candidate 'routes/public-proxies:anonymous-api-football-no-rate-limit' covers only the API-Football key. The injection unit reviewed tennis.js only for URL interpolation. The architecture names the RapidAPI tennis quota as a protected resource, and no unit has checked spend on it.",
+      "hardening": [
+        "routes/tennis.js:44-50 sends the upstream RapidAPI error body (details: errorText) to anonymous callers. This can reveal plan or quota status messages. Return a generic error and log the details server-side.",
+        "routes/tennis.js:36 calls fetch with no AbortSignal timeout, so a slow upstream keeps anonymous request handlers open for undici's default timeouts (minutes). Add AbortSignal.timeout(10000).",
+        "Suggested fix for the candidate: mount the route behind requireBasicAuth (and have the admin panel send its credentials), validate id with /^\\d+$/ before building the URL, and add a short TTL cache keyed by the numeric id."
+      ]
     }
   },
   {

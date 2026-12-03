@@ -1,0 +1,69 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+    "title": "Anonymous /api/tennis/tournament/:id spends the operator's RapidAPI tennis quota once per request, with no auth, cache or rate limit",
+    "description": "GET /api/tennis/tournament/:id is mounted with no middleware. On every request it forwards to the RapidAPI tennis host with the server's TENNIS_API_KEY. The only legitimate caller in the repo is the admin panel's tournament-import form, but the route accepts anyone. It has no cache and no per-client limit, so each anonymous request is one billed RapidAPI call. With the decoded :id, the caller can also choose any endpoint on that host. A script that costs the attacker almost nothing can either run up per-request overage charges on the operator's RapidAPI account or use up the plan's quota, which breaks admin tournament imports until the quota resets. Which of the two happens depends on the RapidAPI plan, which is outside the repository.",
+    "claimed_root_cause": "routes/tennis.js:16-55 calls fetch with x-rapidapi-key = TENNIS_API_KEY on every request. server.js:168 mounts the router with no auth, and the existing rateLimit middleware (middleware/auth.js:158) is not applied anywhere. The route has no cache of tournament responses and does not validate :id, so the paid work per request is fixed and repeatable without limit by an anonymous client.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 168,
+        "scope": "app.use('/api/tennis', tennisRouter)",
+        "description": "Router mounted with no auth or rate-limit middleware. The only global middleware is cors (which passes requests without an Origin header) and express.json."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/tennis.js",
+        "line": 17,
+        "scope": "router.get('/tournament/:id')",
+        "description": "id is taken from the decoded path parameter with no format or numeric check."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/tennis.js",
+        "line": 33,
+        "scope": "router.get('/tournament/:id')",
+        "description": "The upstream URL is built from the configured tennis host and the caller's id. There is no cache lookup before it."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/tennis.js",
+        "line": 36,
+        "scope": "router.get('/tournament/:id')",
+        "description": "fetch to RapidAPI with x-rapidapi-key: TENNIS_API_KEY (line 39). One billed upstream call per anonymous request, and the result is relayed back at line 55."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "middleware/auth.js",
+        "line": 158,
+        "description": "rateLimit middleware is defined, but no route or app.use mounts it."
+      },
+      {
+        "file": "routes/tennis.js",
+        "line": 19,
+        "description": "The server-held TENNIS_API_KEY (or the VITE_ fallback) is attached to every proxied call."
+      },
+      {
+        "file": "sources/onde-futebol-admin/src/App.jsx",
+        "line": 6276,
+        "description": "The only in-repo caller is the admin panel's tournament-import form. It sends no credentials, so the route was never meant as a public data feed."
+      },
+      {
+        "file": "render.yaml",
+        "line": 56,
+        "description": "TENNIS_API_KEY is provisioned in the deployment configuration, so the paid key is live in production."
+      }
+    ],
+    "blockers": [
+      "The RapidAPI tennis plan's monthly or daily request quota, and whether calls beyond it are blocked (hard cap) or billed as per-request overage, are not in the repository. This decides whether the impact is operator spend or denial of the admin import feature.",
+      "Whether an edge layer in front of the Coolify deployment (Cloudflare, Traefik middleware) applies a per-IP rate limit or cache to /api/tennis/* is not visible in source."
+    ],
+    "validation_plan": {
+      "local": "Already observed in check-1: through the real server.js router with a recording fetch stub, 100 identical anonymous requests made 100 upstream RapidAPI calls with the server key, and 50 distinct ids made 50, all with no 429. Regression test: after the fix, the same harness should return 401 without admin credentials, reject a non-numeric id with 400, and make at most one upstream call for repeated identical ids within the cache TTL.",
+      "deployment": "The owner checks the RapidAPI developer dashboard for the tennis app: the plan's quota, its overage pricing or hard-limit setting, and the current usage and request sources. The owner also checks the Cloudflare and Coolify/Traefik configuration for any rate limit or cache rule on /api/tennis/*. No probing of the live service is needed."
+    }
+  }
+]
