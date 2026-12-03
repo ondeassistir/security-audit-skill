@@ -1,0 +1,15 @@
+[
+  {
+    "surface": "Supabase PostgREST tables that server workers and public routes trust (notifications_campaigns, notification_journeys, automation_rules, matches, page_content, user_fcm_tokens, admin_users)",
+    "boundary": "app user holding an own-auth 'authenticated' JWT (or the anon key) writing directly to Supabase, bypassing server routes",
+    "subsystem": "Supabase RLS/grants (sql/ and external onde-futebol-admin migrations) + services/own-auth.js token role",
+    "attack_class": "ATTACK-CLASSES.md#Access control",
+    "starting_paths": [
+      "services/own-auth.js",
+      "workers/campaign-scheduler.js",
+      "sql/fixtures-single-table/README.md",
+      "docs/notifications.md"
+    ],
+    "reason": "No current unit owns the direct-to-PostgREST write surface. own-auth mints PostgREST-accepted 'authenticated' tokens to every app user, and several tables the service-role server treats as admin- or pipeline-authored (campaigns, journeys, automation rules, matches, page content, admin_users) have no RLS definition in this repository. A deterministic unit should map each server-trusted table's anon/authenticated policies from the owner's database or the external migrations."
+  }
+]

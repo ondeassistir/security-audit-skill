@@ -1336,11 +1336,90 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h10-workers-chains",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "docs/notifications.md",
+      "routes/campaign.js",
+      "routes/fixtures.js",
+      "routes/notifications-v2.js",
+      "routes/notifications.js",
+      "routes/page-content.js",
+      "services/audience.js",
+      "services/campaigns.js",
+      "services/notification.js",
+      "services/own-auth.js",
+      "services/push.js",
+      "services/sport-alerts.js",
+      "workers/campaign-scheduler.js",
+      "workers/live-sync.js",
+      "workers/notification-engine.js",
+      "workers/sport-notifications.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h10-workers-chains",
+        "reviewed_paths": [
+          "services/campaigns.js",
+          "workers/campaign-scheduler.js",
+          "services/push.js",
+          "services/audience.js",
+          "routes/notifications-v2.js",
+          "docs/notifications.md",
+          "services/own-auth.js"
+        ],
+        "invariant": "A stored notifications_campaigns / notification_journeys row must satisfy validateContent (title<=120, https image, safe data keys, link scheme) and come from an authorized author before the scheduler pushes it to every device; the consumer must not rely on the writer having used buildCampaignRow/validateJourney.",
+        "method": "local",
+        "result": "Sandboxed harness: validateContent rejects the dummy content (title 200 chars, http image, data key 'bad key!'), yet schedulerTick claimed the same stored row (server_scope null, audience {mode:'all'}), executeCampaign sent it via sendEachForMulticast to both dummy tokens with title length 200, url/link 'javascript:void(0)', imageUrl http, data key 'bad key!', and patched status 'sent'. runJourney likewise sent an unvalidated journey row. Validation happens only in the admin route path (buildCampaignRow/validateJourney); the scheduler/executor re-applies none of it. Who besides the Basic-Auth admin API can write these tables (RLS/grants for anon/authenticated, which own-auth tokens satisfy) is not in this repository.",
+        "artifact": "agents/h10-workers-chains/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h10-workers-chains",
+        "reviewed_paths": [
+          "routes/page-content.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Model context for stored public page content must not be writable by a lower-trust principal, and generation (paid Anthropic calls, durable page_content writes) must require authority.",
+        "method": "source",
+        "result": "POST /generate-page-content and /pre-generate-daily are behind requireApiSecret (peer-owned middleware unit). Prompt context is built only from matches (written by live-sync from API-Football), teams_map_full, channels_index and leagues; no route in this repository lets an anonymous or app-user principal write those tables, so no attacker-controlled indirect-injection source reaches the model here. GET /page-content, /bulk and /recent are intentionally public reads of public content with bounded limit and eq() filters. Final HTML rendering happens in the Astro site outside this repository. No boundary failure source-visible beyond the shared table-write prerequisite recorded in the candidate/uncovered entry.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h10-workers-chains",
+        "reviewed_paths": [
+          "workers/notification-engine.js",
+          "services/notification.js",
+          "routes/fixtures.js",
+          "routes/notifications.js",
+          "routes/campaign.js"
+        ],
+        "invariant": "Live-match push text and audience must derive only from provider data and owner-bound subscriptions, not from caller-chosen content or another user's identity.",
+        "method": "source",
+        "result": "Push titles/bodies are built from matches rows (live-sync, API-Football) and fixed templates; audience is automation_rules target (Basic-Auth admin) plus user_followed_teams and user_match_subscriptions. The anonymous /fixtures/add-match and /refresh-match only let the caller choose an api_football_id passed as an axios param; the stored row is the provider response (transformFixture is identity), so caller-controlled text does not reach matches through them (peer-owned ensureAdmin unit). /notifications/match-subscribe binds req.user.id; /notifications/subscribe takes user_id from the body, letting a signed-in user enrol another user into team pushes (peer-owned DATA-ISOLATION unit for routes/notifications.js subscription routes). /api/notifications/campaign requires Basic Auth or API_SECRET_KEY (same principal as its sends). No additional chain owned by this unit.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h10-workers-chains",
+        "reviewed_paths": [
+          "workers/sport-notifications.js",
+          "services/sport-alerts.js"
+        ],
+        "invariant": "Sport alerts must go once per event only to followers of the event's teams/drivers who did not opt out, with bounded collapse keys and encoded deep-link paths.",
+        "method": "source",
+        "result": "Claim-before-send via sport_notification_events upsert with ignoreDuplicates gives at-most-once; empty team lists return no users; KINDS gate restricts kinds; user_notification_preferences opt-outs are removed; deep-link ids are encodeURIComponent'd; collapseKey caps APNs id at 64 bytes. Inputs are pipeline tables (nba/nfl/f1/volleybr) not written by any route in this repository. No boundary failure found.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "services/campaigns.js:51-58 isUrlLike accepts any URL scheme for link_url (javascript:, intent:, file:, data:) on the validated admin path; restrict to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and fail the row on error so the consumer no longer depends on the writer.",
+        "routes/page-content.js legacy generators (requireApiSecret) store raw model output as public page_content without the content-engine's broadcaster/kickoff validation noted in the file header; inputs are pipeline/provider tables only, so this is an integrity/accuracy hardening item, not a cross-principal finding.",
+        "services/notification.js:365-369 maps any automation_rules.target_type other than all_users/team_followers to targetType 'teams' with teamIds null, so sendCampaign throws and match subscribers are skipped; reliability issue with no security boundary."
+      ]
+    }
   }
 ]

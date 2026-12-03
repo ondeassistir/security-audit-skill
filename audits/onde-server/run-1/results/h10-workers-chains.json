@@ -1,0 +1,201 @@
+{
+  "units": [
+    {
+      "coverage_id": "workers%2Fnotification-engine.js%3B%20workers%2Fcampaign-scheduler.js%3B%20workers%2Flive-sync.js%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fpage-content.js::services%2Fcampaigns.js%20validation%3B%20services%2Fpush.js%20audience%20resolution::workers%2Bpage-content::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "services/campaigns.js",
+        "workers/campaign-scheduler.js",
+        "services/push.js",
+        "services/audience.js",
+        "routes/notifications-v2.js",
+        "docs/notifications.md",
+        "services/own-auth.js",
+        "routes/page-content.js",
+        "workers/live-sync.js",
+        "workers/notification-engine.js",
+        "services/notification.js",
+        "routes/fixtures.js",
+        "routes/notifications.js",
+        "routes/campaign.js",
+        "workers/sport-notifications.js",
+        "services/sport-alerts.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "h10-workers-chains",
+          "reviewed_paths": [
+            "services/campaigns.js",
+            "workers/campaign-scheduler.js",
+            "services/push.js",
+            "services/audience.js",
+            "routes/notifications-v2.js",
+            "docs/notifications.md",
+            "services/own-auth.js"
+          ],
+          "invariant": "A stored notifications_campaigns / notification_journeys row must satisfy validateContent (title<=120, https image, safe data keys, link scheme) and come from an authorized author before the scheduler pushes it to every device; the consumer must not rely on the writer having used buildCampaignRow/validateJourney.",
+          "method": "local",
+          "result": "Sandboxed harness: validateContent rejects the dummy content (title 200 chars, http image, data key 'bad key!'), yet schedulerTick claimed the same stored row (server_scope null, audience {mode:'all'}), executeCampaign sent it via sendEachForMulticast to both dummy tokens with title length 200, url/link 'javascript:void(0)', imageUrl http, data key 'bad key!', and patched status 'sent'. runJourney likewise sent an unvalidated journey row. Validation happens only in the admin route path (buildCampaignRow/validateJourney); the scheduler/executor re-applies none of it. Who besides the Basic-Auth admin API can write these tables (RLS/grants for anon/authenticated, which own-auth tokens satisfy) is not in this repository.",
+          "artifact": "agents/h10-workers-chains/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "h10-workers-chains",
+          "reviewed_paths": [
+            "routes/page-content.js",
+            "workers/live-sync.js"
+          ],
+          "invariant": "Model context for stored public page content must not be writable by a lower-trust principal, and generation (paid Anthropic calls, durable page_content writes) must require authority.",
+          "method": "source",
+          "result": "POST /generate-page-content and /pre-generate-daily are behind requireApiSecret (peer-owned middleware unit). Prompt context is built only from matches (written by live-sync from API-Football), teams_map_full, channels_index and leagues; no route in this repository lets an anonymous or app-user principal write those tables, so no attacker-controlled indirect-injection source reaches the model here. GET /page-content, /bulk and /recent are intentionally public reads of public content with bounded limit and eq() filters. Final HTML rendering happens in the Astro site outside this repository. No boundary failure source-visible beyond the shared table-write prerequisite recorded in the candidate/uncovered entry.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h10-workers-chains",
+          "reviewed_paths": [
+            "workers/notification-engine.js",
+            "services/notification.js",
+            "routes/fixtures.js",
+            "routes/notifications.js",
+            "routes/campaign.js"
+          ],
+          "invariant": "Live-match push text and audience must derive only from provider data and owner-bound subscriptions, not from caller-chosen content or another user's identity.",
+          "method": "source",
+          "result": "Push titles/bodies are built from matches rows (live-sync, API-Football) and fixed templates; audience is automation_rules target (Basic-Auth admin) plus user_followed_teams and user_match_subscriptions. The anonymous /fixtures/add-match and /refresh-match only let the caller choose an api_football_id passed as an axios param; the stored row is the provider response (transformFixture is identity), so caller-controlled text does not reach matches through them (peer-owned ensureAdmin unit). /notifications/match-subscribe binds req.user.id; /notifications/subscribe takes user_id from the body, letting a signed-in user enrol another user into team pushes (peer-owned DATA-ISOLATION unit for routes/notifications.js subscription routes). /api/notifications/campaign requires Basic Auth or API_SECRET_KEY (same principal as its sends). No additional chain owned by this unit.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h10-workers-chains",
+          "reviewed_paths": [
+            "workers/sport-notifications.js",
+            "services/sport-alerts.js"
+          ],
+          "invariant": "Sport alerts must go once per event only to followers of the event's teams/drivers who did not opt out, with bounded collapse keys and encoded deep-link paths.",
+          "method": "source",
+          "result": "Claim-before-send via sport_notification_events upsert with ignoreDuplicates gives at-most-once; empty team lists return no users; KINDS gate restricts kinds; user_notification_preferences opt-outs are removed; deep-link ids are encodeURIComponent'd; collapseKey caps APNs id at 64 bytes. Inputs are pipeline tables (nba/nfl/f1/volleybr) not written by any route in this repository. No boundary failure found.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+      "title": "Campaign scheduler broadcasts any stored campaign/journey row without re-validating content or author",
+      "description": "The campaign scheduler (workers/campaign-scheduler.js) claims every due notifications_campaigns row whose server_scope is this server's label or NULL and hands it to executeCampaign, which pushes it with the server's Firebase credentials to the row's audience (including {mode:'all'}, every registered device). Content validation (validateContent: title/body length, https-only image, link must parse, safe data keys) and authorship checks exist only in the Basic-Auth admin route (routes/notifications-v2.js -> buildCampaignRow). The executor re-applies only normalizeAudience and an FCM size check, and runJourney does the same for notification_journeys. A bounded local check showed a row that validateContent rejects (200-char title, http image, javascript: link, invalid data key) being claimed and sent to all dummy tokens and marked 'sent'. Source comments and docs state the old admin panel wrote these rows (including status changes) directly from the browser through Supabase, and own-auth now issues every signed-in app user a PostgREST-accepted 'authenticated' token. If RLS/grants on notifications_campaigns or notification_journeys still allow anon or authenticated writes, any app user could insert a scheduled row and the server would act as a confused deputy, pushing attacker text and links to every device. The decisive RLS/grant fact lives in the onde-futebol-admin migration, not in this repository. The same table-write question also decides whether automation_rules, matches and page_content (consumed by notification-engine and page-content) can be tampered with.",
+      "claimed_root_cause": "The trust boundary for push content and authorship is enforced only at one writer (the admin REST route), while the privileged consumer (campaign scheduler / executeCampaign / runJourney) treats any row in notifications_campaigns or notification_journeys as validated and admin-authored. If any other principal can write those tables directly (as the old browser-based admin panel did), the server-side sender delivers unvalidated content to the whole audience.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "workers/campaign-scheduler.js",
+          "line": 89,
+          "scope": "runDueCampaigns",
+          "description": "notif_claim_due_campaigns claims due rows scoped to SERVER_LABEL or NULL server_scope (lines 11-13); the row's content and author are whatever is stored in notifications_campaigns."
+        },
+        {
+          "kind": "propagation",
+          "file": "workers/campaign-scheduler.js",
+          "line": 121,
+          "scope": "runDueCampaigns",
+          "description": "Each claimed row is passed straight to executeCampaign with no validation or author check."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/campaigns.js",
+          "line": 266,
+          "scope": "executeCampaign",
+          "description": "campaignAudience only normalizes the stored audience ({mode:'all'} stays all devices) and campaignPushData (line 267) only builds the data map; validateContent is not called."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/push.js",
+          "line": 289,
+          "scope": "deliverToAudience",
+          "description": "Walks every token page of the audience via notif_audience_page and sends each page."
+        },
+        {
+          "kind": "sink",
+          "file": "services/push.js",
+          "line": 182,
+          "scope": "sendMessageToTokens",
+          "description": "admin.messaging().sendEachForMulticast delivers the stored title/body/url/link/imageUrl/extra data to every device in batches of 500 using the server's Firebase credentials."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "services/campaigns.js",
+          "line": 104,
+          "description": "validateContent is applied in buildCampaignRow, which only the admin route path calls (routes/notifications-v2.js:492 and :508)."
+        },
+        {
+          "file": "services/campaigns.js",
+          "line": 245,
+          "description": "executeCampaign trusts the stored row: no validateContent, no author or server_scope check, only DEAD_MATCH/kickoff checks for kickoff-relative campaigns."
+        },
+        {
+          "file": "services/campaigns.js",
+          "line": 462,
+          "description": "runJourney builds journeyPushData from the stored journey row without validateJourney, then delivers via deliverToAudience (line 478)."
+        },
+        {
+          "file": "workers/campaign-scheduler.js",
+          "line": 7,
+          "description": "Comment: rows 'the old admin panel left in \"sending\" (it set the status from the browser ...)', i.e. a browser-side Supabase client wrote this table directly; lines 76-84 still handle such rows."
+        },
+        {
+          "file": "docs/notifications.md",
+          "line": 26,
+          "description": "'The old panel saved rows with status = scheduled; nothing on any server ever read them' - the scheduler now sends rows written by that browser path."
+        },
+        {
+          "file": "services/own-auth.js",
+          "line": 330,
+          "description": "Every signed-in app user receives an HS256 token with aud/role 'authenticated' signed with the project JWT secret; docs/own-auth.md:9-10 states PostgREST and RLS accept it, so any 'authenticated' write policy is reachable by ordinary app users."
+        },
+        {
+          "file": "services/audience.js",
+          "line": 56,
+          "description": "normalizeAudience returns {mode:'all'} for mode 'all' (and for missing/invalid input objects, line 53), so a stored row can target every device."
+        },
+        {
+          "file": "services/campaigns.js",
+          "line": 71,
+          "description": "Even on the validated path, isUrlLike accepts any scheme (javascript:, intent:, file:), so link_url is not constrained to https/app deep links."
+        }
+      ],
+      "blockers": [
+        "Row-level security policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are defined in the onde-futebol-admin migration database/migrations/20261105_notifications_v2.sql, which is not in this repository; whether any principal other than the service role can INSERT or UPDATE these rows is not source-visible.",
+        "The body of notif_claim_due_campaigns (which statuses and server_scope values it claims) is not in this repository; the NULL-scope claim is documented only by the comment at workers/campaign-scheduler.js:11-13.",
+        "Whether the mobile app opens data.url/data.link with non-https schemes (app code not in this repository) affects impact only, not the trust gap."
+      ],
+      "validation_plan": {
+        "local": "Already performed (check-1): sandboxed schedulerTick with a stubbed claim returning a row that validateContent rejects shows executeCampaign and runJourney pushing it unchanged to all dummy tokens. Regression after a fix: the same harness must show the row marked failed with the validateContent error and zero FCM calls.",
+        "deployment": "Owner, read-only in the Supabase SQL editor: select tablename, policyname, roles, cmd, qual, with_check from pg_policies where tablename in ('notifications_campaigns','notification_journeys','automation_rules','matches','page_content'); and select table_name, grantee, privilege_type from information_schema.role_table_grants where grantee in ('anon','authenticated') and table_name in the same list; and \\sf notif_claim_due_campaigns. The candidate is confirmed if anon or authenticated has INSERT/UPDATE permitted by policy on notifications_campaigns or notification_journeys (and the claim function selects status='scheduled', scheduled_at<=now(), server_scope null); it is disproved if only service_role can write. Do not insert a scheduled row against production."
+      }
+    }
+  ],
+  "hardening": [
+    "services/campaigns.js:51-58 isUrlLike accepts any URL scheme for link_url (javascript:, intent:, file:, data:) on the validated admin path; restrict to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and fail the row on error so the consumer no longer depends on the writer.",
+    "routes/page-content.js legacy generators (requireApiSecret) store raw model output as public page_content without the content-engine's broadcaster/kickoff validation noted in the file header; inputs are pipeline/provider tables only, so this is an integrity/accuracy hardening item, not a cross-principal finding.",
+    "services/notification.js:365-369 maps any automation_rules.target_type other than all_users/team_followers to targetType 'teams' with teamIds null, so sendCampaign throws and match subscribers are skipped; reliability issue with no security boundary."
+  ],
+  "uncovered": [
+    {
+      "surface": "Supabase PostgREST tables that server workers and public routes trust (notifications_campaigns, notification_journeys, automation_rules, matches, page_content, user_fcm_tokens, admin_users)",
+      "boundary": "app user holding an own-auth 'authenticated' JWT (or the anon key) writing directly to Supabase, bypassing server routes",
+      "subsystem": "Supabase RLS/grants (sql/ and external onde-futebol-admin migrations) + services/own-auth.js token role",
+      "attack_class": "ATTACK-CLASSES.md#Access control",
+      "starting_paths": [
+        "services/own-auth.js",
+        "workers/campaign-scheduler.js",
+        "sql/fixtures-single-table/README.md",
+        "docs/notifications.md"
+      ],
+      "reason": "No current unit owns the direct-to-PostgREST write surface. own-auth mints PostgREST-accepted 'authenticated' tokens to every app user, and several tables the service-role server treats as admin- or pipeline-authored (campaigns, journeys, automation rules, matches, page content, admin_users) have no RLS definition in this repository. A deterministic unit should map each server-trusted table's anon/authenticated policies from the owner's database or the external migrations."
+    }
+  ]
+}
