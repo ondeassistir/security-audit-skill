@@ -1,0 +1,13 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎬 Generating combined reel "harness-a" from 2 slide(s)...
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+A.slide-00 written bytes = 12582912  streamed = 12582912
+A.fetch calls (hasSignal => AbortSignal/timeout passed): [{"url":"http://big.fixture.invalid/a.jpg","hasSignal":false},{"url":"http://hang.fixture.invalid/b.jpg","hasSignal":false}]
+A still pending after 3s = true
+B generate-reel-multi -> 429 {"error":"A reel is already being generated. Reels render one at a time — wait for it to finish and try again."}
+C generate-reel -> 429 {"error":"A reel is already being generated. Reels render one at a time — wait for it to finish and try again."}
+tmp dirs still present = ["reel-multi-harness-a-Qzjb25"]

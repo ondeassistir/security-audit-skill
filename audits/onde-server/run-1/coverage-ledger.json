@@ -2513,15 +2513,86 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h13-download-bounds",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "image-generator/app.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/requirements.txt",
+      "image-generator/soccer_image_generator.py",
+      "reel-encoder/server.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h13-download-bounds",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js",
+          "services/reel.js",
+          "services/reel-compose.js",
+          "reel-encoder/server.js"
+        ],
+        "invariant": "Caller-chosen slide_urls downloads in /api/social/generate-reel-multi have a per-object byte cap, a total deadline, and cannot hold the process-wide reel lock indefinitely",
+        "method": "source",
+        "result": "server.js:167 mounts /api/social with no auth. routes/social.js:1115 caps only the slide count (MAX_REEL_SLIDES=10). services/reel.js:246 calls fetch(slide.url) with no signal or timeout, and :251 buffers the whole body with arrayBuffer() before writeFile to os.tmpdir(), with no Content-Length or streamed byte check. All of this runs inside withReelLock with reelInFlight=true (:663-664), and that flag is reset only in finally (:699). While it is set, both reel routes answer 429 (routes/social.js:685,1132). The only wait bound is undici's default per-chunk idle timeout (headers and body, 300s each), which a trickling server can avoid. The sibling encoder has a 64 MiB body cap (reel-encoder/server.js:87); the Node download has no equivalent.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h13-download-bounds",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js",
+          "services/reel.js"
+        ],
+        "invariant": "A slide fetch with no cap and no deadline holds reelInFlight and denies reel generation to every other caller",
+        "method": "local",
+        "result": "An anonymous POST /api/social/generate-reel-multi was sent through the real server.js with two in-process fixture URLs. The 12 MiB slide was written in full (slide-00.jpg = 12582912 bytes). Neither fetch got an AbortSignal (hasSignal=false). With the second body never finishing, request A was still pending after 3s. A second caller then got 429 on both generate-reel-multi and generate-reel, and the temp dir was still on disk. An unrelated undici WASM allocation rejection in the log comes from the 2 GiB address-space limit and is not on this path.",
+        "artifact": "agents/h13-download-bounds/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "h13-download-bounds",
+        "reviewed_paths": [
+          "services/reel.js"
+        ],
+        "invariant": "The reel-in-flight flag is cleared on every failure path",
+        "method": "local",
+        "result": "With an unwritable TMPDIR, mkdtemp at services/reel.js:665 threw EACCES. It runs after reelInFlight=true (:664) and outside the try/finally, so the flag was never reset: later generate-reel-multi and generate-reel calls returned 429 even though no job was running. The same ordering exists in generateReel (:596-597). Recorded as hardening; an anonymous caller cannot force a mkdtemp failure on its own.",
+        "artifact": "agents/h13-download-bounds/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h13-download-bounds",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/image-generator.js",
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/requirements.txt"
+        ],
+        "invariant": "A caller background_url sent to the Pillow sidecar is bounded in bytes, total time and decoded pixels before it allocates memory",
+        "method": "source",
+        "result": "/api/social/template-preview (routes/social.js:617,631) and /summary-preview (:832,855) forward background_url to Flask /preview and /preview-summary (services/image-generator.js:351,307). There it becomes template_path or background (image-generator/app.py:148,187,364) and reaches _open_template (soccer_image_generator.py:210; matchday_summary.py:408). That function calls requests.get(tpl, timeout=15) with no stream and no size check (:223), keeps the whole response.content (:225-226), then runs Image.open(...).convert('RGBA') (:231). Nothing in the repo lowers Image.MAX_IMAGE_PIXELS, so Pillow (>=11, per requirements.txt) only warns up to about 89.5M pixels and errors only above about 179M. That means a highly compressed image under 1 MB can make the sidecar allocate hundreds of MB. The requests timeout is per read, not a total deadline. Node aborts its own call after 60s (services/image-generator.js:175), but the Flask worker thread keeps running; the dev server is threaded by default (app.py:386). The sidecar cannot be run in the approved runner (Flask and pytz are missing, Pillow is not exposed).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+      "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+    ],
     "unresolved": [],
     "bookkeeping": {
       "origin": "post-wave-1 coverage critic",
-      "critic_reason": "resolveSlideImages (services/reel.js:238-251) buffers each anonymous slide_url fully with Buffer.from(await resp.arrayBuffer()), with no Content-Length or byte cap. It then writes the bytes to the tmp dir, so MAX_REEL_SLIDES (reel.js:661) bounds the number of slides but not their size. _open_template (image-generator/soccer_image_generator.py:219-231) calls requests.get(tpl) without stream or a size cap, keeps response.content in template_cache keyed by the caller URL, and decodes it with Image.open. Both are reachable anonymously through routes/social.js:617,832,1102-1113. The resource unit (h03) checked only canvas size, TTS and Anthropic spend. The file-handling unit (h02) checked SSRF and R2 keys and mentioned size only in passing. No unit checked a memory or disk bound for these downloads, or a Pillow decompression-bomb bound for caller-supplied images. This accepts the in-scope part of hunter proposal h02 without duplicating the canvas candidate."
+      "critic_reason": "resolveSlideImages (services/reel.js:238-251) buffers each anonymous slide_url fully with Buffer.from(await resp.arrayBuffer()), with no Content-Length or byte cap. It then writes the bytes to the tmp dir, so MAX_REEL_SLIDES (reel.js:661) bounds the number of slides but not their size. _open_template (image-generator/soccer_image_generator.py:219-231) calls requests.get(tpl) without stream or a size cap, keeps response.content in template_cache keyed by the caller URL, and decodes it with Image.open. Both are reachable anonymously through routes/social.js:617,832,1102-1113. The resource unit (h03) checked only canvas size, TTS and Anthropic spend. The file-handling unit (h02) checked SSRF and R2 keys and mentioned size only in passing. No unit checked a memory or disk bound for these downloads, or a Pillow decompression-bomb bound for caller-supplied images. This accepts the in-scope part of hunter proposal h02 without duplicating the canvas candidate.",
+      "hardening": [
+        "services/reel.js:664-665 and :596-597 set reelInFlight=true before an mkdtemp that sits outside the try/finally. Any mkdtemp failure (EACCES/ENOSPC) leaves reel generation answering 429 until restart (observed in check-1). Move both statements inside the try.",
+        "services/reel-compose.js:143-157 runFfmpeg has no wall-clock timeout, and slide images are not checked for dimensions before '-loop 1' decode plus scale. A caller slide with huge pixel dimensions makes ffmpeg re-decode the full-size image every frame while the reel lock is held. Add an ffprobe/pixel check and a kill timer.",
+        "image-generator/app.py:173-196 /preview temporarily replaces methods on the shared generator instance (_get_kickoff_color, _draw_league_info) while running under a threaded Flask server, so concurrent renders can pick up another request's overrides. This affects output integrity only."
+      ]
     }
   },
   {

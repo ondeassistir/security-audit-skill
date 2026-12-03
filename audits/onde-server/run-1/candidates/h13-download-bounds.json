@@ -1,0 +1,224 @@
+[
+  {
+    "proposed_verdict": "confirmed",
+    "fingerprint": "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+    "title": "Anonymous slide_urls download has no size cap or deadline and holds the process-wide reel lock, blocking all reel generation",
+    "description": "POST /api/social/generate-reel-multi accepts up to 10 caller-chosen slide_urls with no authentication. services/reel.js resolveSlideImages fetches each one with no AbortSignal, timeout or byte limit, buffers the whole body in Node memory, and writes it to the shared temp directory. All of this happens inside the process-wide withReelLock while reelInFlight is true. A caller who points a slide at a server that trickles bytes (or never finishes the body) keeps the lock and flag held for as long as the connection lives. Meanwhile every operator's /generate-reel and /generate-reel-multi request gets 429, until the slow server lets go or the process restarts. A caller who points at a large or highly compressed body (undici's fetch decodes Content-Encoding) makes Node buffer an arbitrarily large ArrayBuffer and write it to tmp. Only the lock-hold denial and the uncapped byte write were demonstrated. Process-wide memory exhaustion and ffmpeg decode amplification from oversized slide dimensions (services/reel-compose.js runFfmpeg has no timeout) were not demonstrated and do not affect the severity.",
+    "root_cause": "resolveSlideImages (services/reel.js:246-251) calls fetch(slide.url) without a signal and reads resp.arrayBuffer() with no Content-Length or streamed byte limit. It runs inside withReelLock after reelInFlight=true (services/reel.js:663-664), and the flag is cleared only when the job settles (:699). The routes rely on that flag to refuse other callers (routes/social.js:685,1132). The only source-visible bounds are the slide count (routes/social.js:1115) and undici's per-chunk idle timeouts, so neither bytes nor total time is limited.",
+    "intended_behavior": "Each caller-supplied slide download should have a total deadline and a byte cap at about the size the encoder accepts (the encoder itself rejects bodies over 64 MiB at reel-encoder/server.js:87), and should check image dimensions before ffmpeg. A slow or oversized source should fail that one job quickly and release the reel lock, without blocking other operators.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 167,
+        "scope": "app.use('/api/social', socialRouter)",
+        "description": "Social router mounted with no authentication middleware"
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1102,
+        "scope": "router.post('/generate-reel-multi')",
+        "description": "Caller-supplied slide_urls taken from the body; only the count is checked (line 1115)"
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/social.js",
+        "line": 1191,
+        "scope": "router.post('/generate-reel-multi')",
+        "description": "Slides {url} passed to generateMultiReel"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 664,
+        "scope": "generateMultiReel",
+        "description": "reelInFlight=true inside the process-wide withReelLock; cleared only in finally at line 699"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel.js",
+        "line": 246,
+        "scope": "resolveSlideImages",
+        "description": "fetch(slide.url) with no signal, timeout or size limit"
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel.js",
+        "line": 251,
+        "scope": "resolveSlideImages",
+        "description": "Whole body buffered with arrayBuffer() and written to os.tmpdir() with no byte cap; the lock stays held until the body completes"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/reel.js",
+        "line": 246,
+        "description": "const resp = await fetch(slide.url); no options, so no AbortSignal and no deadline"
+      },
+      {
+        "file": "services/reel.js",
+        "line": 251,
+        "description": "await fs.writeFile(imagePath, Buffer.from(await resp.arrayBuffer())); full-body buffering with no length check"
+      },
+      {
+        "file": "services/reel.js",
+        "line": 573,
+        "description": "isReelInFlight() exposes the process-wide flag the routes use to refuse every other caller"
+      },
+      {
+        "file": "routes/social.js",
+        "line": 1132,
+        "description": "generate-reel-multi returns 429 while any reel is in flight (generate-reel does the same at line 685)"
+      },
+      {
+        "file": "routes/social.js",
+        "line": 1115,
+        "description": "Only the slide count is bounded; nothing bounds the bytes or the time per slide"
+      },
+      {
+        "file": "reel-encoder/server.js",
+        "line": 87,
+        "description": "Sibling control: the encoder caps its request body at 64 MiB, while the Node-side download that feeds it has no cap"
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: /api/social is mounted without auth (recorded separately under routes/social.js:router:unauthenticated-mount-api-social)"
+      },
+      {
+        "kind": "third_party_dependency",
+        "description": "Caller controls an HTTP server reachable from the onde-server instance that can trickle or send a large body"
+      },
+      {
+        "kind": "data_state",
+        "description": "No other reel already in flight when the request arrives, so the request takes the lock"
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Anonymous internet client able to host a slow or large HTTP response",
+      "payloads": [
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://big.fixture.invalid/a.jpg\",\"http://hang.fixture.invalid/b.jpg\"],\"slug\":\"harness-a\"}; fixture fetch: a.jpg = 12 MiB stream, b.jpg = 1 byte then the body never completes",
+        "POST /api/social/generate-reel-multi {\"slide_urls\":[\"http://other.fixture.invalid/x.jpg\"],\"slug\":\"harness-b\"}",
+        "POST /api/social/generate-reel {\"api_football_id\":1}"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network, uid 65534, 64 MiB tmpfs, AS 2 GiB, CPU 60s, timeout 90s), import the real server.js, then replace globalThis.fetch with in-process fixtures that return Response streams for the two fixture hosts and record whether an AbortSignal was passed",
+        "Dispatch request A without awaiting it, poll TMPDIR for reel-multi-harness-a-*/slide-00.jpg, wait 3s, then dispatch request B and request C with no auth headers",
+        "Run: tools/sandbox.sh h13-download-bounds h1.mjs check-2 TMPDIR=<scratch>/run"
+      ],
+      "observed_result": "A.slide-00 written bytes = 12582912 streamed = 12582912; both fixture fetches hasSignal=false; A still pending after 3s = true; B generate-reel-multi -> 429 'A reel is already being generated'; C generate-reel -> 429; the reel-multi temp dir was still present"
+    },
+    "remediation": {
+      "strategy": "Download each slide with a total deadline (AbortSignal.timeout) and a streamed byte cap, checking Content-Length first. Reject non-image content and oversized dimensions before ffmpeg, add a timeout to ffmpeg, and put reelInFlight=true and mkdtemp inside the try so the flag is always cleared. Fetching slides before taking the lock, or giving the whole job a deadline, also stops one slow source from blocking other operators.",
+      "code_changes": [
+        {
+          "file_name": "services/reel.js",
+          "fixed_code": "const SLIDE_MAX_BYTES = 15 * 1024 * 1024;\nconst SLIDE_FETCH_TIMEOUT_MS = 20_000;\n\nasync function downloadSlide(url, dest) {\n  const resp = await fetch(url, { signal: AbortSignal.timeout(SLIDE_FETCH_TIMEOUT_MS) });\n  if (!resp.ok) throw new Error(`could not fetch ${url} (HTTP ${resp.status})`);\n  if (Number(resp.headers.get('content-length')) > SLIDE_MAX_BYTES) throw new Error(`${url} exceeds ${SLIDE_MAX_BYTES} bytes`);\n  const chunks = []; let total = 0;\n  for await (const chunk of resp.body) {\n    total += chunk.byteLength;\n    if (total > SLIDE_MAX_BYTES) { await resp.body.cancel().catch(() => {}); throw new Error(`${url} exceeds ${SLIDE_MAX_BYTES} bytes`); }\n    chunks.push(chunk);\n  }\n  await fs.writeFile(dest, Buffer.concat(chunks));\n}\n// in resolveSlideImages: if (slide.url) { const imagePath = path.join(tmpDir, filename); await downloadSlide(slide.url, imagePath); ... }\n// in generateReel/generateMultiReel: let tmpDir; try { reelInFlight = true; tmpDir = await fs.mkdtemp(...); ... } finally { reelInFlight = false; if (tmpDir) fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {}); }"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Unauthenticated route; one request plus one slow socket is enough, and the attacker spends almost nothing"
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Reel generation (single and combined) is denied to every operator for as long as the attacker keeps the connection alive, and recovery can need a process restart. Uncapped bytes are written to shared tmp. Process-wide memory exhaustion was not demonstrated."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Shown through the real route and middleware in the sandbox, and matches a direct reading of the source; the only bound outside the repo is undici's per-chunk idle timeout, which a trickling server avoids"
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+    "title": "Caller background_url is downloaded in full and decoded to RGBA in the shared Pillow sidecar with no byte, deadline or pixel bound below Pillow's default",
+    "description": "Anonymous /api/social/template-preview and /api/social/summary-preview forward a caller background_url to the Python sidecar. _open_template downloads it with requests.get(timeout=15): no streaming, no size limit, and the timeout is per read rather than total. It keeps the whole body in memory and calls Image.open(...).convert('RGBA'). The repo does not lower Image.MAX_IMAGE_PIXELS, so a highly compressed image under Pillow's error threshold (about 179M pixels) is accepted with only a warning and needs hundreds of MB of RGBA buffer. The sidecar shares the instance with Node (services/reel.js notes a 512 MB budget). Node gives up after 60s, but the threaded Flask worker keeps running, so repeated or concurrent requests stack up. This is a different root cause from the existing SSRF/local-path candidate for the same function.",
+    "claimed_root_cause": "_open_template (image-generator/soccer_image_generator.py:223-231) accepts an arbitrary remote body with no streamed byte cap and no total deadline, and decodes it with no pixel limit tighter than Pillow's default decompression-bomb threshold, in a sidecar process that shares memory with the Node server.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/social.js",
+        "line": 617,
+        "scope": "router.post('/template-preview')",
+        "description": "Anonymous body field background_url accepted (also /summary-preview at line 832)"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/image-generator.js",
+        "line": 351,
+        "scope": "previewImage",
+        "description": "background_url posted to Flask /preview; Node aborts its own wait after 60s (line 175) but cannot stop the Flask thread"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "background = body.get('background_url'), passed as template_path at line 187"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 289,
+        "scope": "create_match_image",
+        "description": "self._open_template(tpl)"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "scope": "_open_template",
+        "description": "requests.get(tpl, timeout=15) with no stream and no size limit; response.content buffered at line 225"
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 231,
+        "scope": "_open_template",
+        "description": "Image.open(BytesIO(data)).convert('RGBA') decodes the full image with the default MAX_IMAGE_PIXELS"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "description": "requests.get(tpl, timeout=15): a per-read timeout with no streaming or Content-Length check"
+      },
+      {
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 231,
+        "description": "Full decode and RGBA conversion of the caller's image; no MAX_IMAGE_PIXELS override exists anywhere in image-generator/"
+      },
+      {
+        "file": "image-generator/matchday_summary.py",
+        "line": 408,
+        "description": "/preview-summary reaches the same _open_template with the caller's background"
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 386,
+        "description": "app.run(...) Flask development server, threaded by default, so concurrent previews each allocate"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 175,
+        "description": "60s abort on the Node side only; sidecar work continues after Node cancels"
+      }
+    ],
+    "blockers": [
+      "The sidecar cannot run in the parent-approved sandbox runner: Flask and pytz are missing, and the host's Pillow and requests are not exposed to it",
+      "The deployed Pillow version (requirements.txt only sets Pillow>=11.0.0), its effective MAX_IMAGE_PIXELS, and the container memory limit shared by Node and the sidecar are deployment facts outside the repository"
+    ],
+    "validation_plan": {
+      "local": "In an isolated Python sandbox with Pillow and requests available, no network and a memory cap of about 1 GiB, call EnhancedSoccerImageGenerator._open_template with a stubbed requests.get that returns a small PNG of about 13000x13000 single-color pixels (under 1 MB compressed). Record peak RSS and confirm the call allocates hundreds of MB with only a DecompressionBombWarning. Separately, stub a response whose iter_content trickles and confirm the 15s timeout does not limit total time.",
+      "deployment": "Owner check: confirm the Coolify container memory limit for onde-server, the installed Pillow version and whether Image.MAX_IMAGE_PIXELS is set anywhere at runtime, and whether the sidecar (port 5001) and Node share one cgroup, so it is known whether one sidecar allocation of hundreds of MB OOM-kills the shared instance."
+    }
+  }
+]

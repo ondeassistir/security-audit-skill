@@ -1,0 +1,19 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+🎬 Generating combined reel "harness-a" from 2 slide(s)...
+Combined reel generation error: Error: EACCES: permission denied, mkdtemp '/home/user/security-audit-skill/audits/onde-server/run-1/agents/h13-download-bounds/scratch/run/tmp/reel-multi-harness-a-EkabqH'
+    at async Object.mkdtemp (node:internal/fs/promises:1192:10)
+    at async file:///home/user/onde-server/services/reel.js:665:20 {
+  errno: -13,
+  code: 'EACCES',
+  syscall: 'mkdtemp',
+  path: '/home/user/security-audit-skill/audits/onde-server/run-1/agents/h13-download-bounds/scratch/run/tmp/reel-multi-harness-a-EkabqH'
+}
+A.slide-00 written bytes = null  streamed = 0
+A.fetch calls (hasSignal => AbortSignal/timeout passed): []
+A still pending after 3s = false
+B generate-reel-multi -> 429 {"error":"A reel is already being generated. Reels render one at a time — wait for it to finish and try again."}
+C generate-reel -> 429 {"error":"A reel is already being generated. Reels render one at a time — wait for it to finish and try again."}
+tmp dirs still present = []
