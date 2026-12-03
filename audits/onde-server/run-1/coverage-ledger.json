@@ -2695,15 +2695,107 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h16-wiki-migration-defaults",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "db.js",
+      "docs/notifications.md",
+      "routes/teams.js",
+      "routes/transfers.js",
+      "server.js",
+      "services/youtube.js",
+      "sources/onde-futebol/db.js",
+      "sources/onde-futebol/fixtures_fetcher.js",
+      "sql/fixtures-single-table/03_swap.sql",
+      "sql/fixtures-single-table/04_drop_old_partitions.sql",
+      "sql/fixtures-single-table/README.md",
+      "sql/wiki-migration/00_setup_link.sql",
+      "sql/wiki-migration/01_inventory.sql",
+      "sql/wiki-migration/02_compare.sql",
+      "sql/wiki-migration/03_copy_tables.sh",
+      "sql/wiki-migration/03_merge.sql",
+      "sql/wiki-migration/04_verify.sql",
+      "sql/wiki-migration/05_cleanup.sql",
+      "sql/wiki-migration/README.md"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h16-wiki-migration-defaults",
+        "reviewed_paths": [
+          "sql/wiki-migration/03_copy_tables.sh",
+          "sql/wiki-migration/README.md"
+        ],
+        "invariant": "Copying Wiki tables into main public must keep (or deliberately set) an access state in which the main project's anon/authenticated PostgREST roles cannot write, and cannot read what they should not, in the migrated tables.",
+        "method": "source",
+        "result": "Every batch runs pg_dump and pg_restore with --no-owner --no-privileges (03_copy_tables.sh:66-67), so Wiki's GRANT/REVOKE entries are dropped. Tables are created by the restoring role in main public, so they get whatever default ACL main has for that role. The passes run pre-data for all tables, then data, then post-data (line 55), so ENABLE ROW LEVEL SECURITY and CREATE POLICY (post-data objects) only arrive after every table has been created and filled. Tables that had RLS off in Wiki stay that way. Nothing in the script sets RLS or REVOKEs anon/authenticated. The README (line 72) says the copy includes RLS, which covers policies only, not privileges.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h16-wiki-migration-defaults",
+        "reviewed_paths": [
+          "sql/wiki-migration/00_setup_link.sql",
+          "sql/wiki-migration/01_inventory.sql",
+          "sql/wiki-migration/02_compare.sql",
+          "sql/wiki-migration/03_merge.sql",
+          "sql/wiki-migration/04_verify.sql",
+          "sql/wiki-migration/05_cleanup.sql"
+        ],
+        "invariant": "The migration's inventory, verification and cleanup steps should detect or repair a privilege or RLS state that differs from what was intended.",
+        "method": "source",
+        "result": "01_inventory.sql and 02_compare.sql capture tables, columns, row counts and functions, but not relrowsecurity, policies or ACLs. 04_verify.sql:47-55 decides PASS/FAIL only on content hashes and whether a table exists. 05_cleanup.sql drops only wiki_fdw, wiki_srv and wiki_mig and never touches grants or RLS on migrated tables. The helpers (wiki_mig.merge_missing, the wiki_fdw foreign tables) are in non-public schemas that the default PostgREST exposure does not include, and cleanup removes them, so they are not a separate exposure.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h16-wiki-migration-defaults",
+        "reviewed_paths": [
+          "sql/fixtures-single-table/README.md",
+          "sql/fixtures-single-table/03_swap.sql",
+          "sql/fixtures-single-table/04_drop_old_partitions.sql",
+          "docs/notifications.md"
+        ],
+        "invariant": "Intended source-of-truth access policy for main-project data tables.",
+        "method": "source",
+        "result": "The repo states the intended policy as writes by service_role only and no reach with the public anon key: sql/fixtures-single-table/README.md:20 for the replacement fixtures table, and docs/notifications.md:6 for the notification tables. The 7,319 migrated fixtures_league_* yearly tables still exist under fixtures_partitioned_old (README.md:46-50, 04_drop_old_partitions.sql not yet run). Their per-partition RLS state comes from the Wiki copy, not from the policy on the new table.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h16-wiki-migration-defaults",
+        "reviewed_paths": [
+          "sources/onde-futebol/db.js",
+          "sources/onde-futebol/fixtures_fetcher.js"
+        ],
+        "invariant": "Did Wiki tables carry their own RLS/ACL protection that pg_dump would carry over?",
+        "method": "source",
+        "result": "All legacy Wiki access went through SUPABASE_WIKI_SERVICE_KEY (sources/onde-futebol/db.js:11-13, transfers_router.js:9-10), so Wiki tables never needed anon-scoped RLS. Partitions were created by hand-run 'CREATE TABLE ... PARTITION OF fixtures' SQL with no ENABLE ROW LEVEL SECURITY (sources/onde-futebol/fixtures_fetcher.js:150-158). This makes RLS-off Wiki tables plausible, but the actual Wiki catalog state is not visible in source.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h16-wiki-migration-defaults",
+        "reviewed_paths": [
+          "db.js",
+          "server.js",
+          "routes/transfers.js",
+          "routes/teams.js",
+          "services/youtube.js"
+        ],
+        "invariant": "The server treats migrated rows as trusted data. Does any server layer re-check integrity or provenance before serving them?",
+        "method": "source",
+        "result": "db.js:2 says the Wiki tables now live in main (so the migration was applied) and uses only the service-role client. Anonymous GET /match-details (server.js:118-131) returns match_details.details spread into the response and broadcasts.channels verbatim. /transfers (routes/transfers.js:27), /teams/statistics (routes/teams.js:225) and services/youtube.js:520 (getCachedVideos) also serve rows as stored. No server-side validation would catch rows written directly through PostgREST.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+    ],
     "unresolved": [],
     "bookkeeping": {
       "origin": "post-wave-2 coverage critic",
-      "critic_reason": "03_copy_tables.sh copies the MIGRATE tables with pg_dump/pg_restore using --no-owner --no-privileges (lines 26, 66-67). It runs the dump in three separate committed passes: pre-data, then data, then post-data (lines 12, 55-72). pg_dump emits both ROW SECURITY and POLICY entries in post-data. --no-privileges drops Wiki's GRANT/REVOKE entries. So each copied table is created in main's public schema under the restoring role's default privileges (Supabase grants anon and authenticated on public), and it is loaded with data before RLS is enabled. The script is built to stop and resume between batches (lines 13-15, 62-63), so that window can last indefinitely. Any Wiki table that lacked RLS stays without it, and Wiki's revokes are lost. README.md:72 says the copy carries 'RLS', but no script checks RLS or grants after the copy: a grep of sql/wiki-migration for rls, row security, policy, grant, privilege and anon finds only comments. These tables feed anonymous server responses. For example, server.js:118-131 spreads match_details.details and broadcasts.channels into the GET /match-details body. A table left anon-writable would therefore let anyone holding the public anon key rewrite data that the server serves as trusted. No ledger unit has reviewed sql/wiki-migration beyond h11's secrets sweep of 00_setup_link.sql, and no unit has selected the DATA-ISOLATION 'Migration default and ownership confusion' block. A local check is possible: copy a fixture table between two local Postgres 16 databases using Supabase-style default privileges, and confirm relrowsecurity and the anon grants after each pass. This unit takes the in-scope, source-visible part of hunter proposal h10's direct-PostgREST surface. I did not accept the other hunter proposals. h01's social_media_* RLS and h08's admin-bundle keys are under the out-of-scope sources/ directory. h02's download and canvas bounds are already owned by the h13 unit and the canvas candidate. h03's video_url download is gated on a refresh token issued for this app's client, and there is no server code-exchange route (short-video.js:127-142, 240-247). The rest of h10's proposal needs the RLS state of the live database."
+      "critic_reason": "03_copy_tables.sh copies the MIGRATE tables with pg_dump/pg_restore using --no-owner --no-privileges (lines 26, 66-67). It runs the dump in three separate committed passes: pre-data, then data, then post-data (lines 12, 55-72). pg_dump emits both ROW SECURITY and POLICY entries in post-data. --no-privileges drops Wiki's GRANT/REVOKE entries. So each copied table is created in main's public schema under the restoring role's default privileges (Supabase grants anon and authenticated on public), and it is loaded with data before RLS is enabled. The script is built to stop and resume between batches (lines 13-15, 62-63), so that window can last indefinitely. Any Wiki table that lacked RLS stays without it, and Wiki's revokes are lost. README.md:72 says the copy carries 'RLS', but no script checks RLS or grants after the copy: a grep of sql/wiki-migration for rls, row security, policy, grant, privilege and anon finds only comments. These tables feed anonymous server responses. For example, server.js:118-131 spreads match_details.details and broadcasts.channels into the GET /match-details body. A table left anon-writable would therefore let anyone holding the public anon key rewrite data that the server serves as trusted. No ledger unit has reviewed sql/wiki-migration beyond h11's secrets sweep of 00_setup_link.sql, and no unit has selected the DATA-ISOLATION 'Migration default and ownership confusion' block. A local check is possible: copy a fixture table between two local Postgres 16 databases using Supabase-style default privileges, and confirm relrowsecurity and the anon grants after each pass. This unit takes the in-scope, source-visible part of hunter proposal h10's direct-PostgREST surface. I did not accept the other hunter proposals. h01's social_media_* RLS and h08's admin-bundle keys are under the out-of-scope sources/ directory. h02's download and canvas bounds are already owned by the h13 unit and the canvas candidate. h03's video_url download is gated on a refresh token issued for this app's client, and there is no server code-exchange route (short-video.js:127-142, 240-247). The rest of h10's proposal needs the RLS state of the live database.",
+      "hardening": [
+        "The pre-data/data/post-data ordering in 03_copy_tables.sh:55 means that, under default anon grants, even tables with RLS enabled in Wiki were exposed with RLS off for the whole data pass. A future re-run should revoke anon/authenticated and enable RLS right after each pre-data batch, before loading data. 04_verify.sql's identical-hash check would flag rows added during that window for MIGRATE tables, but not deletions on MERGE tables or tampering after verification.",
+        "04_verify.sql should add an access-state check (relrowsecurity = true and no anon/authenticated INSERT/UPDATE/DELETE privilege) for every migrated public table, and the README's 'copies RLS' wording should say that privileges are intentionally not copied.",
+        "Running sql/fixtures-single-table/04_drop_old_partitions.sql removes the 7,319 migrated fixtures_league_* tables, along with whatever access state they inherited from the migration."
+      ]
     }
   },
   {

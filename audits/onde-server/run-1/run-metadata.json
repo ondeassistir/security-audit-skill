@@ -33,7 +33,7 @@
     "docs/ (read as context only)"
   ],
   "budget": 96,
-  "agents_spent": 22,
+  "agents_spent": 23,
   "execution_policy": "sandboxed-source-and-local-only",
   "sandbox_capability": "unshare -n -m (no network, ro bind mounts) + prlimit available as root; node v22 present; target node_modules and Python deps ABSENT and must not be installed, so most target code cannot execute",
   "selected_companions": [
@@ -81,6 +81,7 @@
     "post_wave_1_critic": 1,
     "wave2_hunters": 4,
     "post_wave_2_critic": 1,
-    "wave3_hunters": 1
+    "wave3_hunters": 1,
+    "post_wave_3_critic": 1
   }
 }
