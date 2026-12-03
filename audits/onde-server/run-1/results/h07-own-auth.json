@@ -1,0 +1,333 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fown-auth.js%23createOwnAuthRouter::services%2Fown-auth.js%23ownAuth::services%2Fown-auth.js%2Bsql%2Fown-auth::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "routes/own-auth.js",
+        "services/own-auth.js",
+        "sql/own-auth/01_own_auth.sql",
+        "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "docs/own-auth.md",
+        "server.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "h07-own-auth",
+          "reviewed_paths": [
+            "services/own-auth.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js"
+          ],
+          "invariant": "Access tokens are accepted only if they are HS256-signed with SUPABASE_JWT_SECRET, carry aud=authenticated and role=authenticated, have a sub, and are unexpired. The state JWT cannot pass as an access token, and an access token cannot pass as state.",
+          "method": "source",
+          "result": "verifyAccessToken (services/own-auth.js:355-366) pins algorithms ['HS256'], requires audience 'authenticated', sub, and role 'authenticated'. jose enforces exp. The anon and service_role keys are rejected because of role and aud. The state is signed with a key derived by HMAC(secret, 'onde-auth-state-v1') and uses aud 'onde-auth-state' (lines 262-285), so the two token types cannot cross over. Issuer is deliberately not pinned, so Supabase-issued tokens are accepted. Tokens stay valid for up to 1 hour after logout or ban, which matches the GoTrue baseline. requireUser and requireOpsAdmin both use this verifier. No defect.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h07-own-auth",
+          "reviewed_paths": [
+            "services/own-auth.js",
+            "routes/own-auth.js"
+          ],
+          "invariant": "The Google ID token is checked for signature, issuer, audience and sub. The Facebook token is checked against debug_token with the app_id bound and /me with appsecret_proof. The Discord code is exchanged with the fixed redirect_uri. The Discord browser flow binds signed state, an S256 PKCE challenge, an exact-match return target, and a single-use 2-minute code.",
+          "method": "source",
+          "result": "Google: jwtVerify uses the issuer list and the GOOGLE_CLIENT_IDS audience (line 69). Facebook: is_valid, app_id equality and the /me id must equal debug_token user_id (lines 108, 116). Discord: state is verified with its own key and aud and must match the provider (lines 529-530). returnTarget allows only exact matches (lines 246-253). The code is stored hashed together with its challenge, and onde_auth_code_redeem marks it used atomically with the challenge bound (sql 02:150-153). These controls hold.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h07-own-auth",
+          "reviewed_paths": [
+            "sql/own-auth/01_own_auth.sql",
+            "sql/own-auth/02_discord_and_supabase_sessions.sql",
+            "services/own-auth.js"
+          ],
+          "invariant": "Email-based account linking may attach a new provider identity only to an account whose ownership of that email has been verified. Any path that issues a session or token must apply the same lifecycle predicates (deleted_at, banned_until). Logout must revoke every refresh credential that /auth/refresh accepts.",
+          "method": "source",
+          "result": "onde_auth_sign_in (sql 02:55-61) links a verified-email identity to the oldest auth.users row with that email. It checks deleted_at and is_anonymous but not email_confirmed_at. The new-user branch (sql 02:63-77) stores the provider email in auth.users.email even when p_email_verified is false. GoTrue guards this case with RemoveUnconfirmedIdentities; this code has no equivalent. The existing-identity branch (sql 02:46-53) never checks deleted_at, although the refresh, code-redeem, from_supabase and user_update paths do. onde_auth_session_revoke (sql 01:238-251) only touches onde_auth_sessions, but /auth/refresh also accepts live auth.refresh_tokens rows (services/own-auth.js:466-474).",
+          "artifact": null
+        },
+        {
+          "agent_id": "h07-own-auth",
+          "reviewed_paths": [
+            "routes/own-auth.js",
+            "services/own-auth.js",
+            "sql/own-auth/01_own_auth.sql",
+            "sql/own-auth/02_discord_and_supabase_sessions.sql"
+          ],
+          "invariant": "End-to-end through the real services/own-auth.js and the real sql/own-auth/01 and 02 functions on an isolated local Postgres 16 (tmpfs data dir, unix socket only, minimal auth.* stand-in schema with GoTrue's unique email index, dummy users only): checks unverified-email pre-registration linking, deleted-user sign-in, logout of a carried-over Supabase token, and the control cases.",
+          "method": "local",
+          "result": "(A) A Discord sign-in with email victim@example.test and verified:false created a user whose email was stored and email_confirmed_at was null. A later Google sign-in with email_verified:true for the same email returned the same user id. The attacker's next Discord sign-in reached that account, and GET /auth/user listed the victim's Google identity (name 'Victim Person'). The mirror case also linked: a Google token with email_verified=false followed by a verified Discord sign-in. (B) After deleted_at was set, Google sign-in still issued an access token and a refresh token, and verifyAccessToken accepted the access token. Refreshing that session gave 401. (C) signOut with a Supabase refresh token resolved, which the route answers as 204. auth.refresh_tokens.revoked stayed false, and /auth/refresh then exchanged that token for a new 180-day onde session for the same user. (D) Controls held: the 30-second rotation grace worked, reuse after the grace returned 401 and revoked the session, a wrong PKCE verifier and a code replay were refused, a forged state was rejected, and an unlisted redirect_to was rejected.",
+          "artifact": "agents/h07-own-auth/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+        "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+        "own-auth/signOut/supabase-refresh-token-not-revoked"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+      "title": "An account pre-registered with an unverified email captures a later verified sign-in for that email",
+      "description": "Signing in with Discord (or Google) for an email the provider has not verified creates an auth.users row that stores the email with email_confirmed_at = NULL. When the real owner of that email later signs in with any provider that asserts a verified email, onde_auth_sign_in finds the attacker's row by plain email equality and links the victim's identity to it. The attacker keeps their own identity on the same account and can sign in to it at any time. They then share the victim's account: identities and profile data, and everything the victim later stores under that user id (follows, subscriptions, FCM tokens, and any admin_users grant later given to that user id).",
+      "root_cause": "In sql/own-auth/02_discord_and_supabase_sessions.sql, onde_auth_sign_in selects the link target with `lower(u.email) = v_email and u.deleted_at is null and not u.is_anonymous` and never requires u.email_confirmed_at. The new-user branch writes an unverified provider email into auth.users.email. Unlike GoTrue's RemoveUnconfirmedIdentities, nothing removes the identities of an unconfirmed account when a verified identity links into it.",
+      "intended_behavior": "Email-based linking should attach a new identity only to an account that has proven ownership of the email (email_confirmed_at not null). An unverified provider email must never become a link anchor: either do not store it as auth.users.email, or purge the unconfirmed account's other identities when a verified identity links in.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/own-auth.js",
+          "line": 106,
+          "scope": "GET /auth/discord/callback",
+          "description": "Anonymous attacker completes a Discord browser sign-in using their own Discord account whose email (victim's address) is unverified."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/own-auth.js",
+          "line": 204,
+          "scope": "verifyDiscord",
+          "description": "emailVerified = me.verified === true && !!email is false, but the email itself is still returned in the identity (line 203)."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/own-auth.js",
+          "line": 536,
+          "scope": "ownAuth.browserCallback",
+          "description": "signInUser passes p_email = victim address and p_email_verified = false to onde_auth_sign_in."
+        },
+        {
+          "kind": "propagation",
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 72,
+          "scope": "onde_auth_sign_in new-user insert",
+          "description": "New auth.users row stores email = victim address with email_confirmed_at NULL; the attacker's Discord identity is attached at line 88."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/own-auth.js",
+          "line": 79,
+          "scope": "POST /auth/google",
+          "description": "Later, the victim signs in with Google; the ID token asserts email_verified=true for the same address."
+        },
+        {
+          "kind": "propagation",
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 58,
+          "scope": "onde_auth_sign_in email lookup",
+          "description": "Link target is chosen by email equality only (no email_confirmed_at check), which selects the attacker-created user."
+        },
+        {
+          "kind": "sink",
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 88,
+          "scope": "onde_auth_sign_in identity insert",
+          "description": "Victim's Google identity is inserted with user_id = attacker's account. The attacker's Discord identity remains, so both sign in to the same user."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 58,
+          "description": "`where lower(u.email) = v_email and u.deleted_at is null and not u.is_anonymous`: the account's own email confirmation is not required."
+        },
+        {
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 72,
+          "description": "Unverified email stored in auth.users.email with email_confirmed_at only set when p_email_verified is true."
+        },
+        {
+          "file": "services/own-auth.js",
+          "line": 203,
+          "description": "verifyDiscord keeps me.email regardless of me.verified; verifyGoogle (line 78) likewise keeps payload.email when email_verified is false."
+        },
+        {
+          "file": "sql/own-auth/01_own_auth.sql",
+          "line": 122,
+          "description": "Same lookup in the original definition (superseded by 02 but identical predicate)."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "Attacker needs only a Discord account (or a Google account) whose email is set to the victim's address but not verified; no onde credentials."
+        },
+        {
+          "kind": "data_state",
+          "description": "No older account with the victim's email exists yet (the oldest matching row is chosen), i.e. the victim registers after the attacker."
+        },
+        {
+          "kind": "third_party_dependency",
+          "description": "The provider returns an unverified email with a verified=false flag. Discord's user object exposes email and verified separately, and Google ID tokens carry email_verified; the code handles both flags, which shows such tokens are expected."
+        },
+        {
+          "kind": "user_interaction",
+          "description": "The victim later signs in with any provider asserting a verified email for that address."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "Anonymous internet user with a third-party account carrying the victim's email unverified, pre-registering before the victim signs up.",
+        "payloads": [
+          "Discord /users/@me fixture: {\"id\":\"900000000000000001\",\"username\":\"mallory\",\"discriminator\":\"0\",\"email\":\"victim@example.test\",\"verified\":false}",
+          "Google ID token claims (HS256 test key standing in for JWKS): {\"iss\":\"https://accounts.google.com\",\"aud\":\"dummy-google-client\",\"sub\":\"g-victim-1\",\"email\":\"victim@example.test\",\"email_verified\":true,\"name\":\"Victim Person\"}"
+        ],
+        "instructions": [
+          "Inside tools/sandbox.sh, start an isolated Postgres 16 on a unix socket in tmpfs, create a minimal auth.users/auth.identities/auth.sessions/auth.refresh_tokens stand-in (with GoTrue's unique email index), and load sql/own-auth/01_own_auth.sql then 02_discord_and_supabase_sessions.sql.",
+          "Build ownAuth from services/own-auth.js with rpc bridged to those SQL functions, real verifyDiscord (fetch stand-in returning the Discord fixture) and real verifyGoogle (HS256 test key as jwks).",
+          "Run browserStart -> browserCallback -> redeem for the attacker's Discord identity; then signIn('google', token) for the victim; then the attacker's Discord flow again and auth.user(access_token)."
+        ],
+        "observed_result": "A1: attacker user 422d16d9-… created with email victim@example.test, email_confirmed_at null. A2: victim Google sign-in returned the same user id ('same account as attacker? true'). A3: attacker's Discord sign-in reached the same user. A4: the attacker's GET /auth/user listed identities [discord 900000000000000001, google g-victim-1 'Victim Person']. The mirror case (Google email_verified=false, then verified Discord) also linked to the attacker's user."
+      },
+      "remediation": {
+        "strategy": "Require a confirmed email on the link target and do not let unverified provider emails become link anchors. In onde_auth_sign_in, add `and u.email_confirmed_at is not null` to the lookup, and store v_email in the new-user insert only when p_email_verified is true (or, as GoTrue does, strip other identities from an unconfirmed account when a verified identity links in). Regression test: an unverified Discord sign-in followed by a verified Google sign-in for the same email must yield two different user ids.",
+        "code_changes": [
+          {
+            "file_name": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+            "fixed_code": "    if v_email is not null and p_email_verified then\n      select u.id into v_user_id\n      from auth.users u\n      where lower(u.email) = v_email and u.email_confirmed_at is not null\n        and u.deleted_at is null and not u.is_anonymous\n      order by u.created_at\n      limit 1;\n    end if;\n    ...\n        case when p_email_verified then v_email end,  -- auth.users.email only when verified\n        case when v_email is not null and p_email_verified then v_now end,"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "low",
+          "reason": "The attacker must target a specific email before its owner registers, and the owner must later sign in with a verified-email provider. The setup is cheap and needs no privileges."
+        },
+        "impact": {
+          "score": "medium",
+          "reason": "Persistent, undetected shared access to the victim's account and everything later stored under its user id (profile, identities, follows, push tokens, notification settings). If that user id is later granted admin_users, the attacker also gets ops access."
+        },
+        "overall_severity": "medium"
+      },
+      "confidence": {
+        "score": "medium",
+        "reason": "Reproduced end-to-end through the real JS service and the real SQL functions on a local Postgres. The remaining assumptions are the minimal auth.* stand-in schema and the provider behaviour of issuing unverified emails, which the code itself anticipates."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+      "title": "Google/Facebook sign-in issues sessions to soft-deleted accounts whose identities remain",
+      "description": "The existing-identity branch of onde_auth_sign_in neither checks nor rejects auth.users.deleted_at, and newSession then creates a session. A user whose account was soft-deleted by setting deleted_at, with identities left intact, can sign in again with Google or Facebook and receive a valid 1-hour access token that requireUser accepts. Every sibling path rejects deleted users: refresh, code redeem, Supabase carry-over and user_update.",
+      "claimed_root_cause": "sql/own-auth/02_discord_and_supabase_sessions.sql onde_auth_sign_in lines 46-53 resolve the user from auth.identities without a deleted_at predicate, and lines 92-95 check only banned_until. onde_auth_session_create (sql 01:174-186) applies no lifecycle check.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/own-auth.js",
+          "line": 79,
+          "scope": "POST /auth/google",
+          "description": "Deleted user presents a valid Google ID token."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/own-auth.js",
+          "line": 447,
+          "scope": "ownAuth.signIn",
+          "description": "signInUser calls onde_auth_sign_in."
+        },
+        {
+          "kind": "propagation",
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 46,
+          "scope": "onde_auth_sign_in identity branch",
+          "description": "Identity lookup returns the deleted user's id; only banned_until is checked afterwards."
+        },
+        {
+          "kind": "sink",
+          "file": "services/own-auth.js",
+          "line": 448,
+          "scope": "ownAuth.signIn -> newSession",
+          "description": "A session row is created and an access token signed for the deleted user."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "sql/own-auth/01_own_auth.sql",
+          "line": 229,
+          "description": "onde_auth_session_refresh revokes sessions of users with deleted_at set; sign-in has no equivalent."
+        },
+        {
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 157,
+          "description": "onde_auth_code_redeem refuses deleted users, so only Google/Facebook sign-in is affected."
+        },
+        {
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 58,
+          "description": "The email-link lookup excludes deleted users, which shows the lifecycle predicate is intended."
+        }
+      ],
+      "blockers": [
+        "How accounts are deleted is not in this repository. GoTrue admin soft-delete obfuscates identities.provider_id and a hard delete cascades identities; either would stop the identity lookup from matching. The issue is reachable only if deletion sets deleted_at (or otherwise leaves identities intact), for example from the admin panel or SQL.",
+        "Local check (agents/h07-own-auth/artifacts/out/check-1.txt, section B) showed a session and access token were issued after deleted_at was set with identities intact. Whether production deletion leaves that state is not observable here."
+      ],
+      "validation_plan": {
+        "local": "Already observed in check-1 section B: set deleted_at on a user with a Google identity; signIn('google') returns a session, verifyAccessToken accepts it, and refresh returns 401.",
+        "deployment": "Owner check: identify the account-deletion mechanism (admin panel, Supabase admin API with should_soft_delete, or SQL). On a test account deleted that way, query auth.identities for its provider_id. If the original Google or Facebook provider_id still maps to the deleted user, the reactivation is real."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked",
+      "title": "/auth/logout reports success for a carried-over Supabase refresh token but leaves it usable",
+      "description": "/auth/refresh treats a live Supabase Auth refresh token as a session credential and converts it into a 180-day onde-server session. /auth/logout only revokes onde_auth_sessions rows. Given a Supabase refresh token, it answers 204 without revoking auth.refresh_tokens, so anyone holding that token (for example a thief) can still turn it into a fresh onde session after the user signed out.",
+      "claimed_root_cause": "services/own-auth.js signOut (lines 562-565) calls only onde_auth_session_revoke, which updates public.onde_auth_sessions (sql/own-auth/01_own_auth.sql:245-250). It has no counterpart to the auth.refresh_tokens path that refresh() accepts through onde_auth_session_from_supabase (services/own-auth.js:466-474).",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/own-auth.js",
+          "line": 82,
+          "scope": "POST /auth/logout",
+          "description": "Client signs out with the refresh token it holds, which is still a Supabase one if it has not refreshed since the switch."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/own-auth.js",
+          "line": 564,
+          "scope": "ownAuth.signOut",
+          "description": "Only onde_auth_session_revoke(sha256(token)) is called; the result (false) is ignored and the route answers 204."
+        },
+        {
+          "kind": "sink",
+          "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "line": 199,
+          "scope": "onde_auth_session_from_supabase",
+          "description": "The token is still `not r.revoked`, so a later /auth/refresh mints a new 180-day onde session for the user."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "sql/own-auth/01_own_auth.sql",
+          "line": 247,
+          "description": "Revoke matches only onde_auth_sessions.refresh_hash and previous_hash."
+        },
+        {
+          "file": "services/own-auth.js",
+          "line": 466,
+          "description": "refresh() falls back to Supabase tokens of 255 characters or fewer, so the same credential class is accepted for session continuation but ignored by logout."
+        }
+      ],
+      "blockers": [
+        "Whether the app, website or admin panel calls onde /auth/logout while still holding a Supabase refresh token, instead of Supabase's own /logout, depends on client code that is not in this repository.",
+        "Server behaviour was observed locally (check-1 section C): after logout the token was still not revoked and /auth/refresh issued a new session for the same user."
+      ],
+      "validation_plan": {
+        "local": "Already observed in check-1 section C: seed auth.sessions and auth.refresh_tokens, call signOut(token) (resolves, so the route answers 204), confirm revoked=false, then refresh(token) returns a new onde session for the same user.",
+        "deployment": "Owner check: in the current app and website builds, sign in with a pre-migration Supabase session, sign out before any refresh, and check whether the client calls POST /auth/logout with the Supabase token. If it does, confirm that auth.refresh_tokens.revoked stays false for that token."
+      }
+    }
+  ],
+  "hardening": [
+    "clientKey (routes/own-auth.js:45-54) trusts client-supplied CF-Connecting-IP and the last X-Forwarded-For hop. If the origin is reachable without Cloudflare, the 20-per-minute limit can be sidestepped by rotating headers. Nothing brute-forceable was found behind it: one-time codes are 256-bit, own refresh tokens are 256-bit, and Supabase tokens are 12 random characters.",
+    "verifyFacebook marks any returned email as verified (services/own-auth.js:125), so Facebook emails drive account linking. This matches GoTrue's Facebook provider; the email-confirmation fix above also bounds it.",
+    "The Discord authorize URL uses prompt=none, and the start of the flow is not bound to the browser. An attacker-initiated flow therefore delivers a code for the victim's Discord account to the victim's ondeassistir:// or web return target while the attacker holds the PKCE verifier. Safety rests on confidentiality of that return channel, which is the same as the GoTrue PKCE design. Consider prompt=consent.",
+    "onde_auth_session_from_supabase accepts tokens whose auth.sessions row is missing (se.id is null) and ignores GoTrue's session timebox and inactivity settings. Consider requiring an existing session row.",
+    "GET /auth/user (onde_auth_user_json) and PUT /auth/user return a deleted user's record. The update itself is filtered by deleted_at, but the JSON is still returned.",
+    "Access tokens stay valid for up to 1 hour after logout, ban or deletion (stateless HS256, no session lookup), and requireOpsAdmin additionally caches per token for 5 minutes. This matches the documented GoTrue baseline."
+  ],
+  "uncovered": []
+}

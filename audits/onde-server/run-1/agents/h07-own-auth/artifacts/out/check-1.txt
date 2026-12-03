@@ -1,0 +1,35 @@
+schema true 
+load 01 true 
+load 02 true 
+
+=== A. Pre-registration with an unverified email, then email linking ===
+A1 attacker discord (email unverified) -> user 422d16d9-9b1d-46a7-bfbf-2f98dc7f089a email victim@example.test email_confirmed_at null
+A2 victim google (email verified) -> user 422d16d9-9b1d-46a7-bfbf-2f98dc7f089a 
+A2 same account as attacker? true
+A3 attacker discord again -> user 422d16d9-9b1d-46a7-bfbf-2f98dc7f089a same? true
+A4 attacker GET /auth/user identities: [{"provider":"discord","id":"900000000000000001","name":"mallory#0","email":"victim@example.test"},{"provider":"google","id":"g-victim-1","name":"Victim Person","email":"victim@example.test"}]
+A4 attacker sees user_metadata.name = mallory#0
+
+=== A-google. Same with a Google ID token carrying email_verified=false ===
+G1 attacker google unverified -> user 0b3b48b7-92e9-4eef-8fb3-1234e9428522 email victim2@example.test confirmed null
+G2 victim discord verified -> user 0b3b48b7-92e9-4eef-8fb3-1234e9428522 same as attacker? true
+
+=== B. Soft-deleted user (deleted_at set, identities intact) signs in with Google ===
+B1 created user 1f87bee8-6cb4-4748-aa7f-bb8cae2519c8
+B mark deleted: t
+B2 deleted user google sign-in -> session for 1f87bee8-6cb4-4748-aa7f-bb8cae2519c8, access_token issued=true, refresh_token issued=true
+B3 requireUser-equivalent verifyAccessToken -> sub 1f87bee8-6cb4-4748-aa7f-bb8cae2519c8
+B4 sibling: refresh of that session -> 401 invalid_refresh_token
+B5 sessions rows for deleted user: 2
+
+=== C. /auth/logout with a carried-over Supabase refresh token ===
+C1 signOut(supabase token) -> resolved (route answers 204)
+C2 supabase token revoked after logout? f
+C3 refresh with the logged-out token -> new onde session for 5474185d-9179-4b7d-b26f-fd5f2e38edd7 (same user: true), 180-day refresh token issued=true
+
+=== D. Controls that hold ===
+D1 refresh ok true | D2 reuse within 30s grace -> session (grace)
+D3 reuse after grace -> 401 invalid_refresh_token | session revoked: t
+D4 wrong verifier -> 401 invalid_code | D5 right verifier -> session | D6 replay -> 401 invalid_code
+D7 forged state -> 400 invalid_state
+D8 unlisted redirect_to -> 400 redirect_not_allowed
