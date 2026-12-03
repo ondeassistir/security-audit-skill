@@ -913,12 +913,82 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h07-own-auth",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/own-auth.js",
+      "services/own-auth.js",
+      "sql/own-auth/01_own_auth.sql",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h07-own-auth",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js"
+        ],
+        "invariant": "Access tokens are accepted only if they are HS256-signed with SUPABASE_JWT_SECRET, carry aud=authenticated and role=authenticated, have a sub, and are unexpired. The state JWT cannot pass as an access token, and an access token cannot pass as state.",
+        "method": "source",
+        "result": "verifyAccessToken (services/own-auth.js:355-366) pins algorithms ['HS256'], requires audience 'authenticated', sub, and role 'authenticated'. jose enforces exp. The anon and service_role keys are rejected because of role and aud. The state is signed with a key derived by HMAC(secret, 'onde-auth-state-v1') and uses aud 'onde-auth-state' (lines 262-285), so the two token types cannot cross over. Issuer is deliberately not pinned, so Supabase-issued tokens are accepted. Tokens stay valid for up to 1 hour after logout or ban, which matches the GoTrue baseline. requireUser and requireOpsAdmin both use this verifier. No defect.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h07-own-auth",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "routes/own-auth.js"
+        ],
+        "invariant": "The Google ID token is checked for signature, issuer, audience and sub. The Facebook token is checked against debug_token with the app_id bound and /me with appsecret_proof. The Discord code is exchanged with the fixed redirect_uri. The Discord browser flow binds signed state, an S256 PKCE challenge, an exact-match return target, and a single-use 2-minute code.",
+        "method": "source",
+        "result": "Google: jwtVerify uses the issuer list and the GOOGLE_CLIENT_IDS audience (line 69). Facebook: is_valid, app_id equality and the /me id must equal debug_token user_id (lines 108, 116). Discord: state is verified with its own key and aud and must match the provider (lines 529-530). returnTarget allows only exact matches (lines 246-253). The code is stored hashed together with its challenge, and onde_auth_code_redeem marks it used atomically with the challenge bound (sql 02:150-153). These controls hold.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h07-own-auth",
+        "reviewed_paths": [
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "services/own-auth.js"
+        ],
+        "invariant": "Email-based account linking may attach a new provider identity only to an account whose ownership of that email has been verified. Any path that issues a session or token must apply the same lifecycle predicates (deleted_at, banned_until). Logout must revoke every refresh credential that /auth/refresh accepts.",
+        "method": "source",
+        "result": "onde_auth_sign_in (sql 02:55-61) links a verified-email identity to the oldest auth.users row with that email. It checks deleted_at and is_anonymous but not email_confirmed_at. The new-user branch (sql 02:63-77) stores the provider email in auth.users.email even when p_email_verified is false. GoTrue guards this case with RemoveUnconfirmedIdentities; this code has no equivalent. The existing-identity branch (sql 02:46-53) never checks deleted_at, although the refresh, code-redeem, from_supabase and user_update paths do. onde_auth_session_revoke (sql 01:238-251) only touches onde_auth_sessions, but /auth/refresh also accepts live auth.refresh_tokens rows (services/own-auth.js:466-474).",
+        "artifact": null
+      },
+      {
+        "agent_id": "h07-own-auth",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "End-to-end through the real services/own-auth.js and the real sql/own-auth/01 and 02 functions on an isolated local Postgres 16 (tmpfs data dir, unix socket only, minimal auth.* stand-in schema with GoTrue's unique email index, dummy users only): checks unverified-email pre-registration linking, deleted-user sign-in, logout of a carried-over Supabase token, and the control cases.",
+        "method": "local",
+        "result": "(A) A Discord sign-in with email victim@example.test and verified:false created a user whose email was stored and email_confirmed_at was null. A later Google sign-in with email_verified:true for the same email returned the same user id. The attacker's next Discord sign-in reached that account, and GET /auth/user listed the victim's Google identity (name 'Victim Person'). The mirror case also linked: a Google token with email_verified=false followed by a verified Discord sign-in. (B) After deleted_at was set, Google sign-in still issued an access token and a refresh token, and verifyAccessToken accepted the access token. Refreshing that session gave 401. (C) signOut with a Supabase refresh token resolved, which the route answers as 204. auth.refresh_tokens.revoked stayed false, and /auth/refresh then exchanged that token for a new 180-day onde session for the same user. (D) Controls held: the 30-second rotation grace worked, reuse after the grace returned 401 and revoked the session, a wrong PKCE verifier and a code replay were refused, a forged state was rejected, and an unlisted redirect_to was rejected.",
+        "artifact": "agents/h07-own-auth/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+      "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+      "own-auth/signOut/supabase-refresh-token-not-revoked"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "clientKey (routes/own-auth.js:45-54) trusts client-supplied CF-Connecting-IP and the last X-Forwarded-For hop. If the origin is reachable without Cloudflare, the 20-per-minute limit can be sidestepped by rotating headers. Nothing brute-forceable was found behind it: one-time codes are 256-bit, own refresh tokens are 256-bit, and Supabase tokens are 12 random characters.",
+        "verifyFacebook marks any returned email as verified (services/own-auth.js:125), so Facebook emails drive account linking. This matches GoTrue's Facebook provider; the email-confirmation fix above also bounds it.",
+        "The Discord authorize URL uses prompt=none, and the start of the flow is not bound to the browser. An attacker-initiated flow therefore delivers a code for the victim's Discord account to the victim's ondeassistir:// or web return target while the attacker holds the PKCE verifier. Safety rests on confidentiality of that return channel, which is the same as the GoTrue PKCE design. Consider prompt=consent.",
+        "onde_auth_session_from_supabase accepts tokens whose auth.sessions row is missing (se.id is null) and ignores GoTrue's session timebox and inactivity settings. Consider requiring an existing session row.",
+        "GET /auth/user (onde_auth_user_json) and PUT /auth/user return a deleted user's record. The update itself is filtered by deleted_at, but the JSON is still returned.",
+        "Access tokens stay valid for up to 1 hour after logout, ban or deletion (stateless HS256, no session lookup), and requireOpsAdmin additionally caches per token for 5 minutes. This matches the documented GoTrue baseline."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fsocial.js%23router::routes%2Fsocial.js%23Anthropic%2FElevenLabs%2Fsidecar%20invocations::routes%2Fsocial.js::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
