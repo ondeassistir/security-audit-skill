@@ -69,7 +69,7 @@ for fp in want:
         "# Schema branches of report-schema.json (verbatim)\n\n"
         + "\n\n".join(f"### `{k}`\n\n```json\n" + json.dumps(BR[k], indent=2) + "\n```" for k in ("confirmed", "needs_validation", "rejected")),
         "Final answer: exactly one JSON object {\"decision\": ..., \"record\": {...}} with no surrounding prose and no "
-        "markdown fence. The record must include \"verdict\" equal to the decision and keep the fingerprint "
+        "markdown fence. The trace must be a single chain: the first entry kind entrypoint, the last kind sink, every other entry propagation (validate-findings.cjs enforces this). The record must include \"verdict\" equal to the decision and keep the fingerprint "
         f"`{fp}` unless you establish a genuinely different root cause.",
     ]
     os.makedirs(f"{RUN}/agents/{vid}/scratch", exist_ok=True)

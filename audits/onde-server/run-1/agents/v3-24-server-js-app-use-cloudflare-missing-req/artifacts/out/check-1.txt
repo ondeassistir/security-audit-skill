@@ -1,0 +1,22 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"request":"GET /cloudflare/config","authorizationSent":false,"status":200,"body":{"configured":true,"accountId":"acctdumm...","tokenLength":19},"upstream":[]}
+Fetching Cloudflare images: {
+  page: '1',
+  per_page: '100',
+  folder: undefined,
+  accountId: 'acctdummy42'
+}
+Cloudflare response: { status: 200, success: true, errors: undefined }
+{"request":"GET /cloudflare/images?page=1&per_page=100","authorizationSent":false,"status":200,"body":{"success":true,"result":{"id":"promo/banner-1","images":[{"id":"promo/banner-1","filename":"promo/banner-1"}]}},"upstream":[{"method":"GET","url":"https://api.cloudflare.com/client/v4/accounts/acctdummy42/images/v1?page=1&per_page=100","bearerIsServerToken":true,"ctype":null}]}
+Fetching folders from Cloudflare images...
+Found 1 folders from 1 images
+{"request":"GET /cloudflare/folders","authorizationSent":false,"status":200,"body":{"success":true,"result":{"folders":["promo"]}},"upstream":[{"method":"GET","url":"https://api.cloudflare.com/client/v4/accounts/acctdummy42/images/v1?page=1&per_page=100","bearerIsServerToken":true,"ctype":null}]}
+{"request":"POST /cloudflare/images","authorizationSent":false,"status":200,"body":{"success":true,"result":{"id":"promo/banner-1","images":[{"id":"promo/banner-1"}],"filename":"promo/banner-1"}},"upstream":[{"method":"POST","url":"https://api.cloudflare.com/client/v4/accounts/acctdummy42/images/v1","bearerIsServerToken":true,"ctype":"multipart/form-data; boundary=x"}]}
+{"request":"DELETE /cloudflare/images/promo%2Fbanner-1","authorizationSent":false,"status":200,"body":{"success":true,"result":{"id":"promo/banner-1","images":[{"id":"promo/banner-1"}]}},"upstream":[{"method":"DELETE","url":"https://api.cloudflare.com/client/v4/accounts/acctdummy42/images/v1/promo/banner-1","bearerIsServerToken":true,"ctype":null}]}
+{"request":"GET /admin/cloudflare/images","authorizationSent":false,"status":401,"body":"Authentication required.","upstream":[]}
+{"request":"POST /admin/cloudflare/images","authorizationSent":false,"status":401,"body":"Authentication required.","upstream":[]}
+{"request":"DELETE /admin/cloudflare/images/promo%2Fbanner-1","authorizationSent":false,"status":401,"body":"Authentication required.","upstream":[]}
+{"request":"DELETE /admin/cloudflare/images/promo%2Fbanner-1","authorizationSent":true,"status":200,"body":{"success":true,"result":{"id":"promo/banner-1","images":[{"id":"promo/banner-1"}]}},"upstream":[{"method":"DELETE","url":"https://api.cloudflare.com/client/v4/accounts/acctdummy42/images/v1/promo/banner-1","bearerIsServerToken":true,"ctype":null}]}

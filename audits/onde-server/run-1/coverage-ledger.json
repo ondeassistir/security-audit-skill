@@ -333,6 +333,34 @@
         "method": "local",
         "result": "needs_validation: The permission scope of the deployed CLOUDFLARE_API_TOKEN is not in the repository. If it is limited to Cloudflare Images edit on this account, a traversed DELETE to stream, workers, user/tokens and similar paths is rejected by Cloudflare, and the traversal adds nothing beyond what the in-scope Images delete already allows.; Whether the deployed reverse proxy in front of the Coolify container passes encoded slashes (%2F) in the request path to Express unchanged is a deployment fact the repository does not show. Some proxies reject or decode them.; Locally, only the outbound URL and the bearer were observed, using parent stand-ins for express (decodeURIComponent param decoding, matching Express 4) and fetch (a recorder). The normalized target came from Node's WHATWG URL parser, because undici could not be instantiated under the sandbox memory limit. No request to the Cloudflare API may be made. Local result: agents/v3-10-routes-cloudflare-js-delete-images-image/artifacts/out/check-1.txt.",
         "artifact": "agents/v3-10-routes-cloudflare-js-delete-images-image/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-24-server-js-app-use-cloudflare-missing-req",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/cloudflare.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 3 independent verification of server.js:app.use:/cloudflare:missing-requireBasicAuth",
+        "method": "source",
+        "result": "confirmed: Every anonymous /cloudflare request returned 200:\n- GET /config returned {configured:true, accountId:'acctdumm...', tokenLength:19} and made no upstream call.\n- GET /images and GET /folders each made an upstream GET to .../accounts/acctdummy42/images/v1?page=1&per_page=100 carrying the server bearer token, and returned the image id promo/banner-1 and the folder promo.\n- POST /images made an upstream POST to .../images/v1 carrying the server bearer and the caller's Content-Type.\n- DELETE /images/promo%2Fbanner-1 made an upstream DELETE to .../images/v1/promo/banner-1 carrying the server bearer.\nThe same anonymous GET, POST and DELETE on /admin/cloudflare/* returned 401 'Authentication required.' and made no upstream call. With valid dummy Basic credentials, DELETE /admin/cloudflare/... made the same upstream DELETE. So the anonymous mount reaches exactly the admin-only operation (agents/v3-24-server-js-app-use-cloudflare-missing-req/artifacts/out/check-1.txt). This matches the hunter's independent result in agents/h04-unauth-admin-routes/artifacts/out/check-1.txt. Routing ran through the parent's Express stand-in, and the Cloudflare side was stubbed, so the actual deletion at Cloudflare was not observed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-24-server-js-app-use-cloudflare-missing-req",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/cloudflare.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx",
+          "sources/onde-futebol/server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for server.js:app.use:/cloudflare:missing-requireBasicAuth",
+        "method": "local",
+        "result": "confirmed: Every anonymous /cloudflare request returned 200:\n- GET /config returned {configured:true, accountId:'acctdumm...', tokenLength:19} and made no upstream call.\n- GET /images and GET /folders each made an upstream GET to .../accounts/acctdummy42/images/v1?page=1&per_page=100 carrying the server bearer token, and returned the image id promo/banner-1 and the folder promo.\n- POST /images made an upstream POST to .../images/v1 carrying the server bearer and the caller's Content-Type.\n- DELETE /images/promo%2Fbanner-1 made an upstream DELETE to .../images/v1/promo/banner-1 carrying the server bearer.\nThe same anonymous GET, POST and DELETE on /admin/cloudflare/* returned 401 'Authentication required.' and made no upstream call. With valid dummy Basic credentials, DELETE /admin/cloudflare/... made the same upstream DELETE. So the anonymous mount reaches exactly the admin-only operation (agents/v3-24-server-js-app-use-cloudflare-missing-req/artifacts/out/check-1.txt). This matches the hunter's independent result in agents/h04-unauth-admin-routes/artifacts/out/check-1.txt. Routing ran through the parent's Express stand-in, and the Cloudflare side was stubbed, so the actual deletion at Cloudflare was not observed.",
+        "artifact": "agents/v3-24-server-js-app-use-cloudflare-missing-req/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -352,6 +380,11 @@
           "verifier": "v3-10-routes-cloudflare-js-delete-images-image",
           "decision": "needs_validation",
           "record_fingerprint": "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation"
+        },
+        "server.js:app.use:/cloudflare:missing-requireBasicAuth": {
+          "verifier": "v3-24-server-js-app-use-cloudflare-missing-req",
+          "decision": "confirmed",
+          "record_fingerprint": "server.js:app.use:/cloudflare:missing-requireBasicAuth"
         }
       }
     }
