@@ -1,0 +1,281 @@
+{
+  "candidates": [
+    {
+      "fingerprint": "image-generator/app.py:preview:unbounded-canvas-size",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h03-social-spend-ai",
+      "title": "Anonymous preview routes pass unbounded canvas dimensions to the shared Pillow sidecar"
+    },
+    {
+      "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h02-social-files",
+      "title": "Anonymous background_url in template-preview and summary-preview opens arbitrary local paths and internal URLs in the root sidecar"
+    },
+    {
+      "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h13-download-bounds",
+      "title": "Caller background_url is downloaded in full and decoded to RGBA in the shared Pillow sidecar with no byte, deadline or pixel bound below Pillow's default"
+    },
+    {
+      "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h08-admin-tier-crypto",
+      "title": "One shared Basic Auth credential, documented as shipped in the admin panel's JavaScript, alone authorises push to every user and user PII export"
+    },
+    {
+      "fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h10-workers-chains",
+      "title": "Campaign scheduler broadcasts any stored campaign/journey row without re-validating content or author"
+    },
+    {
+      "fingerprint": "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h07-own-auth",
+      "title": "An account pre-registered with an unverified email captures a later verified sign-in for that email"
+    },
+    {
+      "fingerprint": "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h07-own-auth",
+      "title": "Google/Facebook sign-in issues sessions to soft-deleted accounts whose identities remain"
+    },
+    {
+      "fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h07-own-auth",
+      "title": "/auth/logout reports success for a carried-over Supabase refresh token but leaves it usable"
+    },
+    {
+      "fingerprint": "reel-encoder/server.js:authorised:token-fail-open",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h09-sidecar-encoder",
+      "title": "Reel encoder lets anyone encode and overwrite public R2 reels when REEL_ENCODER_TOKEN is unset"
+    },
+    {
+      "fingerprint": "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h04-unauth-admin-routes",
+      "title": "imageId dot segments let DELETE /cloudflare/images/:imageId reach other Cloudflare API resources with the server token"
+    },
+    {
+      "fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h06-user-scope",
+      "title": "Anonymous /app/heartbeat records activity for any caller-supplied user_id"
+    },
+    {
+      "fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h06-user-scope",
+      "title": "Unauthenticated /register-fcm-token binds any device token to any user_id, so targeted pushes reach an attacker's device"
+    },
+    {
+      "fingerprint": "routes/filmes.js:cacheKey:unescaped-query-key-collision",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h11-wildcard-obvious",
+      "title": "Anonymous Filmes API cache poisoning through unescaped query keys in cacheKey"
+    },
+    {
+      "fingerprint": "routes/fixtures-rounds.js:rounds-cache-key-ignores-current",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h05-public-proxies",
+      "title": "Anonymous current=true&ttl=0 overwrites the shared rounds cache for a league/season with only the current round"
+    },
+    {
+      "fingerprint": "routes/fixtures.js:ensureAdmin:no-op",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h04-unauth-admin-routes",
+      "title": "No-op ensureAdmin lets anonymous callers insert or overwrite rows in the matches table"
+    },
+    {
+      "fingerprint": "routes/notifications.js:team-subscription-user-id-from-request",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h06-user-scope",
+      "title": "Team-subscription routes authenticate the user but act on a caller-supplied user_id (cross-user read, add and delete of follows)"
+    },
+    {
+      "fingerprint": "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h14-auth-limiter",
+      "title": "/auth limiter is keyed on a caller-supplied cf-connecting-ip header, so it can be bypassed and used to lock out a chosen user's sign-in and refresh"
+    },
+    {
+      "fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h05-public-proxies",
+      "title": "Anonymous API-Football proxy routes make uncached paid calls per request with no rate limit"
+    },
+    {
+      "fingerprint": "routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h03-social-spend-ai",
+      "title": "Anonymous callers trigger unmetered operator-paid Anthropic generations on /api/social, with unbounded match cardinality"
+    },
+    {
+      "fingerprint": "routes/social.js:router:unauthenticated-mount-api-social",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h01-social-access",
+      "title": "/api/social/* has no authentication: anonymous callers overwrite public R2 summary cards and reels, and spend server-credentialed render, TTS and LLM work"
+    },
+    {
+      "fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h12-tennis-spend",
+      "title": "Anonymous /api/tennis/tournament/:id spends the operator's RapidAPI tennis quota once per request, with no auth, cache or rate limit"
+    },
+    {
+      "fingerprint": "routes/trophies.js:unbounded-players-coachs-fanout",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h05-public-proxies",
+      "title": "Anonymous /trophies?players= or ?coachs= starts one paid API-Football call per listed id, with no cap"
+    },
+    {
+      "fingerprint": "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h04-unauth-admin-routes",
+      "title": "Anonymous callers can purge, list and force-refresh the standings and rounds caches through admin routes"
+    },
+    {
+      "fingerprint": "server.js:app.use:/cloudflare:missing-requireBasicAuth",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h04-unauth-admin-routes",
+      "title": "Anyone can list, upload and delete Cloudflare Images through the unauthenticated /cloudflare mount"
+    },
+    {
+      "fingerprint": "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h03-social-spend-ai",
+      "title": "Anonymous reel narration spends the operator's ElevenLabs credits on caller text of any length, with voice_id path injection into the ElevenLabs API"
+    },
+    {
+      "fingerprint": "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h13-download-bounds",
+      "title": "Anonymous slide_urls download has no size cap or deadline and holds the process-wide reel lock, blocking all reel generation"
+    },
+    {
+      "fingerprint": "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h02-social-files",
+      "title": "Anonymous SSRF through slide_urls in /api/social/generate-reel-multi, with fetched bytes published to the public R2 bucket"
+    },
+    {
+      "fingerprint": "services/youtube.js:match-videos-refresh-search-fanout",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "h05-public-proxies",
+      "title": "Anonymous /match-videos/:id?refresh=true forces 28-400 uncached YouTube search.list calls per request"
+    },
+    {
+      "fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "h16-wiki-migration-defaults",
+      "title": "Wiki-to-main table copy drops privileges and relies on Wiki RLS, which can leave served tables writable with the public anon key"
+    }
+  ],
+  "hunter_uncovered_proposals": [
+    {
+      "surface": "Supabase PostgREST access to social_media_accounts, social_media_posts and social_media_templates (page access tokens, TikTok/YouTube refresh tokens)",
+      "boundary": "RLS policy auth.role()='authenticated' versus own-auth-minted role=authenticated tokens for every self-registered app user",
+      "subsystem": "sources/onde-futebol-admin/database/social_media_tables.sql + services/own-auth.js token issuance",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+      "starting_paths": [
+        "sources/onde-futebol-admin/database/social_media_tables.sql",
+        "services/own-auth.js"
+      ],
+      "reason": "The legacy SQL grants FOR ALL on the social-media account tables to any 'authenticated' role (lines 113-120). services/own-auth.js:330-331 mints aud/role 'authenticated' HS256 tokens, signed with SUPABASE_JWT_SECRET, for any Google, Facebook or Discord sign-in. If that policy is deployed, any app user could read brand publishing credentials directly from PostgREST. Whether the policy is deployed, and whether PostgREST accepts own-auth tokens, is not covered by any current unit: the own-auth unit covers token verification in the server, not database RLS on admin tables.",
+      "proposed_by": "h01-social-access"
+    },
+    {
+      "surface": "/api/social template-preview, summary-preview, generate-reel-multi, tiktok-reel, youtube-short",
+      "boundary": "anonymous request to sidecar/Node memory: caller canvas_width/canvas_height, positions sizes, and unbounded downloads (slide_urls, background_url, video_url)",
+      "subsystem": "routes/social.js + image-generator + services/reel.js + services/short-video.js",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "starting_paths": [
+        "routes/social.js",
+        "image-generator/app.py",
+        "image-generator/soccer_image_generator.py",
+        "services/reel.js",
+        "services/short-video.js"
+      ],
+      "reason": "Image.new on caller-sized canvases (app.py:144, 354) and uncapped arrayBuffer/requests downloads on the 512MB instance are availability issues. The existing resource-exhaustion unit covers only the public data proxies, and this unit covers file and SSRF handling, not memory bounds.",
+      "proposed_by": "h02-social-files"
+    },
+    {
+      "surface": "POST /api/social/tiktok-reel and /api/social/youtube-short",
+      "boundary": "operator TikTok/Google OAuth client secrets and server memory versus anonymous callers",
+      "subsystem": "services/short-video.js",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "starting_paths": [
+        "routes/social.js",
+        "services/short-video.js"
+      ],
+      "reason": "downloadVideo (services/short-video.js:52-55) buffers a caller-supplied video_url fully into memory (arrayBuffer) with no size cap or host restriction. It runs on anonymous routes that also spend the operator's TikTok/Google client secrets on caller-supplied refresh tokens. The peer resource unit names only slide_urls, background_url and the R2 key as sinks, and the peer access-control unit covers missing auth but not the download bound or the client-secret confused-deputy use.",
+      "proposed_by": "h03-social-spend-ai"
+    },
+    {
+      "surface": "sources/onde-futebol-admin static bundle (VITE_API_USER, VITE_API_PASS, VITE_API_FOOTBALL_KEY, VITE_FIREBASE_SERVER_KEY, VITE_SUPABASE_ANON_KEY build-time variables)",
+      "boundary": "public static admin bundle to server and third-party credentials",
+      "subsystem": "sources/onde-futebol-admin (legacy admin panel copy, also copied into the Docker image)",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport",
+      "starting_paths": [
+        "sources/onde-futebol-admin/src/App.jsx",
+        "sources/onde-futebol-admin/render.yaml",
+        "sources/onde-futebol-admin/generate-env.js"
+      ],
+      "reason": "The CLIENT-SIDE companion was excluded on the premise that no admin panel source is in the repository, but a legacy copy exists and builds several third-party keys (API-Football, legacy FCM server key) into a public static bundle. No current unit owns client-bundle secret exposure for those non-onde-server keys.",
+      "proposed_by": "h08-admin-tier-crypto"
+    },
+    {
+      "surface": "Supabase PostgREST tables that server workers and public routes trust (notifications_campaigns, notification_journeys, automation_rules, matches, page_content, user_fcm_tokens, admin_users)",
+      "boundary": "app user holding an own-auth 'authenticated' JWT (or the anon key) writing directly to Supabase, bypassing server routes",
+      "subsystem": "Supabase RLS/grants (sql/ and external onde-futebol-admin migrations) + services/own-auth.js token role",
+      "attack_class": "ATTACK-CLASSES.md#Access control",
+      "starting_paths": [
+        "services/own-auth.js",
+        "workers/campaign-scheduler.js",
+        "sql/fixtures-single-table/README.md",
+        "docs/notifications.md"
+      ],
+      "reason": "No current unit owns the direct-to-PostgREST write surface. own-auth mints PostgREST-accepted 'authenticated' tokens to every app user, and several tables the service-role server treats as admin- or pipeline-authored (campaigns, journeys, automation rules, matches, page content, admin_users) have no RLS definition in this repository. A deterministic unit should map each server-trusted table's anon/authenticated policies from the owner's database or the external migrations.",
+      "proposed_by": "h10-workers-chains"
+    }
+  ],
+  "prior_critic_results": [
+    "critic/post-wave-1-result.json (4 units accepted -> wave 2)",
+    "critic/post-wave-2-result.json (1 unit accepted -> wave 3)",
+    "critic/post-wave-3-result.json (no missing units, no reassignments, stop=true)"
+  ],
+  "prior_ledger_gap_summary": "No prior ledger or findings exist for this repository; this is the first run."
+}
