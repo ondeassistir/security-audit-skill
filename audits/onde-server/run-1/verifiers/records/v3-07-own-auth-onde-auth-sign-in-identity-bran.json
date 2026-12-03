@@ -1,0 +1,82 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+  "title": "Google/Facebook sign-in issues sessions to soft-deleted accounts whose identities still match",
+  "description": "In onde_auth_sign_in (sql/own-auth/02_discord_and_supabase_sessions.sql), the branch for an existing identity looks up auth.identities by (provider, provider_id) and never checks auth.users.deleted_at. The only lifecycle check after the lookup is banned_until (lines 92-95). The function also refreshes the deleted account's identity_data, raw_user_meta_data and last_sign_in_at, then returns the user. ownAuth.signIn then calls newSession, which uses onde_auth_session_create (no lifecycle check) and signs a 1-hour HS256 access token. requireUser (middleware/auth.js:72-97) validates that token statelessly and never consults the database, so the token works on user routes until it expires. Every other session path rejects deleted users: onde_auth_session_refresh (sql 01:227-231), onde_auth_code_redeem (sql 02:157-159), which covers the Discord browser flow, onde_auth_session_from_supabase (sql 02:218) and onde_auth_user_update (sql 02:253). The email-link branch of the same function also excludes deleted_at (sql 02:58). The hunter's isolated local Postgres run reproduced this: after deleted_at was set with identities left intact, Google sign-in returned an access token and a refresh token, verifyAccessToken accepted the access token, and refreshing that session returned 401. The impact is limited to one access window per sign-in, and the attacker can repeat sign-in. It is real only if production deletion sets deleted_at and leaves the original provider identity intact. GoTrue's own admin soft-delete obfuscates identities.provider_id, and a hard delete cascades the identities rows. Either would make the lookup miss, and sign-in would then create a fresh account instead. The repository contains no account-deletion code.",
+  "claimed_root_cause": "sql/own-auth/02_discord_and_supabase_sessions.sql lines 46-53: the existing-identity branch of onde_auth_sign_in resolves v_user_id from auth.identities with no join to or predicate on auth.users.deleted_at. Lines 92-95 enforce only banned_until before the function returns onde_auth_user_json. services/own-auth.js:447-448 then unconditionally calls newSession, which goes through onde_auth_session_create (sql/own-auth/01_own_auth.sql:174-186, no lifecycle check). The access token is signed for the deleted user's id. The original definition in sql/own-auth/01_own_auth.sql (lines 156-159) has the same gap.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "routes/own-auth.js",
+      "line": 79,
+      "scope": "POST /auth/google (POST /auth/facebook at line 80)",
+      "description": "An unauthenticated caller presents a valid Google ID token (or Facebook access token) for a provider account whose identity row still maps to a soft-deleted auth.users row."
+    },
+    {
+      "kind": "propagation",
+      "file": "services/own-auth.js",
+      "line": 447,
+      "scope": "ownAuth.signIn -> signInUser",
+      "description": "After provider verification, signInUser calls the onde_auth_sign_in RPC with the provider id."
+    },
+    {
+      "kind": "propagation",
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 46,
+      "scope": "onde_auth_sign_in existing-identity branch",
+      "description": "The identity lookup returns the deleted user's id with no deleted_at predicate. Only banned_until is checked (lines 92-95), and the user JSON is returned."
+    },
+    {
+      "kind": "sink",
+      "file": "services/own-auth.js",
+      "line": 448,
+      "scope": "ownAuth.signIn -> newSession",
+      "description": "onde_auth_session_create inserts a session row and signAccessToken issues an access token and a refresh token for the deleted user. requireUser later accepts the access token statelessly."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "sql/own-auth/01_own_auth.sql",
+      "line": 229,
+      "description": "onde_auth_session_refresh revokes the session and returns null when the user has deleted_at set or is banned. Sign-in has no deleted_at equivalent."
+    },
+    {
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 157,
+      "description": "onde_auth_code_redeem refuses deleted or banned users, so the Discord browser flow (signInUser at services/own-auth.js:536, then code redeem) is not affected. Only the direct Google and Facebook sign-in is."
+    },
+    {
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 58,
+      "description": "The email-link lookup in the same function excludes deleted users (u.deleted_at is null). This shows the lifecycle predicate is intended but is missing from the identity branch at lines 46-53."
+    },
+    {
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 92,
+      "description": "The only lifecycle check after user resolution is banned_until. deleted_at is not checked."
+    },
+    {
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 218,
+      "description": "onde_auth_session_from_supabase also rejects deleted users, so sign-in is the only session-issuing path without the check."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 86,
+      "description": "requireUser only verifies the JWT (verifyAccessToken) and never checks deleted_at in the database. A token issued at sign-in is therefore accepted for its full 1-hour lifetime."
+    },
+    {
+      "file": "services/own-auth.js",
+      "line": 408,
+      "description": "newSession calls onde_auth_session_create and sessionResponse with no lifecycle check of its own."
+    }
+  ],
+  "blockers": [
+    "The account-deletion mechanism used in production is not in this repository: no route, service or SQL here sets deleted_at or deletes users. With GoTrue's admin soft-delete (should_soft_delete), identities.provider_id is obfuscated, and with a hard delete the identities rows are removed by cascade. Either way the identity lookup at sql 02:46-48 would not match, and the flaw could not be reached. The issue is reachable only if deletion sets auth.users.deleted_at (or otherwise marks the account deleted) and leaves the original Google or Facebook identity row intact, for example through the admin panel, a direct SQL update, or a custom job. Which of these is used cannot be determined from source or local observation.",
+    "The local behaviour is already observed in the promoted hunter artifact agents/h07-own-auth/artifacts/out/check-1.txt, section B (lines 17-23), on an isolated Postgres 16 with a minimal auth.* stand-in schema. That run cannot show that real GoTrue-managed deletions leave identities in that state."
+  ],
+  "validation_plan": {
+    "local": "Already observed in agents/h07-own-auth/artifacts/out/check-1.txt section B. On an isolated local Postgres loaded with the real sql/own-auth/01 and 02 functions and dummy users only: create a user through onde_auth_sign_in('google', 'dummy-sub', ...), then set auth.users.deleted_at = now() and leave auth.identities untouched. Call the real ownAuth.signIn('google', ...) with a stubbed verifier returning provider id 'dummy-sub'. Expected and observed: a session row is created, verifyAccessToken accepts the access token with sub equal to the deleted user's id, and refreshing that session returns 401. Control: repeat with the identity's provider_id obfuscated, as GoTrue soft-delete does, or with the identity row deleted. The lookup should then miss, and a new, distinct user id should be created. Stop at that record.",
+    "deployment": "Owner check, read-only and non-destructive: identify how accounts are deleted (Supabase/GoTrue admin API with or without should_soft_delete, the admin panel, SQL scripts or scheduled jobs). Run this query: select u.id, u.deleted_at, i.provider, i.provider_id from auth.users u join auth.identities i on i.user_id = u.id where u.deleted_at is not null and i.provider in ('google','facebook'). Any row whose provider_id is a genuine provider subject (not an obfuscated hash) means that account can sign in again and receive tokens. Optionally, delete a dedicated test account through the production mechanism, then rerun the query for that account only."
+  }
+}

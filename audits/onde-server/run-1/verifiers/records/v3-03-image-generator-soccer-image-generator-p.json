@@ -1,0 +1,113 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+  "title": "An anonymous caller's background_url is downloaded in full and decoded to RGBA in the shared Pillow sidecar, with no byte, total-time or pixel limit tighter than Pillow's default",
+  "description": "The anonymous routes POST /api/social/template-preview (routes/social.js:617) and POST /api/social/summary-preview (routes/social.js:832) take background_url from the request body. They forward it unchanged to the local Flask sidecar's /preview (services/image-generator.js:351) and /preview-summary (services/image-generator.js:307) endpoints. There it becomes template_path (image-generator/app.py:148, 190) or background (image-generator/app.py:364) and reaches EnhancedSoccerImageGenerator._open_template. For an http(s) value, _open_template calls requests.get(tpl, timeout=15) without stream=True and without a Content-Length or streamed byte check (soccer_image_generator.py:223), so the whole body is buffered in memory. The 15s timeout applies to connect and to each read, so it is not a total deadline. The function then runs Image.open(BytesIO(data)).convert('RGBA') (soccer_image_generator.py:231). Nothing under image-generator/ sets Image.MAX_IMAGE_PIXELS, so Pillow's default applies: about 89.5M pixels gives only a DecompressionBombWarning, and Pillow raises an error only above about 179M pixels. A small, highly compressible image just under that limit (for example about 13000x13000 in a single colour) would need about 169M pixels x 4 bytes, roughly 676 MB, for the RGBA buffer alone, plus the decoded source buffer. The strongest source-visible controls do not prevent this. The _BoundedCache (soccer_image_generator.py:57-66, 48 MB default) only limits retained encoded bytes and does not cache items larger than its budget; it does not limit the size of each request's download or decode. Node's 60s AbortController (services/image-generator.js:175) only abandons Node's own wait; the Flask worker keeps running, and app.run() at image-generator/app.py:386 uses Werkzeug's threaded development server, so concurrent requests each allocate at the same time. The sidecar is a child process of the Node server on the same instance; the code comments describe a 512 MB budget (services/reel.js:16, soccer_image_generator.py:41). If the Python child is killed, Node restarts it at most 5 times in 60s and then gives up (services/image-generator.js:28-30, 78-81). After that, every preview and generation request returns 503 until the whole service restarts, so recovery is poor. Correction to the hunter's trace: the template_path=background call is at app.py:190, not 187. Separate from the existing SSRF/local-path candidate for the same function, and from the uncapped canvas_width/canvas_height sizing in the preview handlers, which are different root causes.",
+  "claimed_root_cause": "_open_template (image-generator/soccer_image_generator.py:210-235) accepts a remote body of any size, with no streamed byte cap and no total deadline (line 223), buffers it in full (line 225), and decodes it to RGBA (line 231) with no pixel limit tighter than Pillow's default decompression-bomb threshold. It runs in a threaded sidecar process that shares the instance's memory with the Node server and has a capped restart policy.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "routes/social.js",
+      "line": 617,
+      "scope": "router.post('/template-preview')",
+      "description": "Anonymous route (/api/social is mounted with no auth) reads background_url from req.body and passes it to previewImage; /summary-preview at line 832 does the same with previewSummary"
+    },
+    {
+      "kind": "propagation",
+      "file": "services/image-generator.js",
+      "line": 351,
+      "scope": "previewImage",
+      "description": "background_url is posted unchanged to Flask /preview (and to /preview-summary at line 307) through postToFlask"
+    },
+    {
+      "kind": "propagation",
+      "file": "services/image-generator.js",
+      "line": 175,
+      "scope": "postToFlask",
+      "description": "A 60s AbortController only cancels Node's fetch; nothing cancels the Flask worker thread"
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/app.py",
+      "line": 148,
+      "scope": "preview",
+      "description": "background = body.get('background_url') is passed as template_path=background to create_match_image at line 190"
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 289,
+      "scope": "create_match_image",
+      "description": "img = self._open_template(tpl), where tpl is the caller's template_path"
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 223,
+      "scope": "_open_template",
+      "description": "requests.get(tpl, timeout=15) with no stream and no size check; response.content is buffered in full at line 225"
+    },
+    {
+      "kind": "sink",
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 231,
+      "scope": "_open_template",
+      "description": "Image.open(BytesIO(data)).convert('RGBA') fully decodes and converts the caller's image under Pillow's default MAX_IMAGE_PIXELS"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 223,
+      "description": "requests.get(tpl, timeout=15): the timeout covers connect and each read, not the total time; there is no stream=True and no Content-Length or byte-count check"
+    },
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 231,
+      "description": "Full decode plus RGBA conversion; no Image.MAX_IMAGE_PIXELS override exists anywhere under image-generator/"
+    },
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 57,
+      "description": "_BoundedCache.put limits only the retained encoded bytes across requests (48 MB default, line 92); it does not limit the size of one request's download or decoded pixel buffer"
+    },
+    {
+      "file": "image-generator/matchday_summary.py",
+      "line": 408,
+      "description": "_summary_canvas calls the same inherited _open_template with the caller's background from /preview-summary (app.py:364)"
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 386,
+      "description": "app.run(host='0.0.0.0', port=port, debug=False): Werkzeug development server, threaded by default, so concurrent previews allocate in parallel"
+    },
+    {
+      "file": "services/image-generator.js",
+      "line": 175,
+      "description": "The 60s abort applies on the Node side only; work in the sidecar continues after Node gives up"
+    },
+    {
+      "file": "services/image-generator.js",
+      "line": 79,
+      "description": "Restart policy gives up after 5 sidecar restarts within 60s (lines 28-30, 78-81), leaving the image generator unavailable until the service restarts"
+    },
+    {
+      "file": "services/reel.js",
+      "line": 16,
+      "description": "Source comment describes a 512MB instance shared by Node and the other processes"
+    },
+    {
+      "file": "image-generator/requirements.txt",
+      "line": 9,
+      "description": "Pillow>=11.0.0 is a version floor only, so the deployed version and its default decompression-bomb limits are not pinned"
+    }
+  ],
+  "blockers": [
+    "The sidecar's Python code cannot run in the parent-approved sandbox runner: Flask and pytz are missing, and the host's Pillow and requests are not exposed through tools/sandbox.sh. Running target Python outside the runner is not permitted, so no bounded local check of peak memory was possible.",
+    "Shared impact depends on deployment facts outside the repository: the Coolify container memory limit for onde-server, whether Node and the Python sidecar share one cgroup, which process the OOM killer selects, the installed Pillow version, and whether any runtime setting changes Image.MAX_IMAGE_PIXELS."
+  ],
+  "validation_plan": {
+    "local": "In an isolated sandbox with no network, a read-only target, Pillow and requests installed but not Flask, and an address-space cap of about 1.5 GiB, import image-generator/soccer_image_generator.py with a minimal config stub. Replace requests.get with a stub that returns an object whose .content is a single-colour PNG of about 13000x13000 pixels (under 1 MB) and whose raise_for_status() does nothing. Call EnhancedSoccerImageGenerator(config)._open_template('https://fixture.invalid/bg.png'). Record peak RSS (resource.getrusage), confirm the call emits only DecompressionBombWarning and returns a 13000x13000 RGBA image, and confirm the cache does not retain it. In a second run, stub a local in-process HTTP server that sends one byte every 10s, call the real requests.get(url, timeout=15), and confirm that total elapsed time exceeds 15s while the call keeps going. Stop each run at a fixed wall-clock limit.",
+    "deployment": "Owner check, non-destructive and without sending the payload: read the Coolify memory limit for the onde-server application, run `pip show Pillow` and `python3 -c \"from PIL import Image; print(Image.MAX_IMAGE_PIXELS)\"` inside the running container, confirm from /proc/<pid>/cgroup that node and the python3 app.py child share one cgroup, and check whether any reverse proxy in front of /api/social adds request rate limits or timeouts. If the limit is near the 512 MB noted in source, one decode of about 676 MB in the sidecar would exceed it. Repeated kills then hit the 5-restarts-per-60s cap in services/image-generator.js."
+  }
+}
