@@ -109,7 +109,13 @@ if __name__ == "__main__":
         d = f"{RUN}/agents/{agent}"
         os.makedirs(f"{d}/scratch", exist_ok=True); os.makedirs(f"{d}/artifacts", exist_ok=True)
         os.makedirs(f"{RUN}/prompts", exist_ok=True)
-        peers = [i for i in allids if i not in ids]
+        peers = sorted(u["coverage_id"] for u in ledger if u["coverage_id"] not in ids and u["status"] != "out_of_scope")
         p = build(agent, ids, peers)
+        import glob
+        fps = sorted({c["fingerprint"] for f in glob.glob(f"{RUN}/candidates/*.json") for c in json.load(open(f))})
+        if fps:
+            p = p.replace("# Your agent identity, paths and result contract",
+                          "# Root causes already proposed by earlier hunters (do not re-propose; report only distinct root causes)\n\n"
+                          + "\n".join(f"- {x}" for x in fps) + "\n\n# Your agent identity, paths and result contract", 1)
         open(f"{RUN}/prompts/{agent}.md", "w").write(p)
         print(agent, len(p), "chars")

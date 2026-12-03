@@ -1,0 +1,14 @@
+{
+  "h12-tennis-spend": [
+    "routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid::server.js%23app.use%28%27%2Fapi%2Ftennis%27%2C%20tennisRouter%29::routes%2Ftennis.js::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance"
+  ],
+  "h13-download-bounds": [
+    "services%2Freel.js%23resolveSlideImages%3B%20image-generator%2Fsoccer_image_generator.py%23_open_template::caller-chosen%20remote%20resource%20size%20to%20Node%20and%20sidecar%20memory::services%2Freel.js%2Bimage-generator::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Unbounded%20buffering%20and%20cardinality"
+  ],
+  "h14-auth-limiter": [
+    "routes%2Fown-auth.js%23clientKey::cf-connecting-ip%20and%20X-Forwarded-For%20header%20trust::routes%2Fown-auth.js::WEB-PROTOCOL-AND-AUTH.md%23Host%20and%20forwarded-header%20trust"
+  ],
+  "h15-deleted-lifecycle": [
+    "services%2Faudience.js%23tokensForUsers%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fnotifications-v2.js%23users::auth.users.deleted_at%20lifecycle%20to%20derived%20rows::services%2Faudience.js%2Bworkers%2Broutes%2Fnotifications-v2.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Stale%20authorization%20and%20derived%20copy%20use"
+  ]
+}

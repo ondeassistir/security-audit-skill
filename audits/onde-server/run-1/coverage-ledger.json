@@ -854,6 +854,76 @@
     }
   },
   {
+    "coverage_id": "routes%2Fown-auth.js%23clientKey::cf-connecting-ip%20and%20X-Forwarded-For%20header%20trust::routes%2Fown-auth.js::WEB-PROTOCOL-AND-AUTH.md%23Host%20and%20forwarded-header%20trust",
+    "canonical_refs": {
+      "surface": "routes/own-auth.js#clientKey",
+      "boundary": "cf-connecting-ip and X-Forwarded-For header trust",
+      "subsystem": "routes/own-auth.js",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#Host and forwarded-header trust"
+    },
+    "surface": "/auth/* per-IP rate limiter (sign-in, refresh, code redeem, logout)",
+    "boundary": "caller-controlled cf-connecting-ip / X-Forwarded-For headers versus the only abuse control on the own-auth endpoints",
+    "subsystem": "routes/own-auth.js",
+    "attack_class": "Host and forwarded-header trust",
+    "starting_paths": [
+      "routes/own-auth.js",
+      "server.js",
+      "docs/coolify-deploy.md",
+      "reel-encoder/README.md"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Host and forwarded-header trust",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding",
+        "reason": "The own-auth unit already covered token verification and issuance."
+      },
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding",
+        "reason": "The own-auth unit already covered Discord state, PKCE and the exact-match return target."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h14-auth-limiter",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "bookkeeping": {
+      "origin": "post-wave-1 coverage critic",
+      "critic_reason": "clientKey (routes/own-auth.js:45-54) uses the request's cf-connecting-ip header unchanged when it is present. The rateLimited Map (lines 22-39) is the per-caller limit for every /auth handler (line 67). Whether the origin is reachable without Cloudflare overwriting that header decides whether any caller can rotate keys to bypass the 20/min limit. The same choice decides whether the hits Map can grow for a whole 60 s window, since pruning removes only expired entries (lines 31-33). The coolify/README docs describe Coolify-proxy routing on api.ondeassistir.tv. No unit selected the Host and forwarded-header trust block, and the own-auth unit's checks (verification, provider binding, linking, revocation) never reviewed clientKey or the limiter."
+    }
+  },
+  {
     "coverage_id": "routes%2Fown-auth.js%23createOwnAuthRouter::services%2Fown-auth.js%23ownAuth::services%2Fown-auth.js%2Bsql%2Fown-auth::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
     "canonical_refs": {
       "surface": "routes/own-auth.js#createOwnAuthRouter",
@@ -1553,6 +1623,75 @@
     }
   },
   {
+    "coverage_id": "routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid::server.js%23app.use%28%27%2Fapi%2Ftennis%27%2C%20tennisRouter%29::routes%2Ftennis.js::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
+    "canonical_refs": {
+      "surface": "routes/tennis.js#GET /tournament/:id",
+      "boundary": "server.js#app.use('/api/tennis', tennisRouter)",
+      "subsystem": "routes/tennis.js",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance"
+    },
+    "surface": "GET /api/tennis/tournament/:id (anonymous RapidAPI tennis proxy)",
+    "boundary": "anonymous internet request versus operator-paid RapidAPI tennis quota (TENNIS_API_KEY), with no cache, rate limit or auth",
+    "subsystem": "routes/tennis.js",
+    "attack_class": "Pre-authentication work imbalance",
+    "starting_paths": [
+      "routes/tennis.js",
+      "server.js",
+      "middleware/auth.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Quota-accounting scope and reset gaps",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#Injection",
+        "reason": "The path interpolation of :id into the fixed tennis host (routes/tennis.js:33) was already checked by the public-proxy injection unit."
+      },
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+        "reason": "The host and x-rapidapi-host stay fixed (routes/tennis.js:19-23,36-41), and the injection unit already checked whether the key can reach another audience."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h12-tennis-spend",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "bookkeeping": {
+      "origin": "post-wave-1 coverage critic",
+      "critic_reason": "server.js:168 mounts tennisRouter at /api/tennis with no middleware. routes/tennis.js:16-41 sends one fetch per anonymous request, with the server x-rapidapi-key, to https://<host>/api/tennis/tournament/${id}. There is no cache, dedupe or limiter, and the rateLimit at middleware/auth.js:158 is never mounted. The public-proxy resource unit's starting_paths and reviewed_paths leave out routes/tennis.js, and its candidate 'routes/public-proxies:anonymous-api-football-no-rate-limit' covers only the API-Football key. The injection unit reviewed tennis.js only for URL interpolation. The architecture names the RapidAPI tennis quota as a protected resource, and no unit has checked spend on it."
+    }
+  },
+  {
     "coverage_id": "scripts::outside%20run%20scope::scripts::ATTACK-CLASSES.md%23Wildcard",
     "canonical_refs": {
       "surface": "scripts",
@@ -2031,6 +2170,155 @@
         "routes/tennis.js:19 falls back to VITE_TENNIS_API_KEY, and the legacy admin .env.example lists VITE_API_USER/VITE_API_PASS/VITE_API_FOOTBALL_KEY. The VITE_ prefix means these were bundled into browser JavaScript, so treat them as public and rotate them (a deployment fact, not source-verifiable).",
         "The dependency CVE status was not checked against an advisory database (network disallowed). The lockfile pins exact versions; run `npm audit` owner-side."
       ]
+    }
+  },
+  {
+    "coverage_id": "services%2Faudience.js%23tokensForUsers%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fnotifications-v2.js%23users::auth.users.deleted_at%20lifecycle%20to%20derived%20rows::services%2Faudience.js%2Bworkers%2Broutes%2Fnotifications-v2.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Stale%20authorization%20and%20derived%20copy%20use",
+    "canonical_refs": {
+      "surface": "services/audience.js#tokensForUsers; workers/sport-notifications.js; routes/notifications-v2.js#users",
+      "boundary": "auth.users.deleted_at lifecycle to derived rows",
+      "subsystem": "services/audience.js+workers+routes/notifications-v2.js",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use"
+    },
+    "surface": "push audience resolution and admin user listing for soft-deleted accounts",
+    "boundary": "account deletion lifecycle versus derived rows (user_fcm_tokens, user_followed_teams, user_match_subscriptions, user_sport_favorites) that drive targeted and broadcast pushes and the admin PII listing",
+    "subsystem": "services/audience.js + workers/sport-notifications.js + services/notification.js + routes/notifications-v2.js",
+    "attack_class": "Stale authorization and derived copy use",
+    "starting_paths": [
+      "services/audience.js",
+      "workers/sport-notifications.js",
+      "services/notification.js",
+      "workers/notification-engine.js",
+      "routes/notifications-v2.js",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Soft-delete and tombstone bypass",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Retention and queued-work overrun",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Session fixation and invalidation",
+        "reason": "Session issuance to soft-deleted accounts is already a candidate (own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at)."
+      },
+      {
+        "block": "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+        "reason": "Owner binding of tokens and subscriptions is already covered by the user-scope unit and its candidates."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h15-deleted-lifecycle",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "bookkeeping": {
+      "origin": "post-wave-1 coverage critic",
+      "critic_reason": "The sql/own-auth functions treat auth.users.deleted_at as a lifecycle state (refresh, code-redeem and from_supabase check it, per the own-auth unit). The in-repo push consumers do not. services/audience.js:213-226 (mode all) and 270-276 (tokensForUsers) select user_fcm_tokens with no deleted or banned predicate. workers/sport-notifications.js:276-333 resolves followers and tokens the same way, and routes/notifications-v2.js:324-363 lists users and emails without one. A grep finds no deleted_at or banned filter in any JS consumer. The own-auth unit checked soft-delete only on the sign-in path, and the user-scope unit selected 'Stale authorization and derived copy use' but checked only owner binding. No unit has checked what happens to a deleted account's derived rows."
+    }
+  },
+  {
+    "coverage_id": "services%2Freel.js%23resolveSlideImages%3B%20image-generator%2Fsoccer_image_generator.py%23_open_template::caller-chosen%20remote%20resource%20size%20to%20Node%20and%20sidecar%20memory::services%2Freel.js%2Bimage-generator::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Unbounded%20buffering%20and%20cardinality",
+    "canonical_refs": {
+      "surface": "services/reel.js#resolveSlideImages; image-generator/soccer_image_generator.py#_open_template",
+      "boundary": "caller-chosen remote resource size to Node and sidecar memory",
+      "subsystem": "services/reel.js+image-generator",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality"
+    },
+    "surface": "/api/social/generate-reel-multi slide_urls downloads in Node; template-preview and summary-preview background_url downloads in the Pillow sidecar",
+    "boundary": "anonymous caller-chosen remote resource size versus Node process memory and tmp disk, and sidecar memory on the shared instance",
+    "subsystem": "services/reel.js + image-generator/soccer_image_generator.py",
+    "attack_class": "Unbounded buffering and cardinality",
+    "starting_paths": [
+      "services/reel.js",
+      "routes/social.js",
+      "image-generator/soccer_image_generator.py",
+      "image-generator/app.py",
+      "services/image-generator.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Decompression and representation amplification",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Detached work after cancellation",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Metadata and internal-service reachability",
+        "reason": "SSRF and internal reachability through slide_urls and background_url are already candidates (services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch, image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url)."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+        "reason": "Caller canvas dimensions are already a candidate (image-generator/app.py:preview:unbounded-canvas-size), and missing auth on /api/social is a candidate of its own."
+      },
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+        "reason": "The tiktok-reel and youtube-short video_url download is gated on a valid refresh token for the app's client (short-video.js:156-167,264-265), as the file-handling unit already checked. Client-secret use is recorded under the /api/social access candidate."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No desktop or mobile app code in scope."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "h13-download-bounds",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "bookkeeping": {
+      "origin": "post-wave-1 coverage critic",
+      "critic_reason": "resolveSlideImages (services/reel.js:238-251) buffers each anonymous slide_url fully with Buffer.from(await resp.arrayBuffer()), with no Content-Length or byte cap. It then writes the bytes to the tmp dir, so MAX_REEL_SLIDES (reel.js:661) bounds the number of slides but not their size. _open_template (image-generator/soccer_image_generator.py:219-231) calls requests.get(tpl) without stream or a size cap, keeps response.content in template_cache keyed by the caller URL, and decodes it with Image.open. Both are reachable anonymously through routes/social.js:617,832,1102-1113. The resource unit (h03) checked only canvas size, TTS and Anthropic spend. The file-handling unit (h02) checked SSRF and R2 keys and mentioned size only in passing. No unit checked a memory or disk bound for these downloads, or a Pillow decompression-bomb bound for caller-supplied images. This accepts the in-scope part of hunter proposal h02 without duplicating the canvas candidate."
     }
   },
   {
