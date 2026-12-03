@@ -1,0 +1,82 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust",
+  "title": "/auth limiter is keyed on a caller-supplied cf-connecting-ip header, so it can be bypassed or used to lock out a chosen client's sign-in and refresh",
+  "description": "All /auth routes (google, facebook, refresh, logout, user GET/PUT, code, discord, discord/callback) share one abuse control: a limit of 20 requests a minute per key, held in process memory. clientKey (routes/own-auth.js:45-54) takes that key from the cf-connecting-ip request header whenever the header is present. It does not check that the request came from Cloudflare, and it does not check the value's format or length. server.js sets no trust proxy and has no middleware that sanitises headers before app.use('/auth', ...) at line 143. If the deployed ingress passes a caller-supplied CF-Connecting-IP through to Express, two things follow. (1) An anonymous caller who sends a new value on each request is never limited. Each /auth/facebook request then makes a Graph debug_token call that carries the app id and app secret, and other routes make Discord exchanges and service-role RPCs, all with no cap. (2) A caller who sends another client's address as the value fills that client's bucket, so the victim's /auth/refresh and sign-in requests get 429 for the rest of each window while the attacker keeps going. To aim this, the attacker needs the victim's key (their public IP, or the address the proxy appends). This was reproduced locally against the real server.js. The repository does not establish whether production lets a client-supplied CF-Connecting-IP reach Express. The deployment docs suggest api.ondeassistir.tv resolves straight to the Vultr/Coolify origin, not to a Cloudflare edge. The limiter is not what stops credential guessing: refresh tokens and one-time codes are 32 random bytes, and code redemption also needs the PKCE verifier. Its security role is limiting cost and amplification, plus the per-client lockout.",
+  "claimed_root_cause": "routes/own-auth.js clientKey (lines 45-47) returns req.get('cf-connecting-ip') without condition whenever the header is present. That value is the only input to the key that rateLimited (line 27) uses for every /auth handler (lines 67 and 90). No source-visible layer ensures that only Cloudflare can set the header: there is no trust proxy setting, no check of the remote address against Cloudflare's ranges, no header stripping in server.js, and no ingress configuration in the repository.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 143,
+      "scope": "app.use('/auth', createOwnAuthRouter())",
+      "description": "The /auth router is mounted for anonymous callers. Before it, server.js has only cors (line 59) and express.json (line 90). It sets no trust proxy and does no header sanitising."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/own-auth.js",
+      "line": 67,
+      "scope": "createOwnAuthRouter handle()",
+      "description": "Every JSON /auth route calls rateLimited(clientKey(req)) before doing any work. The redirect handler at line 90 does the same for /auth/discord and /auth/discord/callback."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/own-auth.js",
+      "line": 46,
+      "scope": "clientKey",
+      "description": "req.get('cf-connecting-ip') is read and returned trimmed at line 47 whenever it is present. The X-Forwarded-For fallback and the req.ip fallback are then never reached."
+    },
+    {
+      "kind": "sink",
+      "file": "routes/own-auth.js",
+      "line": 27,
+      "scope": "rateLimited",
+      "description": "The hits map is keyed on the caller-chosen value. An unseen key starts a fresh count at line 31, so a rotated value is never limited. A forged value equal to another client's key raises that client's count past LIMIT at line 38, and the handler then returns 429 too_many_requests."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "routes/own-auth.js",
+      "line": 42,
+      "description": "The comment says onde-server does not set trust proxy and relies on Cloudflare's header first. That assumption holds only if every request passes through Cloudflare and the origin cannot be reached any other way."
+    },
+    {
+      "file": "routes/own-auth.js",
+      "line": 47,
+      "description": "if (cf) return cf.trim(); accepts any caller-supplied value, with no check of its source, format or length."
+    },
+    {
+      "file": "test/own-auth.test.js",
+      "line": 262,
+      "description": "The unit test asserts that cf-connecting-ip overrides X-Forwarded-For. The limiter test at lines 252-254 shows that a different cf-connecting-ip value gets a fresh bucket."
+    },
+    {
+      "file": "docs/coolify-deploy.md",
+      "line": 148,
+      "description": "Deployment instructions say to point the DNS A record at the Vultr IP so Coolify's proxy can get the Let's Encrypt certificate. Cloudflare is not mentioned as an edge proxy."
+    },
+    {
+      "file": "docs/coolify-deploy.md",
+      "line": 205,
+      "description": "Containers cannot reach https://api.ondeassistir.tv because it is the server's own public IP. This suggests the hostname resolves to the origin, not to Cloudflare."
+    },
+    {
+      "file": "docs/coolify-deploy.md",
+      "line": 49,
+      "description": "An optional Ports Mappings 3000:3000 setting bypasses the proxy and publishes Express on the host directly. Both cf-connecting-ip and X-Forwarded-For would then be fully controlled by the caller."
+    },
+    {
+      "file": "services/own-auth.js",
+      "line": 105,
+      "description": "Each /auth/facebook request that gets past the limiter makes a Graph debug_token call whose URL carries appId|appSecret, followed by a /me call when the token is valid."
+    }
+  ],
+  "blockers": [
+    "The repository does not show whether production api.ondeassistir.tv is proxied by Cloudflare, or whether the Vultr origin (Coolify's proxy on 443, or a published host port 3000) accepts direct connections from the internet.",
+    "The repository holds no Coolify proxy (Traefik/Caddy) configuration. So it is not known whether the deployed ingress passes, overwrites or strips a client-supplied CF-Connecting-IP header before it reaches Express. That decides whether the limiter key is caller-controlled in production."
+  ],
+  "validation_plan": {
+    "local": "Done in the parent sandbox against the real server.js with stubbed dependencies and req.ip fixed at the proxy address 10.0.1.5 (agents/v3-17-routes-own-auth-js-clientkey-uncondition/artifacts/out/check-1.txt). Results:\n- Control: 25 headerless POST /auth/refresh requests gave 20 x 400 and 5 x 429.\n- 50 POST /auth/refresh requests, each with a different cf-connecting-ip, all returned 400 (none 429).\n- 40 POST /auth/facebook requests with rotating cf-connecting-ip produced 40 recorded Graph debug_token calls that carry the dummy app secret.\n- A victim keyed by X-Forwarded-For 203.0.113.50 got 400 missing_token before the attack and 429 too_many_requests after 21 attacker requests forging cf-connecting-ip: 203.0.113.50.\nThis matches the hunter's agents/h14-auth-limiter/artifacts/out/check-1.txt. Regression test for a fix: when the request's remote address is outside the configured Cloudflare ranges, a forged cf-connecting-ip must be ignored, so 21 requests from one socket address get 429 whatever the header says.",
+    "deployment": "Owner-observed, non-destructive checks:\n1. Run dig +short api.ondeassistir.tv and confirm whether it returns Cloudflare anycast addresses or the Vultr origin IP.\n2. In Coolify, confirm whether onde-server has a Ports Mappings entry (such as 3000:3000). Check whether the host firewall allows inbound 80/443/3000 from anywhere or only from Cloudflare's ranges.\n3. Review the Coolify proxy (Traefik/Caddy) configuration for any rule that sets or strips CF-Connecting-IP.\n4. Temporarily log req.get('cf-connecting-ip') and req.socket.remoteAddress for /auth/refresh. Then send a single POST /auth/refresh {} with the header 'CF-Connecting-IP: 192.0.2.1' from an owner-controlled machine, once to the public hostname and once directly to the origin IP with the Host header set. If 192.0.2.1 appears in the log for either request, the limiter key is caller-controlled in production. Remove the logging afterwards."
+  }
+}

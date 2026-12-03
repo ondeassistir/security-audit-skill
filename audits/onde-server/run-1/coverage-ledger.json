@@ -412,6 +412,7 @@
     "status": "candidate",
     "agent_id": "h06-user-scope",
     "reviewed_paths": [
+      "db.js",
       "docs/notifications.md",
       "middleware/auth.js",
       "routes/fcm.js",
@@ -525,6 +526,34 @@
         "method": "local",
         "result": "confirmed: Anonymous /register-fcm-token returned 201 'Token registered successfully', and B now had two token rows. Before the attack, /send-bulk for [B] called sendEachForMulticast with ['victim-device-token']. After it, the same call used ['victim-device-token','attacker-device-token']. The anonymous rebind of 'other-user-token' also returned 201 and moved that row from A to B (agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt).",
         "artifact": "agents/v3-12-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-16-routes-notifications-js-team-subscriptio",
+        "reviewed_paths": [
+          "db.js",
+          "middleware/auth.js",
+          "routes/notifications.js",
+          "server.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/notifications.js:team-subscription-user-id-from-request",
+        "method": "source",
+        "result": "confirmed: Result in agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt. With no token or a tampered token, the GET returns 401. With A's token:\n- GET ?user_id=B returned 200 with B's row {user_id:B, team_id:'50'}. The supabase chain was select('*').eq('user_id', B).\n- POST returned 201 with upsert {user_id:B, team_id:'777'}.\n- DELETE returned 200 with delete().eq('user_id', B).eq('team_id','50').\n- After these calls, B's follows were only team 777.\n- The match-subscribe control ignored the body user_id B and upserted the row for user_id A.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-16-routes-notifications-js-team-subscriptio",
+        "reviewed_paths": [
+          "db.js",
+          "middleware/auth.js",
+          "routes/notifications.js",
+          "server.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/notifications.js:team-subscription-user-id-from-request",
+        "method": "local",
+        "result": "confirmed: Result in agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt. With no token or a tampered token, the GET returns 401. With A's token:\n- GET ?user_id=B returned 200 with B's row {user_id:B, team_id:'50'}. The supabase chain was select('*').eq('user_id', B).\n- POST returned 201 with upsert {user_id:B, team_id:'777'}.\n- DELETE returned 200 with delete().eq('user_id', B).eq('team_id','50').\n- After these calls, B's follows were only team 777.\n- The match-subscribe control ignored the body user_id B and upserted the row for user_id A.",
+        "artifact": "agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -551,6 +580,11 @@
           "verifier": "v3-12-routes-fcm-js-register-fcm-token-anonymo",
           "decision": "confirmed",
           "record_fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding"
+        },
+        "routes/notifications.js:team-subscription-user-id-from-request": {
+          "verifier": "v3-16-routes-notifications-js-team-subscriptio",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/notifications.js:team-subscription-user-id-from-request"
         }
       }
     }
@@ -750,6 +784,42 @@
         "method": "local",
         "result": "confirmed: Through the real router with no credentials, every request returned 200. players with 5 ids made 5 API-Football /trophies calls. players with 1500 ids (6410-byte URL) made 1500. coachs with 300 ids made 300. 3000 copies of the same id made 3000, so there is no dedupe. 49 hyphens (50 empty elements) made 50. Every call carried the server key header (dummy-apf-key). A single player=1 request made 1 call. Output: agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt. This matches the hunter's independent result (N=10/500/2000 gave exactly N calls).",
         "artifact": "agents/v3-22-routes-trophies-js-unbounded-players-coa/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-18-routes-public-proxies-anonymous-api-foot",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "routes/leagues.js",
+          "routes/players.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "server.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "method": "source",
+        "result": "needs_validation: The API-Football plan's daily and per-minute request quota, and what happens when it is exceeded (hard 429 or paid overage), are not in the repository. Whether anonymous traffic can exhaust the quota shared with workers/live-sync.js cannot be decided from source.; Whether an edge layer in front of the Coolify deployment (Cloudflare, WAF, or Traefik middleware) rate-limits or caches GET /fixtures, /predictions, /standings, /fixtures-rounds and /leagues is not visible in source. Such a layer would bound or remove the shared impact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-18-routes-public-proxies-anonymous-api-foot",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "routes/leagues.js",
+          "routes/players.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "server.js",
+          "workers/live-sync.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "method": "local",
+        "result": "needs_validation: The API-Football plan's daily and per-minute request quota, and what happens when it is exceeded (hard 429 or paid overage), are not in the repository. Whether anonymous traffic can exhaust the quota shared with workers/live-sync.js cannot be decided from source.; Whether an edge layer in front of the Coolify deployment (Cloudflare, WAF, or Traefik middleware) rate-limits or caches GET /fixtures, /predictions, /standings, /fixtures-rounds and /leagues is not visible in source. Such a layer would bound or remove the shared impact.",
+        "artifact": "agents/v3-18-routes-public-proxies-anonymous-api-foot/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -777,6 +847,11 @@
           "verifier": "v3-22-routes-trophies-js-unbounded-players-coa",
           "decision": "confirmed",
           "record_fingerprint": "routes/trophies.js:unbounded-players-coachs-fanout"
+        },
+        "routes/public-proxies:anonymous-api-football-no-rate-limit": {
+          "verifier": "v3-18-routes-public-proxies-anonymous-api-foot",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit"
         }
       }
     }
@@ -1260,6 +1335,34 @@
         "method": "source",
         "result": "No other limiter trusts cf-connecting-ip or X-Forwarded-For. middleware/auth.js:158 rateLimit keys on req.ip and is not mounted anywhere. The heartbeat limiter in routes/fcm.js:19-29 keys on the user or device and clears its map at 50k entries. No variant within this unit's scope.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-17-routes-own-auth-js-clientkey-uncondition",
+        "reviewed_paths": [
+          "docs/coolify-deploy.md",
+          "routes/own-auth.js",
+          "server.js",
+          "services/own-auth.js",
+          "test/own-auth.test.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust",
+        "method": "source",
+        "result": "needs_validation: The repository does not show whether production api.ondeassistir.tv is proxied by Cloudflare, or whether the Vultr origin (Coolify's proxy on 443, or a published host port 3000) accepts direct connections from the internet.; The repository holds no Coolify proxy (Traefik/Caddy) configuration. So it is not known whether the deployed ingress passes, overwrites or strips a client-supplied CF-Connecting-IP header before it reaches Express. That decides whether the limiter key is caller-controlled in production.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-17-routes-own-auth-js-clientkey-uncondition",
+        "reviewed_paths": [
+          "docs/coolify-deploy.md",
+          "routes/own-auth.js",
+          "server.js",
+          "services/own-auth.js",
+          "test/own-auth.test.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust",
+        "method": "local",
+        "result": "needs_validation: The repository does not show whether production api.ondeassistir.tv is proxied by Cloudflare, or whether the Vultr origin (Coolify's proxy on 443, or a published host port 3000) accepts direct connections from the internet.; The repository holds no Coolify proxy (Traefik/Caddy) configuration. So it is not known whether the deployed ingress passes, overwrites or strips a client-supplied CF-Connecting-IP header before it reaches Express. That decides whether the limiter key is caller-controlled in production.",
+        "artifact": "agents/v3-17-routes-own-auth-js-clientkey-uncondition/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1273,7 +1376,14 @@
         "routes/own-auth.js:32-34: once the hits map holds more than 10,000 live entries, every new key triggers a full scan of the map, and that scan removes nothing while the entries are still inside the 60 s window. In the sandbox (agents/h14-auth-limiter/artifacts/out/check-2.txt) the cost per request rose about tenfold past 10k keys (from about 17 us to about 240 us) and kept growing with the map, with heap growth of 8.1 MB for 16k keys of 200 bytes each. Even with a trusted key this can be triggered by sources that genuinely differ, such as IPv6 /64 rotation. Fix: use a time-bucketed or LRU structure with a fixed cap, or prune on a timer as the heartbeat limiter in routes/fcm.js does. Also bound the key length.",
         "routes/own-auth.js:48-51: the X-Forwarded-For fallback takes the last hop, which is correct only when exactly one appending proxy sits in front. With the documented 3000:3000 direct port mapping, the value is entirely caller-supplied. A trust proxy hop count set in configuration would make this explicit.",
         "The /auth limiter is not what stops credential guessing: refresh tokens and one-time codes have 256 bits of entropy, and codes also need PKCE. Its value is limiting provider and database work per caller, so per-process, per-IP state is adequate only if the key is trustworthy."
-      ]
+      ],
+      "phase3": {
+        "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust": {
+          "verifier": "v3-17-routes-own-auth-js-clientkey-uncondition",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust"
+        }
+      }
     }
   },
   {

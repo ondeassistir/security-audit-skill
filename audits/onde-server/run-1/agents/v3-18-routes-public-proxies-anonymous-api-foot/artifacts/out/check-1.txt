@@ -1,0 +1,16 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+{"label":"predictions-x120-one-ip","url":"/predictions?fixture=1","requests":120,"statuses":[200],"api_football_calls":120,"sample":["https://v3.football.api-sports.io/predictions","https://v3.football.api-sports.io/predictions","https://v3.football.api-sports.io/predictions","https://v3.football.api-sports.io/predictions","https://v3.football.api-sports.io/predictions"]}
+{"label":"fixtures-id-x2","url":"/fixtures?id=1","requests":2,"statuses":[200],"api_football_calls":10,"sample":["https://v3.football.api-sports.io/fixtures?id=1","https://v3.football.api-sports.io/fixtures/events?fixture=1","https://v3.football.api-sports.io/fixtures/lineups?fixture=1","https://v3.football.api-sports.io/fixtures/statistics?fixture=1","https://v3.football.api-sports.io/fixtures/players?fixture=1"]}
+{"label":"fixtures-team-last-x2","url":"/fixtures?team=33&last=5","requests":2,"statuses":[200],"api_football_calls":2,"sample":["https://v3.football.api-sports.io/fixtures?team=33&last=5","https://v3.football.api-sports.io/fixtures?team=33&last=5"]}
+{"label":"fixtures-events-x2","url":"/fixtures/events?fixture=1","requests":2,"statuses":[200],"api_football_calls":2,"sample":["https://v3.football.api-sports.io/fixtures/events?fixture=1","https://v3.football.api-sports.io/fixtures/events?fixture=1"]}
+{"label":"fixtures-odds-x2","url":"/fixtures/odds?fixture=1","requests":2,"statuses":[200],"api_football_calls":2,"sample":["https://v3.football.api-sports.io/odds?fixture=1","https://v3.football.api-sports.io/odds?fixture=1"]}
+{"label":"standings-cached-x3","url":"/standings?league=39&season=2024","requests":3,"statuses":[200],"api_football_calls":1,"sample":["https://v3.football.api-sports.io/standings?league=39&season=2024"]}
+{"label":"standings-ttl0-x3","url":"/standings?league=39&season=2024&ttl=0","requests":3,"statuses":[200],"api_football_calls":3,"sample":["https://v3.football.api-sports.io/standings?league=39&season=2024","https://v3.football.api-sports.io/standings?league=39&season=2024","https://v3.football.api-sports.io/standings?league=39&season=2024"]}
+{"label":"rounds-ttl0-x3","url":"/fixtures-rounds?league=39&season=2024&ttl=0","requests":3,"statuses":[200],"api_football_calls":3,"sample":["https://v3.football.api-sports.io/fixtures/rounds?league=39&season=2024","https://v3.football.api-sports.io/fixtures/rounds?league=39&season=2024","https://v3.football.api-sports.io/fixtures/rounds?league=39&season=2024"]}
+🔍 Fetching single league with ID: 39
+🔍 Fetching single league with ID: 39
+{"label":"leagues-id-x2","url":"/leagues?id=39","requests":2,"statuses":[200],"api_football_calls":2,"sample":["https://v3.football.api-sports.io/leagues?id=39","https://v3.football.api-sports.io/leagues?id=39"]}
+{"sample_call_record":{"kind":"axios","method":"get","url":"https://v3.football.api-sports.io/predictions","params":{"fixture":"1"},"headers":{"x-apisports-key":"dummy-apif-key"}}}

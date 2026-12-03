@@ -1,0 +1,85 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit",
+    "title": "Anonymous API-Football proxy routes make uncached calls with the server key on every request, with no per-client limit",
+    "description": "Several routes that need no authentication call API-Football with the server's API_FOOTBALL_KEY on every request. There is no response cache and no per-client limit in front of them. GET /fixtures?id=N makes 5 upstream calls per request (fixtures, events, lineups, statistics, players). Each of these makes 1 upstream call per request: GET /fixtures?team=&last|next=, GET /fixtures/{rounds,events,lineups,players,statistics,predictions,odds}, GET /predictions?fixture= and GET /leagues?id= (when the league exists in the leagues table). GET /standings and GET /fixtures-rounds normally use a memory cache and a DB cache, but any caller can send ttl=0 to skip both and force a fresh upstream call. League or season strings the server has not seen before also miss the cache. Player leaderboards for league and season pairs with no stored rows fall back to a live call. The repository defines a rateLimit middleware, but nothing mounts it, and Express sets no global limiter. The 400 ms throttle in services/api-football.js only covers the live-sync worker, which uses the same key. Sustained anonymous traffic can therefore spend the API-Football quota that the live-sync worker also depends on. Whether that actually exhausts the quota depends on the plan's limits and on any edge rate limit or cache, and neither is in the repository.",
+    "claimed_root_cause": "The public data-proxy routes call fetch or axios directly with process.env.API_FOOTBALL_KEY. They have no response cache (or one that a caller-controlled ttl=0 bypasses) and no per-client rate limit. The only generic limiter, rateLimit in middleware/auth.js:158, is never mounted on any route or app.use. The throttle in services/api-football.js applies only to its own callers (workers/live-sync.js), not to the routes, so route traffic and the worker draw on the same key's quota with no source-visible budget between them.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 145,
+        "scope": "app.use('/fixtures', fixturesRouter)",
+        "description": "The fixtures router is mounted with no auth or rate-limit middleware. /predictions (line 144), /fixtures-rounds (148), /leagues (149) and /standings (150) are mounted the same way. The only global middleware is cors and express.json (lines 59 and 90)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fixtures.js",
+        "line": 54,
+        "scope": "router.get('/') id branch",
+        "description": "When id is set and ids is not, five fetchFromApi calls run in parallel for every request (lines 56-62). The results are not cached."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 137,
+        "scope": "publicRouter.get('/')",
+        "description": "forceFresh = ttl === '0' comes straight from the anonymous query string. getCachedStandings (lines 100-122) then skips the memory and standings_cache lookups and calls fetchStandingsFromAPI every time. routes/fixtures-rounds.js:69 does the same for rounds."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/fixtures.js",
+        "line": 27,
+        "scope": "fetchFromApi",
+        "description": "Calls fetch to https://v3.football.api-sports.io with the header x-apisports-key: API_FOOTBALL_KEY (line 16). Each anonymous request triggers one paid upstream call per invocation."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "middleware/auth.js",
+        "line": 158,
+        "description": "rateLimit (100 requests per minute per req.ip) is defined, but no route or app.use mounts it. The only other limiters are local to routes/own-auth.js (sign-in) and the heartbeat in routes/fcm.js."
+      },
+      {
+        "file": "routes/predictions.js",
+        "line": 35,
+        "description": "axios.get to API-Football /predictions with the server key on every anonymous request. There is no cache."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 69,
+        "description": "A caller-supplied ttl=0 sets forceFresh and skips both the memory cache and the rounds_cache table before the upstream fetch."
+      },
+      {
+        "file": "routes/leagues.js",
+        "line": 153,
+        "description": "For an existing league id, fetch to API-Football /leagues?id= runs on every request with no cache."
+      },
+      {
+        "file": "routes/players.js",
+        "line": 359,
+        "description": "When the leaderboard table has no rows for the caller's league and season, the route makes a live API-Football call each time."
+      },
+      {
+        "file": "workers/live-sync.js",
+        "line": 119,
+        "description": "The live-sync worker calls API-Football through services/api-football.js with the same key and backs off on 429. Route traffic that exhausts the quota therefore also degrades match syncing."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 105,
+        "description": "The memory and DB cache checks are skipped when forceFresh is true, so ttl=0 always reaches the upstream fetch at line 94."
+      }
+    ],
+    "blockers": [
+      "The API-Football plan's daily and per-minute request quota, and what happens when it is exceeded (hard 429 or paid overage), are not in the repository. Whether anonymous traffic can exhaust the quota shared with workers/live-sync.js cannot be decided from source.",
+      "Whether an edge layer in front of the Coolify deployment (Cloudflare, WAF, or Traefik middleware) rate-limits or caches GET /fixtures, /predictions, /standings, /fixtures-rounds and /leagues is not visible in source. Such a layer would bound or remove the shared impact."
+    ],
+    "validation_plan": {
+      "local": "Observed in the sandbox through the real server.js routing (agents/v3-18-routes-public-proxies-anonymous-api-foot/artifacts/out/check-1.txt). 120 sequential anonymous GET /predictions?fixture=1 requests from one IP all returned 200 and made 120 axios calls carrying x-apisports-key. GET /fixtures?id=1 made 5 upstream calls per request (10 for 2 requests). Each of /fixtures?team=33&last=5, /fixtures/events, /fixtures/odds and /leagues?id=39 made 1 upstream call per request. Plain /standings made 1 call across 3 requests (cached), but /standings?...&ttl=0 and /fixtures-rounds?...&ttl=0 made 1 call per request (3 for 3). Nothing more can be decided locally.",
+      "deployment": "The owner checks the API-Football dashboard for the plan's daily and per-minute limits, the overage policy, and recent usage split by caller if available. The owner also checks the Cloudflare and Coolify Traefik configuration for any per-IP rate limit or cache rule on /fixtures, /predictions, /standings, /fixtures-rounds, /leagues and /players. The live service does not need to be probed. If neither layer bounds anonymous request volume, the fix is to mount a per-IP limiter on these routers, ignore ttl=0 for unauthenticated callers, and add short TTL caches keyed on validated integer ids."
+    }
+  }
+}

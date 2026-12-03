@@ -1,0 +1,11 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+1 control: same socket, no header, 25 x /auth/refresh: {"400":20,"429":5}
+2 rotating cf-connecting-ip, 50 x /auth/refresh: {"400":50}
+3 rotating cf-connecting-ip, 40 x /auth/facebook: {"401":40}
+3 outbound Graph debug_token calls recorded: 40 sample url contains app secret: true
+4 victim (xff 203.0.113.50) before: 400 {"error":"missing_token"}
+4 attacker forges cf-connecting-ip=203.0.113.50 x21: {"400":19,"429":2}
+4 victim after: 429 {"error":"too_many_requests"}

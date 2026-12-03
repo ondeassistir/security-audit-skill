@@ -1,0 +1,16 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+victim rows before: [{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","team_id":"50","created_at":"2026-01-01T00:00:00Z"}]
+== no token: GET /notifications/subscriptions?user_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb -> 401 {"error":"Unauthorized","message":"Authentication token required"}
+== bad sig token: GET /notifications/subscriptions?user_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb -> 401 {"error":"Unauthorized","message":"Invalid or expired token"}
+== A reads B: GET /notifications/subscriptions?user_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb -> 200 {"get":"notifications/subscriptions","parameters":{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},"results":1,"response":[{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","team_id":"50","created_at":"2026-01-01T00:00:00Z"}]}
+  last supabase call: [{"kind":"supabase","table":"user_followed_teams","chain":[{"m":"select","args":["*"]},{"m":"eq","args":["user_id","bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]},{"m":"order","args":["created_at",{"ascending":false}]}]}]
+== A adds follow for B: POST /notifications/subscribe -> 201 {"message":"Subscription created successfully","response":{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","team_id":"777","created_at":"2026-12-03T14:33:18.737Z"}}
+  last supabase call: [{"kind":"supabase","table":"user_followed_teams","chain":[{"m":"upsert","args":[{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","team_id":"777","created_at":"2026-12-03T14:33:18.737Z"},{"onConflict":["user_id","team_id"]}]},{"m":"select","args":[]},{"m":"single","args":[]}]}]
+== A deletes B follow: DELETE /notifications/subscribe -> 200 {"message":"Subscription removed successfully"}
+  last supabase call: [{"kind":"supabase","table":"user_followed_teams","chain":[{"m":"delete","args":[]},{"m":"eq","args":["user_id","bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]},{"m":"eq","args":["team_id","50"]}]}]
+victim rows after: [{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","team_id":"777","created_at":"2026-12-03T14:33:18.737Z"}]
+== control match-subscribe with body user_id=B: POST /notifications/match-subscribe -> 201 {"message":"Match subscription created successfully","response":null}
+  last supabase call: [{"kind":"supabase","table":"user_match_subscriptions","chain":[{"m":"upsert","args":[{"user_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","fixture_id":9,"created_at":"2026-12-03T14:33:18.738Z"},{"onConflict":["user_id","fixture_id"]}]},{"m":"select","args":[]},{"m":"single","args":[]}]}]

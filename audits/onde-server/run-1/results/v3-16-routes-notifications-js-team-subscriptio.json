@@ -1,0 +1,128 @@
+{
+  "decision": "confirmed",
+  "record": {
+    "verdict": "confirmed",
+    "fingerprint": "routes/notifications.js:team-subscription-user-id-from-request",
+    "title": "Team-subscription routes check that the caller is signed in but use the user_id from the request, so any user can read, add and delete another user's team follows",
+    "description": "POST /notifications/subscribe, DELETE /notifications/subscribe and GET /notifications/subscriptions are protected by requireUser. The handlers still take user_id from req.body or req.query and never use req.user.id. They send that value to the service-role Supabase client (db.js), so RLS does not apply. Any signed-in app user can list, add or remove the user_followed_teams rows of any other user whose UUID they know. Sign-in is self-service through /auth/google, /auth/facebook and /auth/discord. The same table supplies team-follower push audiences: services/audience.js:238 resolves audience.teamIds through user_followed_teams. Changing another user's follows therefore changes which team-targeted pushes that user receives. The sport-notifications worker reads user_sport_favorites instead, so this table does not drive it. The sibling match-subscribe routes in the same file bind correctly to req.user.id.",
+    "root_cause": "routes/notifications.js:359 (POST), 395 (DELETE) and 424 (GET) take user_id from req.body or req.query. That value is used as the row owner in the upsert (369) and as the owner filter in .eq('user_id', user_id) (405, 434). It is never compared with req.user.id, which requireUser (middleware/auth.js:86) sets from the verified token's sub claim (services/own-auth.js:371). The handlers use the service-role client (db.js:6-8), so no database policy enforces ownership either.",
+    "intended_behavior": "The team-subscription routes should use req.user.id as the only owner identity, as /notifications/match-subscribe does (routes/notifications.js:462, 497, 525). A signed-in user could then only read or change their own user_followed_teams rows.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 163,
+        "scope": "app.use('/notifications', notificationsRouter)",
+        "description": "Mounts the notifications router with no router-level authentication. Each route adds its own middleware."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 86,
+        "scope": "requireUser",
+        "description": "Checks the HS256 access token (aud=authenticated, role=authenticated) and sets req.user from its claims, with id = sub. This only authenticates the caller and does not check who owns a resource."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/notifications.js",
+        "line": 359,
+        "scope": "router.post('/subscribe') / router.delete('/subscribe') (395) / router.get('/subscriptions') (424)",
+        "description": "user_id comes from req.body (POST and DELETE) or req.query (GET). The handlers only check that it is present and never compare it with req.user.id."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/notifications.js",
+        "line": 366,
+        "scope": "supabase.from('user_followed_teams').upsert(...) / .delete().eq('user_id', user_id) (402-406) / .select('*').eq('user_id', user_id) (431-435)",
+        "description": "The service-role client writes, deletes or reads user_followed_teams rows for whatever user the caller names."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/notifications.js",
+        "line": 359,
+        "description": "const { user_id, team_id } = req.body; the row owner for the upsert comes from the request body."
+      },
+      {
+        "file": "routes/notifications.js",
+        "line": 405,
+        "description": ".eq('user_id', user_id) on DELETE uses the user_id from the request body."
+      },
+      {
+        "file": "routes/notifications.js",
+        "line": 424,
+        "description": "const { user_id } = req.query; the GET then runs .eq('user_id', user_id) at 434 and returns that user's follows."
+      },
+      {
+        "file": "routes/notifications.js",
+        "line": 462,
+        "description": "The sibling match-subscribe route uses const user_id = req.user.id. This is the intended pattern, and the team routes do not follow it."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 86,
+        "description": "req.user = userFromClaims(await verifyAccessToken(token)); req.user.id is the token's sub (services/own-auth.js:371), but the team routes never read it."
+      },
+      {
+        "file": "db.js",
+        "line": 6,
+        "description": "supabase is created with SUPABASE_SERVICE_KEY, so RLS does not limit these queries."
+      },
+      {
+        "file": "services/audience.js",
+        "line": 238,
+        "description": "Team-targeted audiences are resolved from user_followed_teams. A user's follows decide whether they receive team-follower pushes."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "The attacker holds a valid app access token. Anyone can get one by signing in through /auth/google, /auth/facebook or /auth/discord (routes/own-auth.js)."
+      },
+      {
+        "kind": "data_state",
+        "description": "The attacker knows the victim's user UUID. No route reviewed here exposes user ids, so the attacker must get it some other way."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A signed-in app user (user A), using their own valid access token, who knows another user's (user B's) UUID.",
+      "payloads": [
+        "GET /notifications/subscriptions?user_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb with Authorization: Bearer <HS256 token for sub=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa>",
+        "POST /notifications/subscribe {\"user_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"team_id\":\"777\"} with A's token",
+        "DELETE /notifications/subscribe {\"user_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"team_id\":\"50\"} with A's token"
+      ],
+      "instructions": [
+        "In the parent sandbox (tools/sandbox.sh: no network, read-only target, dummy env), set SUPABASE_JWT_SECRET to a dummy value. Import the real server.js with the supabase stand-in backed by an in-memory user_followed_teams table that holds one dummy row {user_id:B, team_id:'50'}.",
+        "Sign a dummy HS256 token for user A with aud=authenticated and role=authenticated.",
+        "As controls, send GET /notifications/subscriptions with no token and with a token whose signature has been tampered with.",
+        "Send the three payloads above with A's token. Then, as a control, send POST /notifications/match-subscribe {user_id:B, fixture_id:9} with A's token.",
+        "Check the response bodies, the recorded supabase call chains and B's rows. Output: agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt"
+      ],
+      "observed_result": "Result in agents/v3-16-routes-notifications-js-team-subscriptio/artifacts/out/check-1.txt. With no token or a tampered token, the GET returns 401. With A's token:\n- GET ?user_id=B returned 200 with B's row {user_id:B, team_id:'50'}. The supabase chain was select('*').eq('user_id', B).\n- POST returned 201 with upsert {user_id:B, team_id:'777'}.\n- DELETE returned 200 with delete().eq('user_id', B).eq('team_id','50').\n- After these calls, B's follows were only team 777.\n- The match-subscribe control ignored the body user_id B and upserted the row for user_id A."
+    },
+    "remediation": {
+      "strategy": "In all three team-subscription handlers, take the owner only from the verified token (req.user.id). Either ignore a user_id in the body or query, or return 403 when it differs from req.user.id. Add a regression test: with A's token, a request naming user_id B must get 403 or affect only A's rows.",
+      "code_changes": [
+        {
+          "file_name": "routes/notifications.js",
+          "fixed_code": "router.post('/subscribe', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  const { team_id } = req.body || {};\n  if (req.body?.user_id && req.body.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  if (!team_id) return res.status(400).json({ error: 'team_id required' });\n  // ...upsert({ user_id, team_id, created_at }) unchanged\n});\n\nrouter.delete('/subscribe', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  const { team_id } = req.body || {};\n  if (req.body?.user_id && req.body.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  if (!team_id) return res.status(400).json({ error: 'team_id required' });\n  // ...delete().eq('user_id', user_id).eq('team_id', team_id) unchanged\n});\n\nrouter.get('/subscriptions', requireUser, async (req, res) => {\n  const user_id = req.user.id;\n  if (req.query.user_id && req.query.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });\n  // ...select('*').eq('user_id', user_id) unchanged\n});"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Any user who signs up can call these routes, but the attacker needs the victim's UUID, and no route reviewed here exposes it."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "The attacker can read, create and delete another user's team-follow records, which decide whether that user is in team-targeted push audiences. This is preference data, not credentials, and no privilege is gained."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The source trace is complete, and a sibling route in the same file shows the correct binding. An independent sandboxed run through the real middleware and routes reproduced the cross-user read, insert and delete, with an authentication control and the match-subscribe control."
+    }
+  }
+}
