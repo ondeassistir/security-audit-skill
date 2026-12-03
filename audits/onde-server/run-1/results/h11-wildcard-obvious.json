@@ -1,0 +1,365 @@
+{
+  "units": [
+    {
+      "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Wildcard",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "routes/filmes.js",
+        "services/filmes/cache.js",
+        "services/filmes/params.js",
+        "docs/filmes-api.md",
+        "routes/players.js",
+        "services/players.js",
+        "routes/teams.js",
+        "routes/matches.js",
+        "routes/partidas.js",
+        "routes/videos.js",
+        "routes/images.js",
+        "routes/campaign.js",
+        "routes/fcm.js",
+        "routes/own-auth.js",
+        "services/own-auth.js",
+        "services/ops/summary.js",
+        "middleware/ops-admin.js",
+        "services/image-generator.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "server.js",
+            "routes/filmes.js",
+            "services/filmes/cache.js",
+            "services/filmes/params.js",
+            "docs/filmes-api.md"
+          ],
+          "invariant": "The shared in-memory Filmes response cache must key each answer by exactly the parameters its read used, so one anonymous caller cannot store an answer under another request's key.",
+          "method": "local",
+          "result": "cacheKey joins raw `${k}=${v}` without escaping. A query key that contains '=' and '&' (for example 'limit=20&type') produces the same cache key as an honest request with separate limit and type parameters, while the read sees those parameters as absent. The attacker's all-types rail and empty search answer were then served from cache to the honest request, with no new database read.",
+          "artifact": "agents/h11-wildcard-obvious/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "routes/players.js",
+            "services/players.js",
+            "routes/teams.js"
+          ],
+          "invariant": "Anonymous search terms that are interpolated into PostgREST .or() filter strings outside the injection peer's routes must not be able to add filter clauses.",
+          "method": "source",
+          "result": "Not exploitable. players.js:149,195 use cleanSearch (services/players.js:150-151) and teams.js:136 uses an inline replace (teams.js:105). Both strip , ( ) * % and backslash, so no extra or(), and() or column clause can be formed. Only ilike wildcard text '_' remains.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "routes/matches.js",
+            "routes/partidas.js",
+            "routes/videos.js",
+            "routes/images.js",
+            "routes/campaign.js",
+            "routes/fcm.js"
+          ],
+          "invariant": "The remaining unowned routes and odd mounts (videos router mounted at both / and /videos, /image behind Basic Auth, /api/notifications/campaign, anonymous GET /stats) must not expose a state change or private data beyond their documented tier.",
+          "method": "source",
+          "result": "matches and partidas are read-only date filters on public listings, and videos falls under the peer-owned refresh unit. images.js is behind requireBasicAuth (server.js:174) and campaign.js POST /campaign is behind requireAdminOrApiKey. GET /stats (fcm.js:348) is anonymous but returns only aggregate device counts: a hardening note, not a finding.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "routes/own-auth.js",
+            "services/own-auth.js",
+            "services/ops/summary.js",
+            "middleware/ops-admin.js",
+            "services/image-generator.js"
+          ],
+          "invariant": "Fallback, compatibility and odd helper code must not reopen a redirect, secret or admin path: Discord redirect_to, the Facebook app-secret URL, ops log masking, the ops token cache and the sidecar spawn environment.",
+          "method": "source",
+          "result": "returnTarget (services/own-auth.js:246-252) accepts only 'app' or exact OWN_AUTH_WEB_REDIRECTS entries. getJson never echoes the debug_token URL that carries appId|appSecret (services/own-auth.js:141-153). Ops log masking is reachable only after requireOpsAdmin, and that cache keys on the full token. The sidecar's inherited environment is owned by the CLOUD peer unit.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "routes/filmes.js:cacheKey:unescaped-query-key-collision"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Obvious%20things",
+      "disposition": "covered",
+      "reviewed_paths": [
+        ".gitignore",
+        ".dockerignore",
+        ".env.example",
+        "Dockerfile",
+        "package.json",
+        "package-lock.json",
+        "server.js",
+        "middleware/auth.js",
+        "routes/cloudflare.js",
+        "routes/fcm.js",
+        "routes/own-auth.js",
+        "services/own-auth.js",
+        "services/image-generator.js",
+        "services/reel-compose.js",
+        "image-generator/app.py",
+        "routes/players.js",
+        "routes/leagues.js",
+        "routes/notifications.js",
+        "routes/videos.js",
+        "routes/images.js",
+        "sources/onde-futebol/.env.example",
+        "sources/onde-futebol-admin/.env.example",
+        "test/own-auth.test.js",
+        "test/own-auth-part2.test.js",
+        "sql/wiki-migration/00_setup_link.sql"
+      ],
+      "checks": [
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            ".env.example",
+            "sources/onde-futebol/.env.example",
+            "sources/onde-futebol-admin/.env.example",
+            "test/own-auth.test.js",
+            "test/own-auth-part2.test.js",
+            "sql/wiki-migration/00_setup_link.sql",
+            "middleware/auth.js"
+          ],
+          "invariant": "No hardcoded live password, API key, token or private key exists in tracked source, and no default credential is used when an env var is unset.",
+          "method": "source",
+          "result": "Pattern sweeps (password/secret/token/bearer assignments, BEGIN blocks, sk-ant-, AIza, ghp_, xox, JWT shapes) found only placeholders, test-only HS256 secrets and a psql variable reference. There are no `process.env.X || 'literal'` fallbacks for credentials. requireApiKey and requireBasicAuth fail closed when their secret is unset (middleware/auth.js:22-26,108-110), and requireApiSecret refuses an empty token.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "server.js",
+            "routes/cloudflare.js",
+            "routes/fcm.js",
+            "routes/images.js",
+            "image-generator/app.py"
+          ],
+          "invariant": "Security-relevant TODO/FIXME/HACK markers, debug mode and debug/health/config endpoints must not expose secrets or privileged actions.",
+          "method": "source",
+          "result": "There are no TODO/FIXME/HACK/XXX markers in in-scope JS or Python. Flask runs with debug=False (image-generator/app.py:386). /health returns booleans only. /cloudflare/config returns the first 8 characters of the account id and the token length (an info leak; the mount itself is owned by the cloudflare peer). /image/health is behind Basic Auth. /stats returns device counts only.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            ".gitignore",
+            ".dockerignore",
+            "Dockerfile"
+          ],
+          "invariant": "Secrets and local config are kept out of the repository and the image build context.",
+          "method": "source",
+          "result": ".env and .env.* are ignored in both .gitignore and .dockerignore, and no .env, *.pem, *.key or credentials JSON is tracked. Neither file ignores *.pem, *.key or a Firebase service-account JSON, and the Dockerfile does `COPY . .`: a hardening gap only. NODE_ENV=production is set in the image, so Express's default error handler does not return stacks.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "package.json",
+            "package-lock.json"
+          ],
+          "invariant": "Dependencies are pinned and contain no known-vulnerable resolved versions.",
+          "method": "source",
+          "result": "The lockfile pins exact resolved versions, for example express 4.22.2, path-to-regexp 0.1.13, body-parser 1.20.6, cookie 0.7.2, axios 1.18.1, follow-redirects 1.16.0, form-data 4.0.6, jws 4.0.1, node-forge 1.4.0, protobufjs 7.6.5, qs 6.15.3 and jose 5.10.0. None is a version with a widely known advisory I could identify offline. No advisory database query was possible (network disallowed), so this is not proof of an absence of CVEs.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "services/image-generator.js",
+            "services/reel-compose.js",
+            "server.js"
+          ],
+          "invariant": "No eval, Function, vm or shell execution runs on caller input.",
+          "method": "source",
+          "result": "No eval, new Function, vm.run* or dynamic import() takes caller input. child_process use is limited to spawn(pythonBin, ['app.py']) (services/image-generator.js:98) and spawn/execFileSync of ffmpeg with argument arrays (services/reel-compose.js:145), with no shell.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "server.js",
+            "routes/own-auth.js",
+            "services/own-auth.js"
+          ],
+          "invariant": "CORS, cookies and redirects must not give a cross-origin page credentialed access, and must not create an open redirect.",
+          "method": "source",
+          "result": "CORS is an allowlist plus any https *.lovable.app / *.lovableproject.com origin, with credentials:true (server.js:57-87). The app sets no cookies, and every auth scheme is an explicit Authorization header, so the broad Lovable pattern gives no ambient-credential read: hardening only. The only redirect is the Discord flow, and returnTarget requires an exact allowlisted match, so there is no open redirect. TLS termination is a deployment fact outside source.",
+          "artifact": null
+        },
+        {
+          "agent_id": "h11-wildcard-obvious",
+          "reviewed_paths": [
+            "routes/players.js",
+            "routes/leagues.js",
+            "routes/notifications.js",
+            "routes/videos.js",
+            "routes/images.js",
+            "routes/fcm.js",
+            "middleware/auth.js"
+          ],
+          "invariant": "Production error responses must not return stack traces, internal paths or SQL text.",
+          "method": "source",
+          "result": "No route returns err.stack. Several public routes return err.message in JSON, for example players.js:76,366, leagues.js:110,240,341,440, videos.js:153 and fcm.js:214-368. For Supabase errors that can be PostgREST/Postgres message text naming tables or columns: minor schema disclosure, recorded as hardening. Basic-auth comparison is not constant-time; that belongs to the Cryptography and secrets peer unit.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "routes/filmes.js:cacheKey:unescaped-query-key-collision",
+      "title": "Anonymous Filmes API cache poisoning through unescaped query keys in cacheKey",
+      "description": "Every /filmes/v1 endpoint stores its answer in a process-wide in-memory cache keyed by cacheKey(req). cacheKey builds the key by joining sorted query keys and values as raw `k=v` pairs with '&' and does not escape either part. A query key may itself contain '=' and '&' once URL-decoded (for example the URL-encoded key `limit%3D20%26type`). An anonymous caller can therefore send a request whose cache key is identical to that of a documented honest request, such as `?country=br&limit=20&type=movie`, while the read function sees the limit and type parameters as absent and returns a different answer. Examples are all show types instead of movies only, or an empty search result. That answer is then served from cache to every honest client using that URL for the cache TTL: 10 minutes for rails and titles, 5 for search. The response also carries `Cache-Control: public, s-maxage`, so a CDN in front can keep the wrong answer longer. The attacker can repeat the request to keep it poisoned.",
+      "root_cause": "routes/filmes.js:31 serialises req.query as `${k}=${req.query[k]}` joined by '&', without encoding keys or values. The cache key is therefore not an injective function of the parsed parameters that read(req) consumes. A parameter named 'limit=20&type' and the two parameters limit=20 and type=... produce the same string.",
+      "intended_behavior": "Two requests should share a cache entry only if read(req) sees the same parameters. A request carrying unexpected parameter names must never be able to occupy the cache slot of a different, documented parameter set.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 147,
+          "scope": "app.use('/filmes/v1', filmesRouter)",
+          "description": "The Filmes catalogue router is mounted publicly with no auth, so any anonymous internet caller reaches it."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/filmes.js",
+          "line": 95,
+          "scope": "GET /rails/:rail (and /search at line 178)",
+          "description": "The handler is wrapped in endpoint(caches.data | caches.search, read)."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/filmes.js",
+          "line": 31,
+          "scope": "cacheKey(req)",
+          "description": "The key is built from raw key=value pairs joined by '&'. A decoded key 'limit=20&type' with value 'movie' yields '...?country=br&limit=20&type=movie', identical to the honest request's key."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/filmes.js",
+          "line": 99,
+          "scope": "rails read(req)",
+          "description": "read() looks up req.query.type and req.query.limit, which are absent in the crafted request. type defaults to 'all' (no show_type filter) and limit to the rail default. For /search, req.query.q is absent, so term is '' and line 182 returns []."
+        },
+        {
+          "kind": "sink",
+          "file": "services/filmes/cache.js",
+          "line": 17,
+          "scope": "createCache.get",
+          "description": "The crafted request's answer is stored under the colliding key. Later honest requests hit it at line 11 and receive it until the TTL expires."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/filmes.js",
+          "line": 31,
+          "description": "`const q = Object.keys(req.query).sort().map((k) => `${k}=${req.query[k]}`).join('&');`: there is no encoding, so the key is ambiguous."
+        },
+        {
+          "file": "routes/filmes.js",
+          "line": 52,
+          "description": "`cache.get(cacheKey(req), () => read(req))`: the ambiguous key selects a cache entry shared by all callers."
+        },
+        {
+          "file": "routes/filmes.js",
+          "line": 53,
+          "description": "The answer is sent with `Cache-Control: public, max-age, s-maxage`, so the poisoned answer can also be cached by browsers and a CDN."
+        },
+        {
+          "file": "services/filmes/cache.js",
+          "line": 11,
+          "description": "A cache hit within ttlMs returns the stored value without re-reading."
+        },
+        {
+          "file": "routes/filmes.js",
+          "line": 182,
+          "description": "/search returns [] when q is absent, so the empty answer is what gets cached for the victim's search key."
+        },
+        {
+          "file": "docs/filmes-api.md",
+          "line": 38,
+          "description": "Documents rails as `?country&type&limit` and search (line 51) as `?q&country&limit`. These are the honest parameter sets whose keys an attacker can reproduce."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "None. /filmes/v1 is public."
+        },
+        {
+          "kind": "data_state",
+          "description": "The attacker must send the crafted request before a fresh honest answer is cached for that key (on a cold key or after the TTL expires). The crafted request can be repeated to keep the slot poisoned."
+        },
+        {
+          "kind": "system_configuration",
+          "description": "The honest client must use a parameter set where a parameter that read() tolerates being absent sorts after a validated one (documented: country plus limit/type/q). Collisions need the hidden parameters to be ones the read defaults when missing."
+        },
+        {
+          "kind": "environmental_dependency",
+          "description": "Express 4's qs parser decodes %3D and %26 inside a query key into a literal key name. The local check used the parent's URLSearchParams-based stand-in, which decodes the same way. The real qs package was not executed (node_modules absent)."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "Anonymous internet caller with no credentials, poisoning the shared server-side Filmes cache for a documented honest request URL.",
+        "payloads": [
+          "GET /filmes/v1/rails/trending?country=br&limit%3D20%26type=movie",
+          "GET /filmes/v1/search?country=br&limit%3D30%26q=abc"
+        ],
+        "instructions": [
+          "In the parent sandbox (no network, dummy env, stub supabase returning dummy rows keyed on whether a show_type=movie filter was applied), import server.js and dispatch requests through the real Filmes router.",
+          "Dispatch the control request /filmes/v1/rails/trending?country=us&limit=20&type=movie and observe the movie-only dummy row.",
+          "Dispatch the crafted request /filmes/v1/rails/trending?country=br&limit%3D20%26type=movie, then the honest request /filmes/v1/rails/trending?country=br&limit=20&type=movie.",
+          "Repeat with /filmes/v1/search?country=br&limit%3D30%26q=abc followed by /filmes/v1/search?country=br&limit=30&q=abc.",
+          "Command: tools/sandbox.sh h11-wildcard-obvious filmes-cachekey.mjs check-1"
+        ],
+        "observed_result": "The crafted rails request parsed as {country:'br','limit=20&type':'movie'} with cacheKey /filmes/v1/rails/trending?country=br&limit=20&type=movie and returned DUMMY-ALL-TYPES-INCLUDING-SERIES. The honest request {country:'br',limit:'20',type:'movie'} produced the identical key and was answered DUMMY-ALL-TYPES-INCLUDING-SERIES with newDbCall=false, whereas the control honest request returned DUMMY-MOVIE-ONLY. For search, the crafted request cached [] under /filmes/v1/search?country=br&limit=30&q=abc, and the honest q=abc request then received [] with newDbCall=false (the control returned DUMMY-RESULT-FOR-abc)."
+      },
+      "remediation": {
+        "strategy": "Make the cache key an unambiguous encoding of the parsed query (encode keys and values, or JSON-encode the sorted entries). Better still, key each endpoint on the validated parameters its read actually uses, so unknown parameters cannot occupy a documented request's slot. Add a regression test: cacheKey for {country:'br','limit=20&type':'movie'} must differ from cacheKey for {country:'br',limit:'20',type:'movie'}.",
+        "code_changes": [
+          {
+            "file_name": "routes/filmes.js",
+            "fixed_code": "/** The cache key of a request: its path and its query, sorted and unambiguously encoded. */\nexport function cacheKey(req) {\n  const entries = Object.keys(req.query).sort().map((k) => [k, req.query[k]]);\n  return `${req.baseUrl}${req.path}?${JSON.stringify(entries)}`;\n}"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "medium",
+          "reason": "It needs only one anonymous GET with a URL-encoded key, and the honest parameter sets are documented. The attacker must win a cold or expired slot, but can retry on every TTL expiry."
+        },
+        "impact": {
+          "score": "low",
+          "reason": "Integrity and availability of public catalogue answers only: wrong rail contents (series in a movie rail) or empty search results for all users of that URL for 5-10 minutes per poisoning. No private data, no privilege change, and no arbitrary content injection, because values still pass the per-parameter validators."
+        },
+        "overall_severity": "low"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "Source-level root cause, reproduced in a bounded local check through the real router, endpoint wrapper and cache. The only modelled component is the query parser, and real qs decodes encoded '=' and '&' inside keys the same way."
+      }
+    }
+  ],
+  "hardening": [
+    ".gitignore and .dockerignore do not exclude *.pem, *.key or Firebase service-account JSON files, and the Dockerfile uses `COPY . .`. A locally placed key file would be committed or baked into the image. Add these patterns to both files.",
+    "CORS (server.js:75-78) allows any https *.lovable.app / *.lovableproject.com origin with credentials:true. Lovable subdomains are user-creatable, but the server sets no cookies and all auth is header-based, so there is no current credentialed exposure. Narrow it to the exact admin preview origins.",
+    "Public data routes return raw err.message, which can contain PostgREST/Postgres text naming tables or columns: routes/players.js:76,366, routes/leagues.js:110,240,341,440, routes/trophies.js:78, routes/videos.js:153, routes/fcm.js:214-368. Return a generic message and log the detail.",
+    "GET /stats (routes/fcm.js:348) is anonymous and returns total, Android and iOS registered-device counts (a business metric).",
+    "GET /cloudflare/config (routes/cloudflare.js:22-28) returns the first 8 characters of CLOUDFLARE_ACCOUNT_ID and the API token length. The mount's access control is peer-owned.",
+    "process.on('uncaughtException') (server.js:204-206) logs and continues, so the process keeps running in an undefined state after any unexpected throw.",
+    "routes/tennis.js:19 falls back to VITE_TENNIS_API_KEY, and the legacy admin .env.example lists VITE_API_USER/VITE_API_PASS/VITE_API_FOOTBALL_KEY. The VITE_ prefix means these were bundled into browser JavaScript, so treat them as public and rotate them (a deployment fact, not source-verifiable).",
+    "The dependency CVE status was not checked against an advisory database (network disallowed). The lockfile pins exact versions; run `npm audit` owner-side."
+  ],
+  "uncovered": []
+}

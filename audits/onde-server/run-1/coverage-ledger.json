@@ -648,12 +648,80 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h01-social-access",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "routes/images.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel-library.js",
+      "services/reel.js",
+      "services/short-video.js",
+      "sources/onde-futebol-admin/server/notificationServer.js",
+      "sources/onde-futebol-admin/src/SocialMediaDashboard.jsx"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h01-social-access",
+        "reviewed_paths": [
+          "server.js",
+          "middleware/auth.js",
+          "routes/social.js",
+          "routes/images.js",
+          "sources/onde-futebol-admin/server/notificationServer.js",
+          "sources/onde-futebol-admin/src/SocialMediaDashboard.jsx"
+        ],
+        "invariant": "Every /api/social route that uses server authority (R2 write credentials, reel-encoder token, Anthropic/ElevenLabs keys, TikTok/Google client secrets) must sit behind the same admin control that its sibling routes have, such as Basic Auth on /image and /admin/cloudflare.",
+        "method": "source",
+        "result": "server.js:167 mounts socialRouter with no middleware, and routes/social.js has no router-level or per-route guard on any of its 25 handlers. The sibling /image router, which makes the same sidecar render/preview calls, is behind requireBasicAuth (server.js:169), and social.js:413 and :607-609 say so in comments. The legacy notificationServer.js also served /api/social/* openly, and the admin dashboard calls these routes with no Authorization header. This makes the anonymous internet the weakest parallel path to the sidecar renders and to the public R2 writes.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h01-social-access",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/reel.js",
+          "services/reel-compose.js",
+          "services/reel-library.js",
+          "services/image-generator.js",
+          "services/short-video.js"
+        ],
+        "invariant": "State-changing work on shared, publicly served assets (R2 summary cards and manifests, reel MP4s in the reel library) must not accept caller-chosen keys or content from an unauthenticated principal.",
+        "method": "source",
+        "result": "generate-summary takes slug, date, title and subtitle from the body (social.js:898-901). groupingSlug (social.js:757-763) turns slug or date into the key, and uploadToR2 (reel-compose.js:484-503) writes social-media/summary/<slug>/feed-N.jpg and manifest.json with the server's R2 credentials. That overwrites the nightly cron's card for that date, which GET /summary (social.js:1008-1028) later serves to the dashboard for publishing. generate-reel and generate-reel-multi pass caller voice_script, voice_id and slug through to the ElevenLabs TTS call (reel.js:617, 685), then to the encoder with X-Reel-Token (reel.js:394), and finally to the fixed or slug keys social-media/reels/<id>.mp4 and social-media/reels/multi/<slug>.mp4 (reel-compose.js:563, 686). Those keys are what GET /reels lists for publishing. tiktok-reel and youtube-short attach TIKTOK_CLIENT_SECRET or GOOGLE_CLIENT_SECRET to whatever refresh token the caller sends (short-video.js:127-135, 240-248). graph/* and fb-reel use only tokens the caller supplies.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h01-social-access",
+        "reviewed_paths": [
+          "server.js",
+          "routes/social.js",
+          "services/reel.js",
+          "services/reel-compose.js",
+          "services/image-generator.js",
+          "services/short-video.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "Anonymous requests to /api/social state-changing routes are rejected before any server-credentialed side effect, as anonymous requests to /image/generate are.",
+        "method": "local",
+        "result": "I imported the real server.js through the parent stubs, with dummy env only, and sent requests with no headers. POST /image/generate returned 401 with no outbound calls. POST /api/social/generate-summary {date,slug:'2026-12-03',title:'H01 DUMMY HEADLINE'} returned 200. It forwarded the caller's title to the sidecar and recorded S3 PutObject to dummy-bucket keys social-media/summary/2026-12-03/feed-1.jpg and social-media/summary/2026-12-03/manifest.json. POST /api/social/generate-reel {api_football_id:101,voice_over:true,voice_script:'h01 dummy narration text'} returned 200 after an ElevenLabs TTS POST (xi-api-key header, text = caller script) and an encoder POST that carried the X-Reel-Token header and apiFootballId=101 with a voice file. POST /api/social/generate-caption returned 200 after one Anthropic messages.create call. POST /api/social/tiktok-reel sent client_key, client_secret, grant_type and refresh_token to the TikTok token endpoint for a caller-supplied refresh token.",
+        "artifact": "agents/h01-social-access/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "routes/social.js:router:unauthenticated-mount-api-social"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "The /api/social/graph/* relay and /fb-reel use only tokens the caller supplies, so they give no server authority. They are still an open Graph relay, and the admin dashboard puts page access tokens in GET query strings (SocialMediaDashboard.jsx:185, 241, 283), where they can land in proxy and access logs.",
+        "The /api/social/tiktok-reel and /youtube-short handlers attach TIKTOK_CLIENT_SECRET or GOOGLE_CLIENT_SECRET to any refresh token the caller sends (short-video.js:127-135, 240-248), and tiktok-reel returns the rotated refresh token. That makes a leaked refresh token usable without the client secret. Covered by the main candidate's fix; noted separately because the secret binding should not depend only on route auth.",
+        "GET /api/social/reel-audio returns the absolute server path REEL_AUDIO_DIR (social.js:518), which is minor information disclosure."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fsocial.js%23router::services%2Freel.js%23fetch%20slide_urls%3B%20image-generator%2Fsoccer_image_generator.py%23background_url%3B%20services%2Freel-compose.js%23R2%20key::routes%2Fsocial.js::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
@@ -900,12 +968,144 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "h11-wildcard-obvious",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      ".dockerignore",
+      ".env.example",
+      ".gitignore",
+      "Dockerfile",
+      "image-generator/app.py",
+      "middleware/auth.js",
+      "package-lock.json",
+      "package.json",
+      "routes/cloudflare.js",
+      "routes/fcm.js",
+      "routes/images.js",
+      "routes/leagues.js",
+      "routes/notifications.js",
+      "routes/own-auth.js",
+      "routes/players.js",
+      "routes/videos.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/own-auth.js",
+      "services/reel-compose.js",
+      "sources/onde-futebol-admin/.env.example",
+      "sources/onde-futebol/.env.example",
+      "sql/wiki-migration/00_setup_link.sql",
+      "test/own-auth-part2.test.js",
+      "test/own-auth.test.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          ".env.example",
+          "sources/onde-futebol/.env.example",
+          "sources/onde-futebol-admin/.env.example",
+          "test/own-auth.test.js",
+          "test/own-auth-part2.test.js",
+          "sql/wiki-migration/00_setup_link.sql",
+          "middleware/auth.js"
+        ],
+        "invariant": "No hardcoded live password, API key, token or private key exists in tracked source, and no default credential is used when an env var is unset.",
+        "method": "source",
+        "result": "Pattern sweeps (password/secret/token/bearer assignments, BEGIN blocks, sk-ant-, AIza, ghp_, xox, JWT shapes) found only placeholders, test-only HS256 secrets and a psql variable reference. There are no `process.env.X || 'literal'` fallbacks for credentials. requireApiKey and requireBasicAuth fail closed when their secret is unset (middleware/auth.js:22-26,108-110), and requireApiSecret refuses an empty token.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes/cloudflare.js",
+          "routes/fcm.js",
+          "routes/images.js",
+          "image-generator/app.py"
+        ],
+        "invariant": "Security-relevant TODO/FIXME/HACK markers, debug mode and debug/health/config endpoints must not expose secrets or privileged actions.",
+        "method": "source",
+        "result": "There are no TODO/FIXME/HACK/XXX markers in in-scope JS or Python. Flask runs with debug=False (image-generator/app.py:386). /health returns booleans only. /cloudflare/config returns the first 8 characters of the account id and the token length (an info leak; the mount itself is owned by the cloudflare peer). /image/health is behind Basic Auth. /stats returns device counts only.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          ".gitignore",
+          ".dockerignore",
+          "Dockerfile"
+        ],
+        "invariant": "Secrets and local config are kept out of the repository and the image build context.",
+        "method": "source",
+        "result": ".env and .env.* are ignored in both .gitignore and .dockerignore, and no .env, *.pem, *.key or credentials JSON is tracked. Neither file ignores *.pem, *.key or a Firebase service-account JSON, and the Dockerfile does `COPY . .`: a hardening gap only. NODE_ENV=production is set in the image, so Express's default error handler does not return stacks.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "package.json",
+          "package-lock.json"
+        ],
+        "invariant": "Dependencies are pinned and contain no known-vulnerable resolved versions.",
+        "method": "source",
+        "result": "The lockfile pins exact resolved versions, for example express 4.22.2, path-to-regexp 0.1.13, body-parser 1.20.6, cookie 0.7.2, axios 1.18.1, follow-redirects 1.16.0, form-data 4.0.6, jws 4.0.1, node-forge 1.4.0, protobufjs 7.6.5, qs 6.15.3 and jose 5.10.0. None is a version with a widely known advisory I could identify offline. No advisory database query was possible (network disallowed), so this is not proof of an absence of CVEs.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "services/image-generator.js",
+          "services/reel-compose.js",
+          "server.js"
+        ],
+        "invariant": "No eval, Function, vm or shell execution runs on caller input.",
+        "method": "source",
+        "result": "No eval, new Function, vm.run* or dynamic import() takes caller input. child_process use is limited to spawn(pythonBin, ['app.py']) (services/image-generator.js:98) and spawn/execFileSync of ffmpeg with argument arrays (services/reel-compose.js:145), with no shell.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes/own-auth.js",
+          "services/own-auth.js"
+        ],
+        "invariant": "CORS, cookies and redirects must not give a cross-origin page credentialed access, and must not create an open redirect.",
+        "method": "source",
+        "result": "CORS is an allowlist plus any https *.lovable.app / *.lovableproject.com origin, with credentials:true (server.js:57-87). The app sets no cookies, and every auth scheme is an explicit Authorization header, so the broad Lovable pattern gives no ambient-credential read: hardening only. The only redirect is the Discord flow, and returnTarget requires an exact allowlisted match, so there is no open redirect. TLS termination is a deployment fact outside source.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/players.js",
+          "routes/leagues.js",
+          "routes/notifications.js",
+          "routes/videos.js",
+          "routes/images.js",
+          "routes/fcm.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "Production error responses must not return stack traces, internal paths or SQL text.",
+        "method": "source",
+        "result": "No route returns err.stack. Several public routes return err.message in JSON, for example players.js:76,366, leagues.js:110,240,341,440, videos.js:153 and fcm.js:214-368. For Supabase errors that can be PostgREST/Postgres message text naming tables or columns: minor schema disclosure, recorded as hardening. Basic-auth comparison is not constant-time; that belongs to the Cryptography and secrets peer unit.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        ".gitignore and .dockerignore do not exclude *.pem, *.key or Firebase service-account JSON files, and the Dockerfile uses `COPY . .`. A locally placed key file would be committed or baked into the image. Add these patterns to both files.",
+        "CORS (server.js:75-78) allows any https *.lovable.app / *.lovableproject.com origin with credentials:true. Lovable subdomains are user-creatable, but the server sets no cookies and all auth is header-based, so there is no current credentialed exposure. Narrow it to the exact admin preview origins.",
+        "Public data routes return raw err.message, which can contain PostgREST/Postgres text naming tables or columns: routes/players.js:76,366, routes/leagues.js:110,240,341,440, routes/trophies.js:78, routes/videos.js:153, routes/fcm.js:214-368. Return a generic message and log the detail.",
+        "GET /stats (routes/fcm.js:348) is anonymous and returns total, Android and iOS registered-device counts (a business metric).",
+        "GET /cloudflare/config (routes/cloudflare.js:22-28) returns the first 8 characters of CLOUDFLARE_ACCOUNT_ID and the API token length. The mount's access control is peer-owned.",
+        "process.on('uncaughtException') (server.js:204-206) logs and continues, so the process keeps running in an undefined state after any unexpected throw.",
+        "routes/tennis.js:19 falls back to VITE_TENNIS_API_KEY, and the legacy admin .env.example lists VITE_API_USER/VITE_API_PASS/VITE_API_FOOTBALL_KEY. The VITE_ prefix means these were bundled into browser JavaScript, so treat them as public and rotate them (a deployment fact, not source-verifiable).",
+        "The dependency CVE status was not checked against an advisory database (network disallowed). The lockfile pins exact versions; run `npm audit` owner-side."
+      ]
+    }
   },
   {
     "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Wildcard",
@@ -953,12 +1153,102 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "h11-wildcard-obvious",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "docs/filmes-api.md",
+      "middleware/ops-admin.js",
+      "routes/campaign.js",
+      "routes/fcm.js",
+      "routes/filmes.js",
+      "routes/images.js",
+      "routes/matches.js",
+      "routes/own-auth.js",
+      "routes/partidas.js",
+      "routes/players.js",
+      "routes/teams.js",
+      "routes/videos.js",
+      "server.js",
+      "services/filmes/cache.js",
+      "services/filmes/params.js",
+      "services/image-generator.js",
+      "services/ops/summary.js",
+      "services/own-auth.js",
+      "services/players.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes/filmes.js",
+          "services/filmes/cache.js",
+          "services/filmes/params.js",
+          "docs/filmes-api.md"
+        ],
+        "invariant": "The shared in-memory Filmes response cache must key each answer by exactly the parameters its read used, so one anonymous caller cannot store an answer under another request's key.",
+        "method": "local",
+        "result": "cacheKey joins raw `${k}=${v}` without escaping. A query key that contains '=' and '&' (for example 'limit=20&type') produces the same cache key as an honest request with separate limit and type parameters, while the read sees those parameters as absent. The attacker's all-types rail and empty search answer were then served from cache to the honest request, with no new database read.",
+        "artifact": "agents/h11-wildcard-obvious/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/players.js",
+          "services/players.js",
+          "routes/teams.js"
+        ],
+        "invariant": "Anonymous search terms that are interpolated into PostgREST .or() filter strings outside the injection peer's routes must not be able to add filter clauses.",
+        "method": "source",
+        "result": "Not exploitable. players.js:149,195 use cleanSearch (services/players.js:150-151) and teams.js:136 uses an inline replace (teams.js:105). Both strip , ( ) * % and backslash, so no extra or(), and() or column clause can be formed. Only ilike wildcard text '_' remains.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/matches.js",
+          "routes/partidas.js",
+          "routes/videos.js",
+          "routes/images.js",
+          "routes/campaign.js",
+          "routes/fcm.js"
+        ],
+        "invariant": "The remaining unowned routes and odd mounts (videos router mounted at both / and /videos, /image behind Basic Auth, /api/notifications/campaign, anonymous GET /stats) must not expose a state change or private data beyond their documented tier.",
+        "method": "source",
+        "result": "matches and partidas are read-only date filters on public listings, and videos falls under the peer-owned refresh unit. images.js is behind requireBasicAuth (server.js:174) and campaign.js POST /campaign is behind requireAdminOrApiKey. GET /stats (fcm.js:348) is anonymous but returns only aggregate device counts: a hardening note, not a finding.",
+        "artifact": null
+      },
+      {
+        "agent_id": "h11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "services/ops/summary.js",
+          "middleware/ops-admin.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Fallback, compatibility and odd helper code must not reopen a redirect, secret or admin path: Discord redirect_to, the Facebook app-secret URL, ops log masking, the ops token cache and the sidecar spawn environment.",
+        "method": "source",
+        "result": "returnTarget (services/own-auth.js:246-252) accepts only 'app' or exact OWN_AUTH_WEB_REDIRECTS entries. getJson never echoes the debug_token URL that carries appId|appSecret (services/own-auth.js:141-153). Ops log masking is reachable only after requireOpsAdmin, and that cache keys on the full token. The sidecar's inherited environment is owned by the CLOUD peer unit.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "routes/filmes.js:cacheKey:unescaped-query-key-collision"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        ".gitignore and .dockerignore do not exclude *.pem, *.key or Firebase service-account JSON files, and the Dockerfile uses `COPY . .`. A locally placed key file would be committed or baked into the image. Add these patterns to both files.",
+        "CORS (server.js:75-78) allows any https *.lovable.app / *.lovableproject.com origin with credentials:true. Lovable subdomains are user-creatable, but the server sets no cookies and all auth is header-based, so there is no current credentialed exposure. Narrow it to the exact admin preview origins.",
+        "Public data routes return raw err.message, which can contain PostgREST/Postgres text naming tables or columns: routes/players.js:76,366, routes/leagues.js:110,240,341,440, routes/trophies.js:78, routes/videos.js:153, routes/fcm.js:214-368. Return a generic message and log the detail.",
+        "GET /stats (routes/fcm.js:348) is anonymous and returns total, Android and iOS registered-device counts (a business metric).",
+        "GET /cloudflare/config (routes/cloudflare.js:22-28) returns the first 8 characters of CLOUDFLARE_ACCOUNT_ID and the API token length. The mount's access control is peer-owned.",
+        "process.on('uncaughtException') (server.js:204-206) logs and continues, so the process keeps running in an undefined state after any unexpected throw.",
+        "routes/tennis.js:19 falls back to VITE_TENNIS_API_KEY, and the legacy admin .env.example lists VITE_API_USER/VITE_API_PASS/VITE_API_FOOTBALL_KEY. The VITE_ prefix means these were bundled into browser JavaScript, so treat them as public and rotate them (a deployment fact, not source-verifiable).",
+        "The dependency CVE status was not checked against an advisory database (network disallowed). The lockfile pins exact versions; run `npm audit` owner-side."
+      ]
+    }
   },
   {
     "coverage_id": "sources::outside%20run%20scope::sources::ATTACK-CLASSES.md%23Wildcard",

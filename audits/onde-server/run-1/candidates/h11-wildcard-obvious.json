@@ -1,0 +1,136 @@
+[
+  {
+    "proposed_verdict": "confirmed",
+    "fingerprint": "routes/filmes.js:cacheKey:unescaped-query-key-collision",
+    "title": "Anonymous Filmes API cache poisoning through unescaped query keys in cacheKey",
+    "description": "Every /filmes/v1 endpoint stores its answer in a process-wide in-memory cache keyed by cacheKey(req). cacheKey builds the key by joining sorted query keys and values as raw `k=v` pairs with '&' and does not escape either part. A query key may itself contain '=' and '&' once URL-decoded (for example the URL-encoded key `limit%3D20%26type`). An anonymous caller can therefore send a request whose cache key is identical to that of a documented honest request, such as `?country=br&limit=20&type=movie`, while the read function sees the limit and type parameters as absent and returns a different answer. Examples are all show types instead of movies only, or an empty search result. That answer is then served from cache to every honest client using that URL for the cache TTL: 10 minutes for rails and titles, 5 for search. The response also carries `Cache-Control: public, s-maxage`, so a CDN in front can keep the wrong answer longer. The attacker can repeat the request to keep it poisoned.",
+    "root_cause": "routes/filmes.js:31 serialises req.query as `${k}=${req.query[k]}` joined by '&', without encoding keys or values. The cache key is therefore not an injective function of the parsed parameters that read(req) consumes. A parameter named 'limit=20&type' and the two parameters limit=20 and type=... produce the same string.",
+    "intended_behavior": "Two requests should share a cache entry only if read(req) sees the same parameters. A request carrying unexpected parameter names must never be able to occupy the cache slot of a different, documented parameter set.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 147,
+        "scope": "app.use('/filmes/v1', filmesRouter)",
+        "description": "The Filmes catalogue router is mounted publicly with no auth, so any anonymous internet caller reaches it."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/filmes.js",
+        "line": 95,
+        "scope": "GET /rails/:rail (and /search at line 178)",
+        "description": "The handler is wrapped in endpoint(caches.data | caches.search, read)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/filmes.js",
+        "line": 31,
+        "scope": "cacheKey(req)",
+        "description": "The key is built from raw key=value pairs joined by '&'. A decoded key 'limit=20&type' with value 'movie' yields '...?country=br&limit=20&type=movie', identical to the honest request's key."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/filmes.js",
+        "line": 99,
+        "scope": "rails read(req)",
+        "description": "read() looks up req.query.type and req.query.limit, which are absent in the crafted request. type defaults to 'all' (no show_type filter) and limit to the rail default. For /search, req.query.q is absent, so term is '' and line 182 returns []."
+      },
+      {
+        "kind": "sink",
+        "file": "services/filmes/cache.js",
+        "line": 17,
+        "scope": "createCache.get",
+        "description": "The crafted request's answer is stored under the colliding key. Later honest requests hit it at line 11 and receive it until the TTL expires."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/filmes.js",
+        "line": 31,
+        "description": "`const q = Object.keys(req.query).sort().map((k) => `${k}=${req.query[k]}`).join('&');`: there is no encoding, so the key is ambiguous."
+      },
+      {
+        "file": "routes/filmes.js",
+        "line": 52,
+        "description": "`cache.get(cacheKey(req), () => read(req))`: the ambiguous key selects a cache entry shared by all callers."
+      },
+      {
+        "file": "routes/filmes.js",
+        "line": 53,
+        "description": "The answer is sent with `Cache-Control: public, max-age, s-maxage`, so the poisoned answer can also be cached by browsers and a CDN."
+      },
+      {
+        "file": "services/filmes/cache.js",
+        "line": 11,
+        "description": "A cache hit within ttlMs returns the stored value without re-reading."
+      },
+      {
+        "file": "routes/filmes.js",
+        "line": 182,
+        "description": "/search returns [] when q is absent, so the empty answer is what gets cached for the victim's search key."
+      },
+      {
+        "file": "docs/filmes-api.md",
+        "line": 38,
+        "description": "Documents rails as `?country&type&limit` and search (line 51) as `?q&country&limit`. These are the honest parameter sets whose keys an attacker can reproduce."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None. /filmes/v1 is public."
+      },
+      {
+        "kind": "data_state",
+        "description": "The attacker must send the crafted request before a fresh honest answer is cached for that key (on a cold key or after the TTL expires). The crafted request can be repeated to keep the slot poisoned."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "The honest client must use a parameter set where a parameter that read() tolerates being absent sorts after a validated one (documented: country plus limit/type/q). Collisions need the hidden parameters to be ones the read defaults when missing."
+      },
+      {
+        "kind": "environmental_dependency",
+        "description": "Express 4's qs parser decodes %3D and %26 inside a query key into a literal key name. The local check used the parent's URLSearchParams-based stand-in, which decodes the same way. The real qs package was not executed (node_modules absent)."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Anonymous internet caller with no credentials, poisoning the shared server-side Filmes cache for a documented honest request URL.",
+      "payloads": [
+        "GET /filmes/v1/rails/trending?country=br&limit%3D20%26type=movie",
+        "GET /filmes/v1/search?country=br&limit%3D30%26q=abc"
+      ],
+      "instructions": [
+        "In the parent sandbox (no network, dummy env, stub supabase returning dummy rows keyed on whether a show_type=movie filter was applied), import server.js and dispatch requests through the real Filmes router.",
+        "Dispatch the control request /filmes/v1/rails/trending?country=us&limit=20&type=movie and observe the movie-only dummy row.",
+        "Dispatch the crafted request /filmes/v1/rails/trending?country=br&limit%3D20%26type=movie, then the honest request /filmes/v1/rails/trending?country=br&limit=20&type=movie.",
+        "Repeat with /filmes/v1/search?country=br&limit%3D30%26q=abc followed by /filmes/v1/search?country=br&limit=30&q=abc.",
+        "Command: tools/sandbox.sh h11-wildcard-obvious filmes-cachekey.mjs check-1"
+      ],
+      "observed_result": "The crafted rails request parsed as {country:'br','limit=20&type':'movie'} with cacheKey /filmes/v1/rails/trending?country=br&limit=20&type=movie and returned DUMMY-ALL-TYPES-INCLUDING-SERIES. The honest request {country:'br',limit:'20',type:'movie'} produced the identical key and was answered DUMMY-ALL-TYPES-INCLUDING-SERIES with newDbCall=false, whereas the control honest request returned DUMMY-MOVIE-ONLY. For search, the crafted request cached [] under /filmes/v1/search?country=br&limit=30&q=abc, and the honest q=abc request then received [] with newDbCall=false (the control returned DUMMY-RESULT-FOR-abc)."
+    },
+    "remediation": {
+      "strategy": "Make the cache key an unambiguous encoding of the parsed query (encode keys and values, or JSON-encode the sorted entries). Better still, key each endpoint on the validated parameters its read actually uses, so unknown parameters cannot occupy a documented request's slot. Add a regression test: cacheKey for {country:'br','limit=20&type':'movie'} must differ from cacheKey for {country:'br',limit:'20',type:'movie'}.",
+      "code_changes": [
+        {
+          "file_name": "routes/filmes.js",
+          "fixed_code": "/** The cache key of a request: its path and its query, sorted and unambiguously encoded. */\nexport function cacheKey(req) {\n  const entries = Object.keys(req.query).sort().map((k) => [k, req.query[k]]);\n  return `${req.baseUrl}${req.path}?${JSON.stringify(entries)}`;\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "It needs only one anonymous GET with a URL-encoded key, and the honest parameter sets are documented. The attacker must win a cold or expired slot, but can retry on every TTL expiry."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Integrity and availability of public catalogue answers only: wrong rail contents (series in a movie rail) or empty search results for all users of that URL for 5-10 minutes per poisoning. No private data, no privilege change, and no arbitrary content injection, because values still pass the per-parameter validators."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Source-level root cause, reproduced in a bounded local check through the real router, endpoint wrapper and cache. The only modelled component is the query parser, and real qs decodes encoded '=' and '&' inside keys the same way."
+    }
+  }
+]

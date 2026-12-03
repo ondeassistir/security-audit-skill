@@ -1,0 +1,13 @@
+[
+  {
+    "surface": "Supabase PostgREST access to social_media_accounts, social_media_posts and social_media_templates (page access tokens, TikTok/YouTube refresh tokens)",
+    "boundary": "RLS policy auth.role()='authenticated' versus own-auth-minted role=authenticated tokens for every self-registered app user",
+    "subsystem": "sources/onde-futebol-admin/database/social_media_tables.sql + services/own-auth.js token issuance",
+    "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+    "starting_paths": [
+      "sources/onde-futebol-admin/database/social_media_tables.sql",
+      "services/own-auth.js"
+    ],
+    "reason": "The legacy SQL grants FOR ALL on the social-media account tables to any 'authenticated' role (lines 113-120). services/own-auth.js:330-331 mints aud/role 'authenticated' HS256 tokens, signed with SUPABASE_JWT_SECRET, for any Google, Facebook or Discord sign-in. If that policy is deployed, any app user could read brand publishing credentials directly from PostgREST. Whether the policy is deployed, and whether PostgREST accepts own-auth tokens, is not covered by any current unit: the own-auth unit covers token verification in the server, not database RLS on admin tables."
+  }
+]

@@ -1,0 +1,63 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+[image-generator] spawning /nonexistent/h01-no-python app.py (cwd=/home/user/onde-server/image-generator, port=5001)
+[image-generator] failed to spawn python process: spawn /nonexistent/h01-no-python ENOENT
+[image-generator] ready on http://127.0.0.1:5001
+sidecar stand-in ready: true
+
+### A control: Basic-Auth sibling /image/generate, no credentials
+POST /image/generate headers=[]
+status: 401
+body: "Authentication required."
+outbound calls: []
+fetch details: []
+🗓  Summary "2026-12-03": 1 match(es) → 1 feed + 0 vertical page(s)
+
+### B anonymous /api/social/generate-summary overwrites dated summary in public R2
+POST /api/social/generate-summary headers=[]
+status: 200
+body: {"slug":"2026-12-03","match_count":1,"matches":[{"api_football_id":101,"league_id":1,"league":"Dummy League","home_team":"Dummy Home","away_team":"Dummy Away","kickoff":"2026-12-03T22:00:00Z","match_status":"NS"}],"pages":{"feed":["https://r2.dummy.invalid/social-media/summary/2026-12-03/feed-1.jpg?v=1796267913487"],"vertical":[]},"manifest_url":"https://r2.dummy.invalid/social-media/summary/2026-12-03/manifest.json"}
+outbound calls: [{"kind":"fetch","url":"http://127.0.0.1:5001/generate-summary","method":"POST"},{"kind":"s3","cmd":"PutObjectCommand","Bucket":"dummy-bucket","Key":"social-media/summary/2026-12-03/feed-1.jpg"},{"kind":"s3","cmd":"PutObjectCommand","Bucket":"dummy-bucket","Key":"social-media/summary/2026-12-03/manifest.json"}]
+fetch details: [{"url":"http://127.0.0.1:5001/generate-summary","header_names":["content-type"],"body_keys":["matches","format","title","subtitle"],"title":"H01 DUMMY HEADLINE"}]
+🎙 Reel narration (101): h01 dummy narration text
+🎬 Generating reel for Dummy Home x Dummy Away (101)...
+  🖼  vertical image ready (r2) [0.0s]
+Unhandled rejection: RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance
+    at lazyllhttp (node:internal/deps/undici/undici:6054:32)
+  📦 encoded remotely [0.1s]
+🎬 Reel ready: https://r2.dummy.invalid/social-media/reels/101.mp4?v=1 (0.0 MB, image from undefined)
+
+### C anonymous /api/social/generate-reel with caller narration, forwarded to encoder with server token
+POST /api/social/generate-reel headers=[]
+status: 200
+body: {"video_url":"https://r2.dummy.invalid/social-media/reels/101.mp4?v=1","size":1,"duration":10,"voice_script":"h01 dummy narration text"}
+outbound calls: [{"kind":"fetch","url":"https://r2.dummy.invalid/social-media/101_vertical.jpg","method":"HEAD"},{"kind":"fetch","url":"https://r2.dummy.invalid/social-media/101_vertical.jpg","method":"GET"},{"kind":"fetch","url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB?output_format=mp3_44100_128","method":"POST"},{"kind":"fetch","url":"http://127.0.0.1:9/compose","method":"POST"}]
+fetch details: [{"url":"https://r2.dummy.invalid/social-media/101_vertical.jpg"},{"url":"https://r2.dummy.invalid/social-media/101_vertical.jpg"},{"url":"https://api.elevenlabs.io/v1/text-to-speech/pNInz6obpgDQGcFmaJgB","header_names":["xi-api-key","Content-Type"],"body_keys":["text","model_id","voice_settings"],"text":"h01 dummy narration text"},{"url":"http://127.0.0.1:9/compose","header_names":["X-Reel-Token"],"form":{"key":null,"apiFootballId":"101","has_voice":true}}]
+AI caption generated for match Dummy Home x Dummy Away (101)
+
+### D anonymous /api/social/generate-caption spends server Anthropic key
+POST /api/social/generate-caption headers=[]
+status: 200
+body: {"caption":"{\"caption\":\"stub\"}","matchData":{"api_football_id":101,"home_team":"Dummy Home","away_team":"Dummy Away","league":"Dummy League","kickoff":"2026-12-03T22:00:00Z","match_status":"NS","broadcasts":{"br":["globo"]}}}
+outbound calls: [{"kind":"anthropic","model":"claude-sonnet-5","max_tokens":500}]
+fetch details: []
+TikTok publish error: Error: TikTok rejected the post: HTTP 200
+    at publishTiktokReel (file:///home/user/onde-server/services/short-video.js:195:11)
+    at async file:///home/user/onde-server/routes/social.js:1312:20
+    at async nextHandler (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:78:15)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async next (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:65:16)
+    at async Function.dispatch (file:///home/user/security-audit-skill/audits/onde-server/run-1/tools/stubs/express.mjs:130:7)
+
+### E anonymous /api/social/tiktok-reel exchanges caller refresh token with server client secret
+POST /api/social/tiktok-reel headers=[]
+status: 500
+body: {"error":"TikTok rejected the post: HTTP 200"}
+outbound calls: [{"kind":"fetch","url":"https://open.tiktokapis.com/v2/oauth/token/","method":"POST"},{"kind":"fetch","url":"https://open.tiktokapis.com/v2/post/publish/creator_info/query/","method":"POST"},{"kind":"fetch","url":"http://127.0.0.1:9/v.mp4","method":"GET"},{"kind":"fetch","url":"https://open.tiktokapis.com/v2/post/publish/video/init/","method":"POST"}]
+fetch details: [{"url":"https://open.tiktokapis.com/v2/oauth/token/","header_names":["Content-Type"],"form_fields":["client_key","client_secret","grant_type","refresh_token"]},{"url":"https://open.tiktokapis.com/v2/post/publish/creator_info/query/","header_names":["Authorization","Content-Type"]},{"url":"http://127.0.0.1:9/v.mp4"},{"url":"https://open.tiktokapis.com/v2/post/publish/video/init/","header_names":["Authorization","Content-Type"],"body_keys":["post_info","source_info"]}]

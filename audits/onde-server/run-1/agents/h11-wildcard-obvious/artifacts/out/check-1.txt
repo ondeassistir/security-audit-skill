@@ -1,0 +1,24 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+--- rails/trending ---
+control (fresh key, honest request): GET /filmes/v1/rails/trending?country=us&limit=20&type=movie
+  req.query={"country":"us","limit":"20","type":"movie"} cacheKey=/filmes/v1/rails/trending?country=us&limit=20&type=movie
+  status=200 body=[{"id":"DUMMY-MOVIE-ONLY"}] newDbCall=true
+attacker (key name carries "limit=20&type"): GET /filmes/v1/rails/trending?country=br&limit%3D20%26type=movie
+  req.query={"country":"br","limit=20&type":"movie"} cacheKey=/filmes/v1/rails/trending?country=br&limit=20&type=movie
+  status=200 body=[{"id":"DUMMY-ALL-TYPES-INCLUDING-SERIES"}] newDbCall=true
+victim (honest request, same documented params): GET /filmes/v1/rails/trending?country=br&limit=20&type=movie
+  req.query={"country":"br","limit":"20","type":"movie"} cacheKey=/filmes/v1/rails/trending?country=br&limit=20&type=movie
+  status=200 body=[{"id":"DUMMY-ALL-TYPES-INCLUDING-SERIES"}] newDbCall=false
+--- search ---
+control (fresh key, honest request): GET /filmes/v1/search?country=us&limit=30&q=abc
+  req.query={"country":"us","limit":"30","q":"abc"} cacheKey=/filmes/v1/search?country=us&limit=30&q=abc
+  status=200 body=[{"id":"DUMMY-RESULT-FOR-abc"}] newDbCall=true
+attacker (key name carries "limit=30&q"): GET /filmes/v1/search?country=br&limit%3D30%26q=abc
+  req.query={"country":"br","limit=30&q":"abc"} cacheKey=/filmes/v1/search?country=br&limit=30&q=abc
+  status=200 body=[] newDbCall=false
+victim (honest request): GET /filmes/v1/search?country=br&limit=30&q=abc
+  req.query={"country":"br","limit":"30","q":"abc"} cacheKey=/filmes/v1/search?country=br&limit=30&q=abc
+  status=200 body=[] newDbCall=false
