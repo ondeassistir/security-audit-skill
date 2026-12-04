@@ -75,3 +75,4 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
 - The owner deleted `VITE_API_USER/PASS` from the admin's environment and rotated `HTTP_USER/HTTP_PASS` on Render and Coolify. Coolify was restarted to apply it, and `CORS_EXTRA_ORIGINS` was added there.
 - The owner confirmed that the Images, Notifications and Social tabs work at `dashboard.ondeassistir.tv`.
 - Remaining: the R2 keys and the API-Football key still ship in the admin bundle. They need to move server-side, then be rotated.
+- 06:00 UTC (migration session): the owner removed `HTTP_USER/HTTP_PASS` from Render and Coolify and redeployed both. HTTP Basic is now off on both servers: a made-up pair and a request with no auth both get 401 JSON. Admin access is the Supabase session plus `admin_users` only. A side effect: `match-videos?refresh=true` (gated on Basic) is no longer available to anyone.
