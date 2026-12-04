@@ -76,3 +76,29 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
 - The owner confirmed that the Images, Notifications and Social tabs work at `dashboard.ondeassistir.tv`.
 - Remaining: the R2 keys and the API-Football key still ship in the admin bundle. They need to move server-side, then be rotated.
 - 06:00 UTC (migration session): the owner removed `HTTP_USER/HTTP_PASS` from Render and Coolify and redeployed both. HTTP Basic is now off on both servers: a made-up pair and a request with no auth both get 401 JSON. Admin access is the Supabase session plus `admin_users` only. A side effect: `match-videos?refresh=true` (gated on Basic) is no longer available to anyone.
+
+## Admin keys moved server-side, admin on Cloudflare Pages, keys rotated (2026-12-04)
+
+- **Server:** new `/admin/tools` routes behind the admin token:
+  - `PUT r2/:key`, allowed only for `broadcast-schedule.json`, `disney.xml` and `disney_tennis.xml`, with a 5 MB limit
+  - `GET r2-check`
+  - `GET api-football/{fixtures,teams}`, with checked query parameters
+  - Render went live on `2f11071` at 07:11:48 UTC. The migration session checked it: `/health` 200; `r2-check` 401 with no auth and with a made-up Basic; preflights 204 for dashboard and `onde-admin.pages.dev`; a look-alike origin is refused; the workers restarted with no duplicate sends.
+  - Coolify got the same routes in `2acefb1`, deployed 21:06 UTC by the migration session with the owner's OK.
+- **Admin (`onde-futebol-admin` `e493f20`):** R2 uploads, the R2 check and API-Football lookups go through the server. The R2 and API-Football variables are no longer read, and the AWS SDK loader is removed. A canary build with dummy values in those variables had none of them in `dist/`. The owner tested every tab against the live server.
+- **Cloudflare:**
+  - Pages project `onde-admin`: GitHub source, production branch `ccr-54dccd37-v038vt`, previews only for `security/*`, and 5 public build variables only.
+  - Access app "Onde admin panel": `onde-admin.pages.dev`, `*.onde-admin.pages.dev` and `dashboard.ondeassistir.tv`; one-time PIN; 24 h sessions; allowed only for the 2 `admin_users` emails. It was created before any build and extended to the dashboard before the DNS change.
+  - DNS `dashboard` now points to `onde-admin.pages.dev`, proxied.
+  - The migration session checked with no cookies: the dashboard root, `index.html`, a JS asset, the `pages.dev` root and a preview address all return 302 to the Access login, and none served content.
+- **Old Render static site `onde-futebol-admin`:** suspended by the owner. Its last build (`894b7c2`) had inlined the R2 values.
+- **API-Football key rotation:**
+  - Coolify: 7 apps (`onde-fixtures`, `onde-players`, `onde-server-api`, `onde-team-maps`, `onde-teams`, `refresh-matches`, `transfers`), prod and preview, now read `{{environment.API_FOOTBALL_KEY}}`. They were restarted 17:01–17:10 UTC. The in-container fingerprint `sha256[:8]=465dc692` is the same in all 7 and differs from the old key (`7c54fc78`).
+  - Render: the stored value has the same fingerprint, and Render was redeployed at 20:09 UTC.
+  - The owner revoked the old key.
+- **R2 token rotation:**
+  - Render and every Coolify app holding R2 credentials have the same new fingerprints (access key `50584858`, secret `2b94a154`); `epg-grab`, `filmes`, `onde-leagues`, `onde-server-api`, `reel-encoder` and `social-media` use shared variables.
+  - Those 6 Coolify apps were restarted at about 21:15 UTC; `api.ondeassistir.tv/health` 200 afterwards. Render loaded the new key at its 20:09 UTC redeploy (the owner saved it before then).
+  - The owner deleted the old token.
+- **Own sign-in part 2 (`2acefb1`) review:** the server now checks access tokens locally (HS256 only, `aud` and `role` `authenticated`, `exp`). The migration session confirmed that both Supabase stacks publish an empty JWKS, so they sign with HS256, and that Coolify's `SUPABASE_JWT_SECRET` matches. Sign-out and bans now apply only when the access token expires (about 1 h).
+- **Not verified here:** this sandbox cannot reach `*.onrender.com`, `*.pages.dev`, `dashboard.ondeassistir.tv` or Supabase, so those checks were run by the migration session and are reported as its results.
