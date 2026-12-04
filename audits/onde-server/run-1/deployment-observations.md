@@ -45,3 +45,9 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
 - Render web service `onde-server` (starter plan, **not suspended**, auto-deploy on) serves `https://onde-server.onrender.com` from branch `demian/youthful-cannon-tbmetc`. Its live deploy is commit `5060b67` (2026-11-18), which is 31 commits **behind** the Coolify production head `61bafb7` and is an ancestor of it. So every finding present at `61bafb7` is also present there, plus whatever was fixed after `5060b67`.
 - The Android app (`ondeassistir/app`, `MainActivity.kt:108`) still uses `https://onde-server.onrender.com` as `NOTIFICATION_API_BASE_URL` for `POST /register-fcm-token` and `POST /update-preferences`, with no Authorization header. So this deployment is live attack surface, and the app needs a backwards-compatible token route.
 - Its environment was not read. Whether it shares secrets and the Supabase project with Coolify, and whether it also runs the background workers (risking duplicate notification sends), is unverified.
+- Reported by the migration session (its own checks of Coolify and Render, not re-observed here):
+  - Render's onde-server runs the production background workers: live-match sync and notifications. Coolify onde-server-api has `DISABLE_WORKERS=true`. So Render can't be retired until the workers move.
+  - Render uses the same Supabase project as Coolify.
+- Render's `server.js` (5060b67) mounts `/cloudflare`, `/api/social`, `/admin/standings`, `/fixtures` and `/fixtures-rounds` with no authentication, the same as Coolify. So the high-severity `/cloudflare` finding is open there too (checked in source).
+- The admin panel is a Render static site (`onde-futebol-admin`). It builds from branch `ccr-54dccd37-v038vt` with auto-deploy off (as reported by the migration session).
+- `COOLIFY_API_TOKEN` is used by `services/ops/coolify.js` for the admin-only `/ops` dashboard (`requireOpsAdmin`). Keep it, and narrow its Coolify permissions.
