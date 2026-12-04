@@ -1,0 +1,41 @@
+# Owner-authorized deployment observations (read-only), 2026-12-04
+
+These were gathered with the access the owner granted: Coolify API, Supabase SQL (read-only queries) and the Cloudflare API, plus one public DNS lookup. No requests were sent to the live onde-server API, no configuration was changed, and no secret values were printed. Secrets were checked only for whether they are set, and compared by hash.
+
+## Source state that is deployed
+
+- Coolify app `onde-server-api` (and `reel-encoder`) deploys `ondeassistir/onde-server` branch `claude/merge-vultr-coolify-into-production`, head `61bafb7`.
+- The audited commit `e794c3a` (branch `ccr-7f0167f1-d4qm1r`) is **ahead** of production: `61bafb7` is its merge base. Production does not have "Own sign-in, part 2" (Discord sign-in, carried-over Supabase sessions, local JWT checks).
+- Differences that matter: `middleware/auth.js`, `middleware/ops-admin.js`, `routes/own-auth.js`, `services/own-auth.js` and `sql/own-auth/02_*`. No other audited route file differs, `routes/fixtures.js` included.
+
+## Coolify
+
+| App | Memory limit | Public route | Relevant env (state only) |
+|---|---|---|---|
+| onde-server-api | 1536 MiB, no swap; the Python sidecar runs as a child in the same container | `https://api.ondeassistir.tv` **and** `http://www.pu9ltpz5pwmv0ln7ht3110vs.216.128.169.26.sslip.io` | REEL_ENCODER_TOKEN set (64 chars); REEL_ENCODER_URL is the internal host `reel-encoder:8080`; SUPABASE_URL is project `npbufiuowwvhyoscwrff`; COOLIFY_API_TOKEN set (note: a control-plane token sits in the API container's env) |
+| reel-encoder | 2 GiB | `https://api.ondeassistir.tv/reel-encoder` (publicly routed) | REEL_ENCODER_TOKEN set, the **same value** as the API's (compared by SHA-256) |
+
+## DNS
+
+- `api.ondeassistir.tv` resolves to `216.128.169.26`, the Vultr origin and the same IP as the sslip.io route. It is **not** proxied through Cloudflare, so clients connect straight to the origin.
+
+## Supabase (main project "Roxo Database", `npbufiuowwvhyoscwrff`)
+
+| Table | RLS | anon/authenticated privileges | Policies |
+|---|---|---|---|
+| notifications_campaigns, notification_journeys | on | none | none |
+| app_user_activity | on | none | n/a |
+| matches | on | anon and authenticated have full DML grants | public SELECT; `authenticated` ALL only if `is_admin(auth.uid())` |
+| rounds_cache, standings_cache | on | full DML grants | public SELECT only |
+| broadcasts, match_details, match_youtube_videos, seasons, team_statistics, teams_leagues_season, transfers | **off** | anon SELECT only (no INSERT/UPDATE/DELETE) | n/a |
+
+- `notif_claim_due_campaigns` claims `status='scheduled' AND scheduled_at <= now() AND (server_scope IS NULL OR server_scope = p_scope)`.
+- `notif_touch_activity(p_user_id, …)` is SECURITY INVOKER. For any user id that already exists (in tokens, activity or users), it upserts `app_user_activity`, setting `last_seen_at=now()`, `open_count+1` and the platform/app_version the caller passes. When a token is given, it also sets `user_fcm_tokens.last_seen_at`.
+- `matches`: only `match_id` and `api_football_id` are NOT NULL. Public-facing columns include `is_featured`, `banner_*`, `youtube_link` and `ai_*`.
+- Deployed `onde_auth_sign_in` accepts the providers google and facebook. On a new identity with a verified email, it links to the **oldest non-deleted, non-anonymous user with that email, whether or not that email was ever confirmed**. A new user stores the email even when it is unverified. The existing-identity branch does not check `deleted_at`.
+- auth.users: 3,905 total; **6** non-anonymous, non-deleted users have an email that was never confirmed; **0** soft-deleted users.
+
+## Cloudflare
+
+- The API token available to this session can read zones and Pages projects, but **not** DNS records or API tokens. So the permissions of onde-server's `CLOUDFLARE_API_TOKEN` (N9) remain unobserved.
+- No Pages project hosts the admin panel. Its hosting (N4) is still unknown.
