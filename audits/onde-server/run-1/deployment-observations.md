@@ -70,3 +70,8 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
   - Render `onde-server`: `6cded44` is planned for 08:40 UTC.
   - Then the admin panel `894b7c2`, which sends the session token instead of the Basic pair.
   - Then the owner deletes `VITE_API_USER/PASS` from the admin's environment and rotates `HTTP_USER/HTTP_PASS`.
+- Render `onde-server` deployed `6cded44` at 04:28:51 UTC (migration session). Then it deployed `b0fe8f0`, which adds the admin's custom domain `https://dashboard.ondeassistir.tv` to the CORS list, live at 05:48 UTC.
+- Admin panel `894b7c2` live at 04:30:16 UTC. It sends the admin's session token and contains no Basic pair; the migration session checked the live bundle.
+- The owner deleted `VITE_API_USER/PASS` from the admin's environment and rotated `HTTP_USER/HTTP_PASS` on Render and Coolify. Coolify was restarted to apply it, and `CORS_EXTRA_ORIGINS` was added there.
+- The owner confirmed that the Images, Notifications and Social tabs work at `dashboard.ondeassistir.tv`.
+- Remaining: the R2 keys and the API-Football key still ship in the admin bundle. They need to move server-side, then be rotated.
