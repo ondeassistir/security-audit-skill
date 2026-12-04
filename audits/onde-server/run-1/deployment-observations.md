@@ -39,3 +39,9 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
 
 - The API token available to this session can read zones and Pages projects, but **not** DNS records or API tokens. So the permissions of onde-server's `CLOUDFLARE_API_TOKEN` (N9) remain unobserved.
 - No Pages project hosts the admin panel. Its hosting (N4) is still unknown.
+
+## Render (second live deployment)
+
+- Render web service `onde-server` (starter plan, **not suspended**, auto-deploy on) serves `https://onde-server.onrender.com` from branch `demian/youthful-cannon-tbmetc`. Its live deploy is commit `5060b67` (2026-11-18), which is 31 commits **behind** the Coolify production head `61bafb7` and is an ancestor of it. So every finding present at `61bafb7` is also present there, plus whatever was fixed after `5060b67`.
+- The Android app (`ondeassistir/app`, `MainActivity.kt:108`) still uses `https://onde-server.onrender.com` as `NOTIFICATION_API_BASE_URL` for `POST /register-fcm-token` and `POST /update-preferences`, with no Authorization header. So this deployment is live attack surface, and the app needs a backwards-compatible token route.
+- Its environment was not read. Whether it shares secrets and the Supabase project with Coolify, and whether it also runs the background workers (risking duplicate notification sends), is unverified.
