@@ -55,3 +55,18 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
 - The admin bundle carried every `VITE_` variable set on the Render static site, because `getEnvVar` read `import.meta.env[name]` dynamically and a debug log listed `Object.keys(import.meta.env)`. Reported by the migration session (names only). Reproduced here with a canary build: an unused `VITE_` variable appeared in `dist/` before the fix and not after it (onde-futebol-admin `23a2f83`).
   - Secrets that shipped without any browser use: the Cloudflare API token, the Firebase server key and the tennis API key.
   - Secrets that still ship by design: the Basic Auth pair, the R2 keys and the API-Football key. They need to move server-side and then be rotated.
+
+## Fixes applied (with the owner's approval), 2026-12-04
+
+- Coolify `onde-server-api` deployed `f21c274` (branch `claude/merge-vultr-coolify-into-production`, fast-forwarded from `61bafb7`). The deploy finished at 04:17:39 UTC and Coolify reports it `running:healthy`.
+  - Checks without a login: `/health` 200; `/cloudflare/images`, `/admin/standings/x`, `/api/social/reel-voices`, `/notifications/v2/campaigns` and `/fixtures-rounds/admin/cache` 401; `/api/social/template-backgrounds` 200; `/trophies` with 21 ids 400.
+- Supabase `npbufiuowwvhyoscwrff`: migration `own_auth_03_sign_in_hardening` applied. Before applying, the live `onde_auth_sign_in` was checked against the version the migration was written from.
+  - New identities link only to accounts with a confirmed email.
+  - A new user's email is stored only when it is verified and no other account holds it.
+  - A deleted account can no longer sign in through an existing identity.
+  - Function grants are unchanged.
+- The admin panel (Render static site) went live at 03:33:54 UTC with `23a2f83`: the admin token on `/api/social`, and no unused `VITE_` secrets in the bundle.
+- Pending:
+  - Render `onde-server`: `6cded44` is planned for 08:40 UTC.
+  - Then the admin panel `894b7c2`, which sends the session token instead of the Basic pair.
+  - Then the owner deletes `VITE_API_USER/PASS` from the admin's environment and rotates `HTTP_USER/HTTP_PASS`.
