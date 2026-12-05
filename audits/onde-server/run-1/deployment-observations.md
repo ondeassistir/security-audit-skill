@@ -102,3 +102,27 @@ These were gathered with the access the owner granted: Coolify API, Supabase SQL
   - The owner deleted the old token.
 - **Own sign-in part 2 (`2acefb1`) review:** the server now checks access tokens locally (HS256 only, `aud` and `role` `authenticated`, `exp`). The migration session confirmed that both Supabase stacks publish an empty JWKS, so they sign with HS256, and that Coolify's `SUPABASE_JWT_SECRET` matches. Sign-out and bans now apply only when the access token expires (about 1 h).
 - **Not verified here:** this sandbox cannot reach `*.onrender.com`, `*.pages.dev`, `dashboard.ondeassistir.tv` or Supabase, so those checks were run by the migration session and are reported as its results.
+
+## Render gets the rest of the audit fixes (2026-12-05)
+
+- `c9de73e` (branch `render-audit-fixes`, a port of `57cb70e`) fast-forwarded the deploy branch from `2f11071` at 03:05 UTC and was live at 03:07:06 UTC, in the window the owner approved.
+  - Before the deploy, the migration session searched the app's full history, the website, the admin and the job repos. Nothing calls the changed routes in a way they now refuse, and the tokenless device path is kept.
+  - Render's `R2_PUBLIC_BASE_URL` is unset, so the reel slide allow-list uses the `pub-f578…r2.dev` default, which the admin uses.
+- Checks run by the migration session from onde-db at 03:36–03:40 UTC:
+
+  | Request | Result |
+  |---|---|
+  | `/health` | 200 |
+  | `/trophies` with 21 ids | 400 (2 ids: 200) |
+  | `/fixtures-rounds/admin/cache` | 401 |
+  | `/fixtures/search-matches` | 401 |
+  | `/match-videos` with an unknown region | 400 |
+  | `match-subscribe` with no token | 401 |
+  | `register-fcm-token` with no token | 400 (body validation; the tokenless path is kept) |
+  | Website CORS preflight | 204 |
+
+  - The workers restarted at 03:07:02. The send log had 3 sends, none twice. All Supabase calls go to `login.ondeassistir.tv`.
+- Found during the checks:
+  - Without admin, `match-videos?refresh=true` falls back to a normal first fetch for an uncached match. That is about 20 YouTube searches, which hit 429 during the test.
+  - The forced-refresh gate checks Basic Auth, which no longer exists, so admins can't force a refresh either.
+  - Both are recorded as follow-ups in `REMEDIATION.md`.
