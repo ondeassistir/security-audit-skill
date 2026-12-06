@@ -1,0 +1,45 @@
+{
+  "run_id": "app-run-1",
+  "repo": "ondeassistir/app",
+  "target": "/home/user/audit-src/app",
+  "source_ref": {
+    "branch": "ccr-7f0167f1-d4qm1r",
+    "commit": "0e3d1440",
+    "dirty": false,
+    "snapshot": "git worktree, detached, clean",
+    "note": "Branch of APK 101 (the forced-update build); main is 40e9b4bb."
+  },
+  "profile": "standard",
+  "scope_paths": [
+    "app/ (phone/TV app module: src/main, manifests, build.gradle.kts, proguard)",
+    "wear/",
+    "build.gradle.kts",
+    "settings.gradle.kts",
+    "gradle/ (version catalog, wrapper properties)",
+    "gradle.properties",
+    "repo-wide: committed secrets"
+  ],
+  "out_of_scope_paths": [
+    "app/src/test, app/src/androidTest (context only)",
+    "docs/ and *.md (context only)"
+  ],
+  "budget": 120,
+  "budget_origin": "parent-proposed estimate (~120) accepted by the user with 'Standard, both'",
+  "execution_policy": "sandboxed-source-and-local-only",
+  "execution_note": "Gradle builds would fetch dependencies and are prohibited; source-only review unless a pure local check needs nothing fetched.",
+  "selected_companions": "pending reconnaissance (expected: DESKTOP-MOBILE-AND-LOCAL-IPC.md, CLIENT-SIDE.md, WEB-PROTOCOL-AND-AUTH.md, SUPPLY-CHAIN-AND-CI.md)",
+  "prior_runs": [],
+  "related_runs": [
+    "audits/onde-server/run-1 and run-2 (the app's backend)"
+  ],
+  "shared_file_owners": {
+    "run-metadata.json": "parent",
+    "architecture.md": "parent",
+    "coverage-ledger.json": "parent",
+    "findings.json": "parent",
+    "REPORT.md": "parent",
+    "FINDINGS-DETAIL.md": "parent",
+    "NEEDS-VALIDATION.md": "parent"
+  },
+  "run_status": "in_progress"
+}

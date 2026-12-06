@@ -1,0 +1,72 @@
+{
+  "run_id": "onde-server-run-2",
+  "repo": "ondeassistir/onde-server",
+  "target": "/home/user/audit-src/onde-server",
+  "source_ref": {
+    "branch": "claude/merge-vultr-coolify-into-production",
+    "commit": "aeab46fee8745e9fd2eb60b5c5dc4b2d0f8532fa",
+    "dirty": false,
+    "snapshot": "git worktree, detached, clean",
+    "note": "Coolify production head. Render runs c9de73e (partial port); not separately audited, differences noted from source where relevant."
+  },
+  "profile": "standard",
+  "scope_paths": [
+    "server.js",
+    "db.js",
+    "routes/",
+    "middleware/",
+    "services/",
+    "workers/",
+    "image-generator/",
+    "reel-encoder/",
+    "sql/",
+    "Dockerfile",
+    "render.yaml",
+    ".dockerignore",
+    "package.json",
+    "package-lock.json",
+    "test/ (context)",
+    "repo-wide: committed secrets"
+  ],
+  "out_of_scope_paths": [
+    "sources/",
+    "melhores-momentos/",
+    "analysis/",
+    "scripts/",
+    "docs/ (context only)"
+  ],
+  "budget": 90,
+  "budget_origin": "parent-proposed estimate (~90) accepted by the user with 'Standard, both'",
+  "execution_policy": "sandboxed-source-and-local-only",
+  "selected_companions": [
+    "WEB-PROTOCOL-AND-AUTH.md",
+    "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md",
+    "AI-AND-LLM.md",
+    "DATA-ISOLATION-AND-LIFECYCLE.md",
+    "CLOUD-AND-DEPLOYMENT.md"
+  ],
+  "prior_runs": [
+    {
+      "path": "audits/onde-server/run-1",
+      "source_ref": "e794c3add42b1f8ae4d19c0d6171c1d78a79788f",
+      "ledger": "audits/onde-server/run-1/coverage-ledger.json",
+      "findings": "audits/onde-server/run-1/findings.json",
+      "remediation": "audits/onde-server/run-1/REMEDIATION.md"
+    }
+  ],
+  "shared_file_owners": {
+    "run-metadata.json": "parent",
+    "architecture.md": "parent",
+    "coverage-ledger.json": "parent",
+    "findings.json": "parent",
+    "REPORT.md": "parent",
+    "FINDINGS-DETAIL.md": "parent",
+    "NEEDS-VALIDATION.md": "parent"
+  },
+  "run_status": "in_progress",
+  "local_execution_facility": {
+    "runner": "tools/sandbox.sh",
+    "stubs": "tools/stubs/",
+    "promotion": "tools/promote.py"
+  }
+}
