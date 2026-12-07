@@ -27,7 +27,12 @@
   "budget_origin": "parent-proposed estimate (~120) accepted by the user with 'Standard, both'",
   "execution_policy": "sandboxed-source-and-local-only",
   "execution_note": "Gradle builds would fetch dependencies and are prohibited; source-only review unless a pure local check needs nothing fetched.",
-  "selected_companions": "pending reconnaissance (expected: DESKTOP-MOBILE-AND-LOCAL-IPC.md, CLIENT-SIDE.md, WEB-PROTOCOL-AND-AUTH.md, SUPPLY-CHAIN-AND-CI.md)",
+  "selected_companions": [
+    "DESKTOP-MOBILE-AND-LOCAL-IPC.md",
+    "WEB-PROTOCOL-AND-AUTH.md",
+    "DATA-ISOLATION-AND-LIFECYCLE.md",
+    "SUPPLY-CHAIN-AND-RELEASE.md"
+  ],
   "prior_runs": [],
   "related_runs": [
     "audits/onde-server/run-1 and run-2 (the app's backend)"
@@ -41,5 +46,18 @@
     "FINDINGS-DETAIL.md": "parent",
     "NEEDS-VALIDATION.md": "parent"
   },
-  "run_status": "in_progress"
+  "run_status": "in_progress",
+  "local_execution": "blocked: no Android SDK/Gradle/Robolectric caches; fetching prohibited. Source-only review; decisive runtime facts become needs_validation.",
+  "budget_plan": {
+    "reconnaissance": 4,
+    "wave1_hunters": 12,
+    "post_wave_critics_reserved": 2,
+    "final_clean_critic": 1,
+    "later_wave_hunters_reserve": 8,
+    "validation_reserve_min": 93
+  },
+  "agent_log": {
+    "reconnaissance": 4,
+    "wave1_hunters": 12
+  }
 }

@@ -1,0 +1,41 @@
+{
+ "a01-callback": [
+  "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20ondeassistir%3A%2F%2Fcallback::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FNativeAuthCallback.kt%23take::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::WEB-PROTOCOL-AND-AUTH.md%23OAuth%2FOIDC%20request%20and%20callback%20binding"
+ ],
+ "a02-router-extras": [
+  "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20%28exported%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FPhoneActivity.kt%23route::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Exported%20service%2C%20activity%2C%20receiver%2C%20or%20provider%20overreach"
+ ],
+ "a03-fcm": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FMyFirebaseMessagingService.kt%23onMessageReceived::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata%2Fnotifications%2FCampaignPush.kt%23parse::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata%2Fnotifications::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries"
+ ],
+ "a04-wear": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FWatchMessageListenerService.kt%3B%20wear%2Fsrc%2Fmain%2Fjava%23MatchNotificationListenerService::Wear%20Data%20Layer%20same-package%20delivery::wear::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23IPC%20peer-authentication%20gaps"
+ ],
+ "a05-storage-backup": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fstorage%2FKeyValueStore.kt%23OndeAppPrefs::app%2Fsrc%2Fmain%2FAndroidManifest.xml%23allowBackup%20%2B%20res%2Fxml%2Fbackup_rules.xml::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fstorage::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Credential-store%20and%20local-secret%20boundary%20mismatch"
+ ],
+ "a06-signout": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23signOut::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FAppGraph.kt%23signOut%20cleanup::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Account%20switch%2C%20logout%2C%20and%20device%20restore%20leakage"
+ ],
+ "a07-signin-flows": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FOwnAuthApi.kt%3B%20AuthApi.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23renew%2Fadopt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding"
+ ],
+ "a08-transport-urls": [
+  "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23usesCleartextTraffic%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FAndroidPhoneActions.kt%23openExternal::platform%20TLS%20defaults%3B%20URL%20scheme%20checks::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet::WEB-PROTOCOL-AND-AUTH.md%23API-key%20exposure%20and%20unsafe%20transport"
+ ],
+ "a09-webview-widgets": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FStreamVideo.kt%3B%20YouTubeVideo.kt::WebView%20settings%20and%20navigation::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Navigation-origin%20to%20bridge%20confusion",
+  "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23widget%20receivers%2C%20HeartWidgetConfigActivity%2C%20FileProvider::res%2Fxml%2Fprovider_paths.xml%3B%20PendingIntent%20flags%3B%20ChannelLauncher::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fwidget::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23File-open%20and%20intent%20authority%20confusion"
+ ],
+ "a10-postgrest": [
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet%2FSupabaseRest.kt%23or%2Ffilter%2FisIn::server%20RLS%20%28docs%2Fdatabase%2F%2A.sql%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata::ATTACK-CLASSES.md%23Injection"
+ ],
+ "a11-build-update": [
+  "app%2Fbuild.gradle.kts%3B%20wear%2Fbuild.gradle.kts%3B%20settings.gradle.kts%3B%20gradle%2F::dependency%20and%20wrapper%20pinning%3B%20release%20signing::build::SUPPLY-CHAIN-AND-RELEASE.md%23Mutable%20and%20unbound%20build%20inputs",
+  "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FVersionChecker.kt%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FSplashScreenActivity.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FNativeUiSwitch.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2F%28root%29::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Install%2C%20update%2C%20and%20repair%20path%20trust"
+ ],
+ "a12-wildcard-obvious": [
+  "app%23all::repo-wide::repo::ATTACK-CLASSES.md%23Wildcard",
+  "app%23all::repo-wide::repo::ATTACK-CLASSES.md%23Obvious%20things"
+ ]
+}

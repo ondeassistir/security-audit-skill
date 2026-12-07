@@ -1,0 +1,29 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+--- HTTP_USER/HTTP_PASS unset
+basic /notifications/v2/users 401 {"error":"Sign in to the admin panel to use this."}
+none /notifications/v2/users 401 {"error":"Sign in to the admin panel to use this."}
+bearer non-admin /notifications/v2/users 403 {"error":"Only admins can use the operations dashboard."}
+bearer non-admin /send-to-all 403 {"error":"Only admins can use the operations dashboard."}
+bearer admin /notifications/v2/users 200 {"total":1,"page":0,"pageSize":50,"teamNames":{},"items":[{"userId":"u1","email":"dummy@example.test","devices":1,"platforms":[],"teamIds":[]}]}
+apikey /notifications/v2/users 401 {"error":"Your session expired. Sign in again."}
+no auth /generate-page-content (API_SECRET unset) 401 {"error":"Unauthorized"}
+empty bearer /generate-page-content 401 {"error":"Unauthorized"}
+--- HTTP_USER/HTTP_PASS set (dummy values)
+basic /notifications/v2/users 200 {"total":1,"page":0,"pageSize":50,"teamNames":{},"items":[{"userId":"u1","email":"dummy@example.test","devices":1,"platforms":[],"teamIds":[]}]}
+basic wrong pass 401 {"error":"Sign in to the admin panel to use this."}
+basic /notifications/v2/users/u1 200 {"user":[],"devices":[],"teams":[],"players":[],"preferences":[],"activity":[],"journeySends":[],"matchSubscriptions":[]}
+basic /ops/overview (requireOpsAdmin only) 401 {"error":"Sign in to the admin panel to use this."}
+www-authenticate on 401: Bearer, Basic realm="Restricted"
+--- CORS origin callback (credentials: true at server.js)
+https://attacker-demo.lovable.app ALLOWED (reflected with Access-Control-Allow-Credentials: true)
+https://x.y.lovableproject.com ALLOWED (reflected with Access-Control-Allow-Credentials: true)
+https://evil.onde-admin.pages.dev ALLOWED (reflected with Access-Control-Allow-Credentials: true)
+https://onde-admin.pages.dev.evil.test BLOCKED
+https://lovable.app.evil.test BLOCKED
+http://localhost:3000 ALLOWED (reflected with Access-Control-Allow-Credentials: true)
+https://evil.example BLOCKED
+null BLOCKED
+calls: [{"kind":"supabase","table":"admin_users","chain":[{"m":"select","args":["user_id"]},{"m":"eq","args":["user_id","plain-user"]},{"m":"maybeSingle","args":[]}]},{"kind":"supabase","table":"admin_users","chain":[{"m":"select","args":["user_id"]},{"m":"eq","args":["user_id","plain-user2"]},{"m":"maybeSingle","args":[]}]},{"kind":"supabase","table":"admin_users","chain":[{"m":"select","args":["user_id"]},{"m":"eq","args":["user_id","admin-user"]},{"m":"maybeSingle","args":[]}]},{"kind":"supabase","table":"rpc:notif_users_explorer","chain":[{"m":"rpc","args":[{"p_search":null,"p_team_id":null,"p_platform":null,"p_reachable":"all","p_offset":0,"p_limit":50}]}]},{"kind":"supabase","table":"rpc:notif_users_explorer","chain":[{"m":"rpc","args":[{"p_search":null,"p_team_id":null,"p_platform":null,"p_reachable":"all","p_offset":0,"p_limit":50}]}]},{"kind":"supabase","table":"user_fcm_tokens","chain":[{"m":"select","args":["*"]},{"m":"eq","args":["user_id","u1"]}]},{"kind":"supabase","table":"notification_journey_sends","chain":[{"m":"select","args":["journey_id, cycle_key, sent_at, notification_journeys(name)"]},{"m":"eq","args":["user_id","u1"]},{"m":"order","args":["sent_at",{"ascending":false}]},{"m":"limit","args":[20]}]}]

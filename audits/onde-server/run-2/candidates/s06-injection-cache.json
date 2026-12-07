@@ -1,0 +1,74 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+    "title": "Anonymous /standings?ttl=0 can overwrite the shared standings_cache row with an upstream error payload by using a differently spelled season or league",
+    "description": "GET /standings takes league and season from the query string without validation. It builds the upstream API-Football URL and the in-memory key from the raw strings, but writes the shared standings_cache row with those strings, which PostgREST casts to the column type. If the columns are integers, `season=02024` (or ` 2024`) maps to the same row as `season=2024`, while the upstream request carries the literal `02024`. An anonymous caller adds ttl=0 to force the fetch. Whatever API-Football returns with HTTP 200 for the malformed value is stored as the (league, 2024) row with a fresh updated_at, because resp.ok is the only check and an errors-only body passes it. Until it expires (6 h, renewable by repeating the request), every instance whose memory cache is cold serves that payload to all users of that league's standings.",
+    "claimed_root_cause": "routes/standings.js does not validate or normalize league and season. The raw strings key the memory cache and the upstream URL, while the database row key is their database-cast form. The fetched payload is cached whenever resp.ok is true, even when it is an API error object.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/standings.js",
+        "line": 130,
+        "scope": "publicRouter.get('/') mounted at /standings (server.js:154), no auth",
+        "description": "Raw req.query league, season and ttl are read. ttl === '0' sets forceFresh (line 137)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 101,
+        "scope": "getCachedStandings",
+        "description": "Memory key `${league}_${season}` is built from the raw strings ('39_02024'), so it is separate from the victim key '39_2024'."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 93,
+        "scope": "fetchStandingsFromAPI",
+        "description": "Upstream URL `...?league=${league}&season=${season}` carries the raw '02024'. Only resp.ok is checked (line 95), so a 200 body holding `errors` is accepted."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/standings.js",
+        "line": 121,
+        "scope": "getCachedStandings",
+        "description": "upsert({league_id: league, season, payload, updated_at: now}) into the shared standings_cache. The database casts '02024' to the victim's (39, 2024) row. Later reads at line 111 by any instance return it as fresh for 6 h."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/standings.js",
+        "line": 137,
+        "description": "The public ttl=0 forces an upstream fetch and a shared-row write for any anonymous caller."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 93,
+        "description": "league and season are put into the upstream URL raw, without validation or encoding."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 95,
+        "description": "Only the HTTP status is checked. The payload's errors or empty response is not inspected before caching."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 121,
+        "description": "The shared row is keyed by the raw strings, which the database normalizes, unlike the memory key at line 101."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 86,
+        "description": "The sibling route validates ^\\d{1,6}$ and ^\\d{4}$ and uses Number() for every key. /standings has no equivalent control."
+      }
+    ],
+    "blockers": [
+      "The standings_cache column types and primary or conflict key are not in the repository. If league_id and season are text, '02024' gets its own row and the victim row is not overwritten.",
+      "The real API-Football answer to season=02024 (or a whitespace or zero-padded league) is a provider fact. The local check simulated an HTTP 200 body with errors and an empty response. If the provider normalizes the value, it returns correct data and there is no impact."
+    ],
+    "validation_plan": {
+      "local": "Re-run agents/s06-injection-cache/scratch/standings-key.mjs (sandbox check-1) with the real standings_cache DDL applied to a local Postgres or PostgREST fixture in place of the SIM-PG map. Confirm that upsert {league_id:'39',season:'02024'} conflicts with and replaces row (39,2024).",
+      "deployment": "Owner-observed only: in the Supabase dashboard, read the standings_cache column types and primary key. From a staging copy with a test API-Football key, request season=02024 once and record the HTTP status and body. Do not send ttl=0 against production."
+    }
+  }
+]

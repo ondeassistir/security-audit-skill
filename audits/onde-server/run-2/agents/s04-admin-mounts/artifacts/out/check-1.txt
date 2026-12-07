@@ -1,0 +1,24 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+ANON GET /cloudflare/images {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON DELETE /cloudflare/images/abc {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /CLOUDFLARE/images {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /admin/cloudflare/images {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /cloudflare/images {"authorization":"Basic YTpi"} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /cloudflare/images {"authorization":"Bearer not-a-jwt"} -> 401 {"error":"Your session expired. Sign in again."} | calls: 0 
+ANON POST /admin/standings/refresh {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON DELETE /admin/standings/purge/all {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /admin/standings/cache {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON DELETE /fixtures-rounds/admin/purge/all {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /fixtures-rounds/Admin/cache {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON POST /fixtures/refresh-match/1 {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /fixtures/search-matches?league_id=71&season=2024 {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON POST /fixtures/add-match {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON PUT /admin/tools/r2/disney.xml {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /admin/tools/r2-check {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /admin/tools/api-football/fixtures?id=1 {} -> 401 {"error":"Sign in to the admin panel to use this."} | calls: 0 
+ANON GET /standings?league=71&season=2024 -> 200 | calls: 3 {"kind":"supabase","table":"standings_cache","chain":[{"m":"select","args":["*"]},{"m":"eq","args":["league_id","71"]},{"m":"eq","args":["season","2024"]},{"m":"maybeSingle","args":[]}]} ; {"kind":"fetch","url":"https://v3.football.api-sports.io/standings?league=71&season=2024","method":"GET"} ; {"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"71","season":"2024","payload":{"success":true,"result":{"images":[]},"response":[]},"updated_at":"2026-12-07T0
+ANON GET /standings?league=71&season=2024&ttl=0 -> 200 | calls: 2 {"kind":"fetch","url":"https://v3.football.api-sports.io/standings?league=71&season=2024","method":"GET"} ; {"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"71","season":"2024","payload":{"success":true,"result":{"images":[]},"response":[]},"updated_at":"2026-12-07T0
+ANON GET /standings?league=71&season=2024&ttl=0 -> 200 | calls: 2 {"kind":"fetch","url":"https://v3.football.api-sports.io/standings?league=71&season=2024","method":"GET"} ; {"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"71","season":"2024","payload":{"success":true,"result":{"images":[]},"response":[]},"updated_at":"2026-12-07T0

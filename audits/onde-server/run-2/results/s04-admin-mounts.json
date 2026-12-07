@@ -1,0 +1,259 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fcloudflare.js%23router::server.js%23app.use%28%27%2Fcloudflare%27%2C%20cloudflareRouter%29::routes%2Fcloudflare.js::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "server.js",
+        "routes/cloudflare.js",
+        "middleware/auth.js",
+        "middleware/ops-admin.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "server.js",
+            "routes/cloudflare.js"
+          ],
+          "invariant": "Every mount of cloudflareRouter (/cloudflare and /admin/cloudflare) requires admin authority. No earlier '/' mount shadows these paths. Revalidates run-1 server.js:app.use:/cloudflare:missing-requireBasicAuth.",
+          "method": "source",
+          "result": "server.js:164-165 now mount cloudflareRouter only behind requireBasicAuth. grep finds no other mount of cloudflareRouter. The routers mounted at '/' before line 164 (videosRouter, server.js:163) define only /match-videos/* routes. The run-1 root cause is closed.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "server.js",
+            "routes/cloudflare.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js"
+          ],
+          "invariant": "Anonymous callers, callers with wrong Basic credentials, callers with an invalid Bearer token and non-admin signed-in users cannot reach the Cloudflare Images list, upload or delete routes.",
+          "method": "local",
+          "result": "With HTTP_USER/HTTP_PASS unset, these requests returned 401 and made no upstream fetch: anonymous GET /cloudflare/images, DELETE /cloudflare/images/abc, GET /CLOUDFLARE/images and GET /admin/cloudflare/images; Basic a:b; and Bearer not-a-jwt. A valid non-admin user token got 403 with no fetch (check-2).",
+          "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "routes/cloudflare.js"
+          ],
+          "invariant": "An imageId in DELETE /images/:imageId cannot reach a different Cloudflare API path through '/' or dot segments. Revalidates run-1 routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation.",
+          "method": "local",
+          "result": "routes/cloudflare.js:181 allows only [A-Za-z0-9._~-]{1,200} and rejects '.' and '..'. Line 187 applies encodeURIComponent. As admin, DELETE /cloudflare/images/a%2F..%2F..%2Fstream returned 400 with no fetch. DELETE abc went only to .../images/v1/abc (check-2). The traversal root cause is closed.",
+          "artifact": "agents/s04-admin-mounts/artifacts/out/check-2.txt"
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Fstandings.js%23adminRouter%3B%20routes%2Ffixtures-rounds.js%23%2Fadmin%3B%20routes%2Ffixtures.js%23ensureAdmin%20routes::routes%2Ffixtures.js%23ensureAdmin::routes%2Fstandings.js%2Broutes%2Ffixtures-rounds.js%2Broutes%2Ffixtures.js::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "routes/standings.js",
+        "routes/fixtures-rounds.js",
+        "routes/fixtures.js",
+        "middleware/auth.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "server.js",
+            "routes/fixtures-rounds.js",
+            "routes/fixtures.js"
+          ],
+          "invariant": "The admin cache routers and the ensureAdmin routes require admin authority. Revalidates run-1 server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth and routes/fixtures.js:ensureAdmin:no-op.",
+          "method": "source",
+          "result": "server.js:155 mounts /admin/standings behind requireBasicAuth. routes/fixtures-rounds.js:147 mounts /admin behind requireBasicAuth. routes/fixtures.js:38 now sets ensureAdmin = requireBasicAuth, and it is applied at lines 449, 464 and 475. These routes are the only writers of matches, rounds_cache and standings_cache deletes in routes/ (grep). Both run-1 root causes are closed.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "server.js",
+            "routes/standings.js",
+            "routes/fixtures-rounds.js",
+            "routes/fixtures.js"
+          ],
+          "invariant": "Anonymous callers and non-admin users are refused on /admin/standings/*, /fixtures-rounds/admin/* (including mixed case) and /fixtures/refresh-match, search-matches and add-match.",
+          "method": "local",
+          "result": "Every anonymous request returned 401 with zero supabase, axios or fetch calls (check-1). A non-admin user token got 403 with no calls (check-2).",
+          "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "routes/standings.js",
+            "server.js"
+          ],
+          "invariant": "No weaker parallel path produces the same state change as the admin-gated POST /admin/standings/refresh, which forces an API-Football fetch and overwrites the shared standings_cache row.",
+          "method": "local",
+          "result": "This invariant fails. Public GET /standings?ttl=0 (routes/standings.js:137-138) calls the same getCachedStandings(league, season, true) as the admin refresh at line 189. It skips the memory and Supabase caches, makes a paid API-Football fetch and upserts standings_cache. In check-1, two consecutive anonymous ttl=0 requests each made a fresh fetch and an upsert, even though the cache was already warm. The sibling fixtures-rounds route dropped ttl=0 for exactly this reason (routes/fixtures-rounds.js:79).",
+          "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Fadmin-tools.js%23router::server.js%23app.use%28%27%2Fadmin%2Ftools%27%2C%20requireBasicAuth%2C%20adminToolsRouter%29::routes%2Fadmin-tools.js::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "routes/admin-tools.js",
+        "server.js",
+        "middleware/auth.js",
+        "middleware/ops-admin.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "server.js",
+            "routes/admin-tools.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js"
+          ],
+          "invariant": "Only an admin (Bearer token for a user in admin_users, or env Basic credentials while set) can write R2 feed files, check the bucket or use the API-Football proxy under /admin/tools.",
+          "method": "local",
+          "result": "server.js:178 mounts adminToolsRouter only behind requireBasicAuth, and no earlier '/' router defines /admin/tools paths. Anonymous PUT /admin/tools/r2/disney.xml, GET r2-check and GET api-football/fixtures returned 401 with no s3 or fetch calls (check-1). A non-admin user token got 403 (check-2). The env Basic fallback (middleware/auth.js:120,135-143) applies only while both HTTP_USER and HTTP_PASS are set. That control is owned by the peer middleware unit.",
+          "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s04-admin-mounts",
+          "reviewed_paths": [
+            "routes/admin-tools.js"
+          ],
+          "invariant": "Admin R2 writes are limited to the allowlisted feed-file keys, and the API-Football proxy is limited to the fixtures and teams endpoints with plain query values.",
+          "method": "local",
+          "result": "Non-allowlisted keys (other.xml) and endpoints (players, constructor) were refused. However, R2_FEED_FILES[key] at routes/admin-tools.js:52 is a plain-object lookup, so the inherited names constructor, toString, hasOwnProperty and __proto__ passed the check. As admin, each of these led to a PutObjectCommand with that object key (check-2). The effect is limited to admins writing a few fixed, meaningless keys in a bucket they can already write to, so it is recorded as hardening. Query values are set through URLSearchParams (properly encoded).",
+          "artifact": "agents/s04-admin-mounts/artifacts/out/check-2.txt"
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+      "title": "Anonymous GET /standings?ttl=0 does the same forced refresh that was restricted to admins at /admin/standings/refresh",
+      "description": "Run-1 remediation put the standings refresh (POST /admin/standings/refresh) behind requireBasicAuth because it spends API-Football quota and overwrites the shared standings_cache row. The public GET /standings route still honours ttl=0. That flag calls the same getCachedStandings(league, season, forceFresh=true). Every anonymous request then skips the memory and Supabase caches, makes a paid API-Football call with the server key and upserts the shared standings_cache row. The sibling /fixtures-rounds route removed ttl=0 for the same reason, but /standings was not changed (routes/standings.js has no diff between e794c3a and aeab46f).",
+      "root_cause": "The forceFresh flag of getCachedStandings comes from the anonymous query parameter ttl === '0' (routes/standings.js:137). So the admin-only operation in adminRouter.post('/refresh') has a public twin that checks no permission at all.",
+      "intended_behavior": "Only admins can force an API-Football refresh and overwrite of standings_cache. Public GET /standings should always serve from cache (memory, then Supabase within CACHE_TTL_MS) and fetch upstream only on a cache miss, as /fixtures-rounds now does.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 154,
+          "scope": "app.use('/standings', standingsRouter)",
+          "description": "The public standings router is mounted with no auth middleware. The admin twin at line 155 is behind requireBasicAuth."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 137,
+          "scope": "publicRouter.get('/')",
+          "description": "forceFresh = ttl === '0', taken from the anonymous query string."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 105,
+          "scope": "getCachedStandings",
+          "description": "With forceFresh true, both the memory-cache and the Supabase-cache checks (lines 105 and 110) are skipped."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 94,
+          "scope": "fetchStandingsFromAPI",
+          "description": "A paid API-Football request is made with the server's x-apisports-key."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/standings.js",
+          "line": 121,
+          "scope": "getCachedStandings",
+          "description": "The service-role upsert overwrites the shared standings_cache row for that league/season, the same effect as the admin refresh at line 189."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/standings.js",
+          "line": 189,
+          "description": "The admin refresh calls getCachedStandings(league, season, true), the same call the public route reaches with ttl=0."
+        },
+        {
+          "file": "server.js",
+          "line": 155,
+          "description": "Only the admin twin received requireBasicAuth in the run-1 fix."
+        },
+        {
+          "file": "routes/fixtures-rounds.js",
+          "line": 79,
+          "description": "The sibling route documents that ttl=0 was removed because anyone could spend the API-Football quota with it. Standings was left unchanged."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "None: any internet caller."
+        },
+        {
+          "kind": "system_configuration",
+          "description": "API_FOOTBALL_KEY is configured (it is required for standings to work at all). No rate limiter is attached to /standings in server.js or routes/standings.js."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "Anonymous internet client with no credentials.",
+        "payloads": [
+          "GET /standings?league=71&season=2024&ttl=0 (sent twice)"
+        ],
+        "instructions": [
+          "In the parent sandbox with stubs, import server.js and dispatch GET /standings?league=71&season=2024 once to warm the cache.",
+          "Dispatch GET /standings?league=71&season=2024&ttl=0 twice with no Authorization header and record globalThis.__calls.",
+          "For comparison, dispatch POST /admin/standings/refresh anonymously."
+        ],
+        "observed_result": "Admin refresh returned 401 with zero calls. Each anonymous ttl=0 request returned 200 and, despite the warm cache, recorded one fetch to https://v3.football.api-sports.io/standings?league=71&season=2024 and one standings_cache upsert (check-1)."
+      },
+      "remediation": {
+        "strategy": "Stop honouring ttl=0 on the public route, matching /fixtures-rounds. Leave forced refresh to the admin-gated /admin/standings/refresh. As a regression test, check that anonymous GET /standings?...&ttl=0 with a warm cache makes no fetch and no upsert.",
+        "code_changes": [
+          {
+            "file_name": "routes/standings.js",
+            "fixed_code": "publicRouter.get('/', async (req, res) => {\n  const { league, season, team } = req.query;\n  if (!league || !season) return res.status(400).json({ error: 'league and season required' });\n  if (!/^\\d{1,6}$/.test(String(league)) || !/^\\d{4}$/.test(String(season))) {\n    return res.status(400).json({ error: 'league and season must be numbers' });\n  }\n  try {\n    const payload = await getCachedStandings(Number(league), Number(season)); // never forceFresh from a public request\n    // ...unchanged...\n"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "high",
+          "reason": "A single unauthenticated GET with a documented query flag, with no rate limit and no cache in the way."
+        },
+        "impact": {
+          "score": "medium",
+          "reason": "Each request spends one paid API-Football call with the server key and rewrites a shared cache row. This is the operation the owner deliberately restricted to admins. No exhaustion of the quota was observed."
+        },
+        "overall_severity": "medium"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "The full source trace is in one file and the local dispatch showed a forced fetch and upsert on every anonymous ttl=0 request."
+      }
+    }
+  ],
+  "hardening": [
+    "routes/admin-tools.js:52 uses the plain object R2_FEED_FILES for the allowlist lookup, so inherited names (constructor, toString, hasOwnProperty, __proto__) pass and an admin can PutObject those keys. Use Object.hasOwn(R2_FEED_FILES, key) or a Map (check-2).",
+    "routes/cloudflare.js:98 puts the page and per_page query values into the Cloudflare URL without encoding (admin-only). Parse them as bounded integers.",
+    "routes/cloudflare.js:181 rejects '/' in imageId, but Cloudflare image ids in folders contain '/' (lines 70-71, 130). Admins can no longer delete foldered images. This is a functional regression, not a security issue.",
+    "routes/standings.js:197-208: the admin purge passes raw league/season query values to the delete filters (admin-only). Validate them as numbers, as fixtures-rounds does for the public route."
+  ],
+  "uncovered": []
+}

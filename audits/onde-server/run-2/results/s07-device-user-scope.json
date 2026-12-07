@@ -1,0 +1,275 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Ffcm.js%23token%20and%20heartbeat%20routes%3B%20routes%2Fnotifications.js%23subscription%20routes::middleware%2Fauth.js%23requireUser%20and%20req.user.id%20binding::routes%2Ffcm.js%2Broutes%2Fnotifications.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Missing%20tenant%20or%20owner%20enforcement",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "routes/fcm.js",
+        "routes/notifications.js",
+        "middleware/auth.js",
+        "services/own-auth.js",
+        "server.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s07-device-user-scope",
+          "reviewed_paths": [
+            "routes/fcm.js",
+            "middleware/auth.js",
+            "server.js"
+          ],
+          "invariant": "POST /register-fcm-token must bind the upserted user_fcm_tokens row to the authenticated caller, not to a body user_id, in the default configuration",
+          "method": "local",
+          "result": "With DEVICE_ROUTES_REQUIRE_AUTH unset, an anonymous POST /register-fcm-token with body user_id=<victim> returned 201, and the supabase upsert on user_fcm_tokens carried user_id=<victim> and the attacker's fcm_token (onConflict fcm_token). The same happened with a lowercase 'bearer' scheme (A6), because bindDeviceUser only recognises 'Bearer ' and otherwise takes the tokenless path. A Bearer token naming a different user_id was rejected with 403 (A3). An anonymous heartbeat naming the victim's user_id reached rpc notif_touch_activity with p_user_id=<victim> and p_fcm_token=<attacker token> (A2).",
+          "artifact": "agents/s07-device-user-scope/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s07-device-user-scope",
+          "reviewed_paths": [
+            "routes/fcm.js",
+            "middleware/auth.js"
+          ],
+          "invariant": "With DEVICE_ROUTES_REQUIRE_AUTH=true the tokenless paths are closed except the signed-out heartbeat that has no user_id",
+          "method": "local",
+          "result": "With the flag set to true, A1, A2 and A6 returned 401 with no DB call. A5 (heartbeat with fcm_token only) was still accepted as designed. A signed-in caller could still upsert a known FCM token that belongs to someone else under its own user_id (A4, onConflict fcm_token moves ownership), and anonymous DELETE /unregister-token/:token still deleted by token value (C1). Both need knowledge of the victim's FCM registration token and are recorded as hardening.",
+          "artifact": "agents/s07-device-user-scope/artifacts/out/check-2.txt"
+        },
+        {
+          "agent_id": "s07-device-user-scope",
+          "reviewed_paths": [
+            "routes/notifications.js",
+            "middleware/auth.js",
+            "services/own-auth.js"
+          ],
+          "invariant": "Run-1 confirmed routes/notifications.js:team-subscription-user-id-from-request: the team-subscription routes must use req.user.id and reject a foreign user_id",
+          "method": "local",
+          "result": "Fixed at aeab46f. ownUserId (routes/notifications.js:355-361) returns 403 when a foreign user_id is supplied, and otherwise uses req.user.id (the token's sub claim, which verifyAccessToken requires). Locally, B1 and B2 with an attacker token naming the victim returned 403 with no DB call. B3 deleted only for the attacker's own id. B4 without a token returned 401. The match-subscribe routes (472-558) also use only req.user.id.",
+          "artifact": "agents/s07-device-user-scope/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "routes/fcm.js:app-heartbeat-anonymous-user-id"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "services%2Faudience.js%23tokensForUsers%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fnotifications-v2.js%23users::auth.users.deleted_at%20lifecycle%20to%20derived%20rows::services%2Faudience.js%2Bworkers%2Broutes%2Fnotifications-v2.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Stale%20authorization%20and%20derived%20copy%20use",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "services/audience.js",
+        "workers/sport-notifications.js",
+        "routes/notifications-v2.js",
+        "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "sql/own-auth/03_sign_in_hardening.sql"
+      ],
+      "checks": [
+        {
+          "agent_id": "s07-device-user-scope",
+          "reviewed_paths": [
+            "services/audience.js",
+            "workers/sport-notifications.js",
+            "routes/notifications-v2.js",
+            "sql/own-auth/02_discord_and_supabase_sessions.sql",
+            "sql/own-auth/03_sign_in_hardening.sql"
+          ],
+          "invariant": "Soft-deleted accounts (auth.users.deleted_at) must not keep authorizing push delivery or exposure of derived rows to an unauthorized reader",
+          "method": "source",
+          "result": "No path in this repository deletes or soft-deletes an account. deleted_at is checked only in the own-auth SQL sign-in, link and update functions (02:49-61,167,227,262; 03:42-54). The audience fallback (audience.js:205-280) and the sport worker (sport-notifications.js:265-341) select user_fcm_tokens, user_followed_teams and user_sport_favorites by user_id without a deleted_at join, so a soft-deleted user's devices can keep getting pushes. However, the recipients are the deleted user's own registered devices, and the only other reader is an authenticated admin using routes/notifications-v2.js (/users and /users/:id behind requireBasicAuth). No source-visible deletion or erasure guarantee exists, and there is no lower-trust reader, so under the domain's validation rule this is a retention preference, not a security finding. Re-binding a deleted user's id through tokenless /register-fcm-token is the same root cause as the unit-1 candidate.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "title": "Tokenless /register-fcm-token still binds an attacker's device token to any user_id unless DEVICE_ROUTES_REQUIRE_AUTH=true",
+      "description": "The run-1 fix added bindDeviceUser to POST /register-fcm-token. That middleware enforces user_id = token subject only when an 'Authorization: Bearer ' header is present. A request with no Authorization header, or one using a different scheme casing such as 'bearer', goes straight to the handler unless DEVICE_ROUTES_REQUIRE_AUTH is exactly 'true'. The flag is unset by default, and the owner's remediation log says it is not yet set. The handler upserts {user_id: body.user_id, fcm_token: body.fcm_token} into user_fcm_tokens with the service-role client. An anonymous caller who knows a victim's user id can therefore attach the attacker's FCM token to the victim's account. Every targeted push for the victim then also reaches the attacker's device: send-bulk/users audiences, campaign test pushes, and team or sport follower alerts that reflect the victim's follows. A signed-in attacker can also skip the binding by just omitting the header.",
+      "root_cause": "bindDeviceUser (middleware/auth.js:167-174) treats a missing or non-'Bearer ' Authorization header as an allowed legacy client unless process.env.DEVICE_ROUTES_REQUIRE_AUTH === 'true'. The route handler (routes/fcm.js:179-199) then trusts the body user_id as the owner of the upserted token row.",
+      "intended_behavior": "A device-token row should be owned by the authenticated user who registers it (req.user.id). An unauthenticated request should not be able to name the user that a push token is bound to.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/fcm.js",
+          "line": 177,
+          "scope": "POST /register-fcm-token",
+          "description": "Public route mounted at '/' (server.js:169) with only bindDeviceUser in front of it"
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 169,
+          "scope": "bindDeviceUser",
+          "description": "A header that does not start with 'Bearer ' takes the tokenless branch"
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 170,
+          "scope": "bindDeviceUser",
+          "description": "Rejected only when DEVICE_ROUTES_REQUIRE_AUTH === 'true'; otherwise next() runs with the body unchanged"
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fcm.js",
+          "line": 179,
+          "scope": "register handler",
+          "description": "user_id is taken from req.body"
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fcm.js",
+          "line": 199,
+          "scope": "register handler",
+          "description": "Service-role upsert of {user_id, fcm_token, device_type} into user_fcm_tokens, onConflict fcm_token"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "middleware/auth.js",
+          "line": 170,
+          "description": "The env-conditional rejection is the only control on the tokenless path"
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 188,
+          "description": "The user_id/subject binding applies only inside the Bearer branch"
+        },
+        {
+          "file": "routes/fcm.js",
+          "line": 186,
+          "description": "The row is built from the body user_id"
+        },
+        {
+          "file": "services/audience.js",
+          "line": 272,
+          "description": "Targeted audiences select user_fcm_tokens by user_id, so the attacker-bound row is included in the victim's pushes"
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "system_configuration",
+          "description": "DEVICE_ROUTES_REQUIRE_AUTH is unset or not exactly 'true' (the source default; the owner reports it is not yet set)"
+        },
+        {
+          "kind": "authentication_level",
+          "description": "No authentication needed (or any signed-in user omitting the header)"
+        },
+        {
+          "kind": "data_state",
+          "description": "The attacker knows the victim's user id (UUID)"
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "Anonymous internet client with its own FCM registration token and a known victim user id",
+        "payloads": [
+          "POST /register-fcm-token with no Authorization header and body {\"user_id\":\"11111111-1111-1111-1111-111111111111\",\"fcm_token\":\"attacker-device-token-dummy\",\"device_type\":\"android\"}",
+          "Same request with 'Authorization: bearer <valid token of another user>' (lowercase scheme)"
+        ],
+        "instructions": [
+          "In the parent sandbox, import server.js with stubs and a dummy SUPABASE_JWT_SECRET, leaving DEVICE_ROUTES_REQUIRE_AUTH unset",
+          "Dispatch the payload to POST /register-fcm-token and record the supabase calls",
+          "Repeat with DEVICE_ROUTES_REQUIRE_AUTH=true to show that the flag is the only control"
+        ],
+        "observed_result": "Flag unset: status 201, and the supabase upsert on user_fcm_tokens had user_id=11111111-... (the victim) with fcm_token=attacker-device-token-dummy. The lowercase 'bearer' variant also returned 201. Flag=true: 401 with no DB call. Bearer naming a different user: 403."
+      },
+      "remediation": {
+        "strategy": "Require a valid user token on /register-fcm-token always, ignore or reject a body user_id that differs from the token subject, and make the Authorization scheme check case-insensitive. Keep the tokenless allowance only for the signed-out heartbeat without user_id. Until old app builds are retired, at least set DEVICE_ROUTES_REQUIRE_AUTH=true and make it the default.",
+        "code_changes": [
+          {
+            "file_name": "middleware/auth.js",
+            "fixed_code": "export async function bindDeviceUser(req, res, next) {\n  const header = req.headers.authorization || '';\n  const m = /^bearer\\s+(.+)$/i.exec(header);\n  if (!m) {\n    if (process.env.DEVICE_ROUTES_REQUIRE_AUTH !== 'false' && !anonymousDeviceCallAllowed(req)) {\n      return res.status(401).json({ error: 'Unauthorized', message: 'Authentication token required' });\n    }\n    if (req.body) delete req.body.user_id; // a tokenless call can never name a user\n    return next();\n  }\n  // ...existing verification of m[1] and user_id binding...\n}"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "medium",
+          "reason": "No authentication and the source default leaves it open, but the attacker needs the victim's user UUID"
+        },
+        "impact": {
+          "score": "medium",
+          "reason": "The attacker receives every push targeted to the victim, including admin test or campaign pushes and alerts that reveal the victim's followed teams or favourites, and can attach junk rows to any account"
+        },
+        "overall_severity": "medium"
+      },
+      "confidence": {
+        "score": "high",
+        "reason": "Complete source path and a local dispatch through the real middleware show the victim-owned upsert. The only control is an env flag that is off by default."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+      "title": "Anonymous /app/heartbeat passes a caller-chosen user_id and fcm_token to notif_touch_activity when DEVICE_ROUTES_REQUIRE_AUTH is unset",
+      "description": "With DEVICE_ROUTES_REQUIRE_AUTH unset, bindDeviceUser lets a tokenless POST /app/heartbeat through with any user_id. The handler calls rpc notif_touch_activity(p_user_id=<victim>, p_fcm_token=<attacker token>) with the service-role client. Depending on the external SQL definition, this can falsify the victim's app_user_activity (last_seen and first_seen, which journeys and segment audiences use) or bind or move the attacker's token onto the victim.",
+      "claimed_root_cause": "The same env-conditional tokenless branch in bindDeviceUser (middleware/auth.js:169-174) lets the body user_id reach the notif_touch_activity RPC (routes/fcm.js:389-394) without being bound to an authenticated subject.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/fcm.js",
+          "line": 380,
+          "scope": "POST /app/heartbeat",
+          "description": "Public route guarded only by bindDeviceUser"
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 170,
+          "scope": "bindDeviceUser",
+          "description": "The tokenless request is allowed unless DEVICE_ROUTES_REQUIRE_AUTH === 'true'"
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fcm.js",
+          "line": 381,
+          "scope": "heartbeat handler",
+          "description": "user_id and fcm_token are taken from the body"
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fcm.js",
+          "line": 389,
+          "scope": "heartbeat handler",
+          "description": "rpc notif_touch_activity with p_user_id and p_fcm_token from the caller"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/fcm.js",
+          "line": 390,
+          "description": "p_user_id comes from the body with no subject binding on the tokenless path"
+        },
+        {
+          "file": "routes/fcm.js",
+          "line": 376,
+          "description": "The comment says it feeds app_user_activity.last_seen_at, which the 'not opened for N days' journeys use"
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 154,
+          "description": "With the flag on, only calls without user_id are allowed, so the flag closes this path"
+        }
+      ],
+      "blockers": [
+        "The definition of notif_touch_activity is not in this repository (onde-futebol-admin database/migrations/20261105_notifications_v2.sql). Unknown: what it writes for p_user_id, whether it checks that the user exists, and whether it binds or moves p_fcm_token to p_user_id",
+        "The deployed value of DEVICE_ROUTES_REQUIRE_AUTH has not been observed"
+      ],
+      "validation_plan": {
+        "local": "Load the notif_touch_activity definition into a disposable local Postgres with dummy users A and B. Call it with p_user_id=B and p_fcm_token=<token row owned by A>, then check whether app_user_activity for B and user_fcm_tokens.user_id change.",
+        "deployment": "The owner checks the deployed DEVICE_ROUTES_REQUIRE_AUTH value on the Coolify and Render services and reads the deployed notif_touch_activity source in Supabase (pg_get_functiondef)."
+      }
+    }
+  ],
+  "hardening": [
+    "A signed-in caller can upsert a known foreign FCM token under its own user_id (routes/fcm.js:197-199, onConflict fcm_token reassigns ownership), and anonymous DELETE /unregister-token/:token (routes/fcm.js:221-227) deletes by token value. Both need the victim's FCM registration token; when a token row exists for another user, bind the upsert to the existing owner and require that owner's session to delete.",
+    "bindDeviceUser matches the case-sensitive 'Bearer ' prefix, so 'bearer <token>' is treated as tokenless (observed in check-1 A6). Match the scheme case-insensitively.",
+    "Anonymous GET /stats (routes/fcm.js:348) discloses registered device counts by platform. These are aggregate figures only.",
+    "Push audiences (services/audience.js fallback, workers/sport-notifications.js tokens/followers) do not exclude auth.users with deleted_at set. If the product promises account erasure, add a deleted_at filter or delete the derived rows when an account is deleted."
+  ],
+  "uncovered": []
+}

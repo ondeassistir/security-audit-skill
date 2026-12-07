@@ -1,0 +1,1017 @@
+[
+  {
+    "coverage_id": "app%23all::repo-wide::repo::ATTACK-CLASSES.md%23Obvious%20things",
+    "canonical_refs": {
+      "surface": "app#all",
+      "boundary": "repo-wide",
+      "subsystem": "repo",
+      "attack_class": "ATTACK-CLASSES.md#Obvious things"
+    },
+    "surface": "whole app",
+    "boundary": "basic exposures and embedded secrets",
+    "subsystem": "repo",
+    "attack_class": "Obvious things",
+    "starting_paths": [
+      "app/src/main",
+      "wear/src/main",
+      "app/google-services.json",
+      "app/src/main/res/values/strings.xml",
+      ".gitignore"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Obvious things",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a12-wildcard-obvious",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%23all::repo-wide::repo::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "app#all",
+      "boundary": "repo-wide",
+      "subsystem": "repo",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "whole app",
+    "boundary": "any boundary not covered above",
+    "subsystem": "repo",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "app/src/main",
+      "wear/src/main"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a12-wildcard-obvious",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fbuild.gradle.kts%3B%20wear%2Fbuild.gradle.kts%3B%20settings.gradle.kts%3B%20gradle%2F::dependency%20and%20wrapper%20pinning%3B%20release%20signing::build::SUPPLY-CHAIN-AND-RELEASE.md%23Mutable%20and%20unbound%20build%20inputs",
+    "canonical_refs": {
+      "surface": "app/build.gradle.kts; wear/build.gradle.kts; settings.gradle.kts; gradle/",
+      "boundary": "dependency and wrapper pinning; release signing",
+      "subsystem": "build",
+      "attack_class": "SUPPLY-CHAIN-AND-RELEASE.md#Mutable and unbound build inputs"
+    },
+    "surface": "build and release inputs",
+    "boundary": "Gradle dependency resolution, wrapper, signing configs, committed artifacts",
+    "subsystem": "build files",
+    "attack_class": "Mutable and unbound build inputs",
+    "starting_paths": [
+      "app/build.gradle.kts",
+      "wear/build.gradle.kts",
+      "settings.gradle.kts",
+      "build.gradle.kts",
+      "gradle",
+      "gradle.properties",
+      "app/release",
+      ".gitignore"
+    ],
+    "ordinary_attack_class_block": null,
+    "selected_companion_blocks": [
+      "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Mutable and unbound build inputs",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Dependency source and namespace confusion",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Release authorization and signing-policy gaps",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Build-context inclusion",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Universal moves",
+      "SUPPLY-CHAIN-AND-RELEASE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a11-build-update",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20%28exported%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FPhoneActivity.kt%23route::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Exported%20service%2C%20activity%2C%20receiver%2C%20or%20provider%20overreach",
+    "canonical_refs": {
+      "surface": "app/src/main/AndroidManifest.xml#MainActivity (exported)",
+      "boundary": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt#route",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Exported service, activity, receiver, or provider overreach"
+    },
+    "surface": "exported MainActivity link router extras",
+    "boundary": "PhoneActivity.route extra copying into non-exported PhoneActivity",
+    "subsystem": "phone (navigation and PhoneActivity)",
+    "attack_class": "Exported service, activity, receiver, or provider overreach",
+    "starting_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Exported service, activity, receiver, or provider overreach",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Pending-action and user-presence confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a02-router-extras",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20ondeassistir%3A%2F%2Fcallback::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FNativeAuthCallback.kt%23take::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::WEB-PROTOCOL-AND-AUTH.md%23OAuth%2FOIDC%20request%20and%20callback%20binding",
+    "canonical_refs": {
+      "surface": "app/src/main/AndroidManifest.xml#MainActivity ondeassistir://callback",
+      "boundary": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt#take",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/core/session",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding"
+    },
+    "surface": "ondeassistir://callback deep link (sign-in and recovery fragments, own_code)",
+    "boundary": "NativeAuthCallback.take session adoption",
+    "subsystem": "phone/platform + phone/core/session",
+    "attack_class": "OAuth/OIDC request and callback binding",
+    "starting_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Custom-scheme and deep-link ambiguity",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#App and account handoff confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules",
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Session fixation and invalidation",
+      "WEB-PROTOCOL-AND-AUTH.md#Password reset and broader recovery",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a01-callback",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23usesCleartextTraffic%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FAndroidPhoneActions.kt%23openExternal::platform%20TLS%20defaults%3B%20URL%20scheme%20checks::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet::WEB-PROTOCOL-AND-AUTH.md%23API-key%20exposure%20and%20unsafe%20transport",
+    "canonical_refs": {
+      "surface": "app/src/main/AndroidManifest.xml#usesCleartextTraffic; app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt#openExternal",
+      "boundary": "platform TLS defaults; URL scheme checks",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/core/net",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport"
+    },
+    "surface": "network transport and external URL opening",
+    "boundary": "cleartext allowed, no NSC; openExternal/openWebPath of server, DB and push URLs",
+    "subsystem": "phone/core/net + phone/platform/AndroidPhoneActions",
+    "attack_class": "API-key exposure and unsafe transport",
+    "starting_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/net",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/announcements",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/details/WatchOptions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a08-transport-urls",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23widget%20receivers%2C%20HeartWidgetConfigActivity%2C%20FileProvider::res%2Fxml%2Fprovider_paths.xml%3B%20PendingIntent%20flags%3B%20ChannelLauncher::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fwidget::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23File-open%20and%20intent%20authority%20confusion",
+    "canonical_refs": {
+      "surface": "app/src/main/AndroidManifest.xml#widget receivers, HeartWidgetConfigActivity, FileProvider",
+      "boundary": "res/xml/provider_paths.xml; PendingIntent flags; ChannelLauncher",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/widget",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion"
+    },
+    "surface": "widgets, widget config activity, FileProvider, PendingIntents, TV/Wear channel launchers",
+    "boundary": "exported widget components; provider paths; DB-driven package launches",
+    "subsystem": "widget + tv + wear presentation",
+    "attack_class": "File-open and intent authority confusion",
+    "starting_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/res/xml/provider_paths.xml",
+      "app/src/main/java/tv/ondeassistir/onde/widget",
+      "app/src/main/java/tv/ondeassistir/onde/tv/channels",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/share",
+      "wear/src/main/java"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Exported service, activity, receiver, or provider overreach",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a09-webview-widgets",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FMyFirebaseMessagingService.kt%23onMessageReceived::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata%2Fnotifications%2FCampaignPush.kt%23parse::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata%2Fnotifications::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt#onMessageReceived",
+      "boundary": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt#parse",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries"
+    },
+    "surface": "FCM data messages (campaign, sport, soccer)",
+    "boundary": "MyFirebaseMessagingService and CampaignPush parsing to intents, links, images, watch forwarding",
+    "subsystem": "phone/data/notifications + phone/platform",
+    "attack_class": "Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/SportNotifications.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#IPC peer-authentication gaps",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a03-fcm",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FVersionChecker.kt%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FSplashScreenActivity.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FNativeUiSwitch.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2F%28root%29::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Install%2C%20update%2C%20and%20repair%20path%20trust",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt; app/src/main/java/tv/ondeassistir/onde/SplashScreenActivity.kt",
+      "boundary": "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/(root)",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Install, update, and repair path trust"
+    },
+    "surface": "forced update, version check, Remote Config feature switches",
+    "boundary": "VersionChecker/SplashScreenActivity min-version gate; NativeUiSwitch",
+    "subsystem": "app root + phone",
+    "attack_class": "Install, update, and repair path trust",
+    "starting_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+      "app/src/main/java/tv/ondeassistir/onde/SplashScreenActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+      "app/src/main/java/tv/ondeassistir/onde/ForcedUpdateActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/tv"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Business logic",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Install, update, and repair path trust",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a11-build-update",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FWatchMessageListenerService.kt%3B%20wear%2Fsrc%2Fmain%2Fjava%23MatchNotificationListenerService::Wear%20Data%20Layer%20same-package%20delivery::wear::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23IPC%20peer-authentication%20gaps",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/WatchMessageListenerService.kt; wear/src/main/java#MatchNotificationListenerService",
+      "boundary": "Wear Data Layer same-package delivery",
+      "subsystem": "wear",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#IPC peer-authentication gaps"
+    },
+    "surface": "Wear data layer: /onde/mute-match and /onde/match-notification; watch image fetch",
+    "boundary": "GMS same-signature delivery; no app-level peer or payload checks",
+    "subsystem": "wear + phone WatchMessageListenerService",
+    "attack_class": "IPC peer-authentication gaps",
+    "starting_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "wear/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/WatchMessageListenerService.kt",
+      "wear/src/main/java",
+      "wear/build.gradle.kts"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#IPC peer-authentication gaps",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Claimed principal versus channel identity",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a04-wear",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet%2FSupabaseRest.kt%23or%2Ffilter%2FisIn::server%20RLS%20%28docs%2Fdatabase%2F%2A.sql%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt#or/filter/isIn",
+      "boundary": "server RLS (docs/database/*.sql)",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/data",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "Supabase PostgREST client queries and writes",
+    "boundary": "client-built filters and user_id fields under server RLS",
+    "subsystem": "phone/core/net/SupabaseRest + phone/data",
+    "attack_class": "Injection",
+    "starting_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data",
+      "docs/database"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Policy and query disagreement",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a10-postgrest",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FOwnAuthApi.kt%3B%20AuthApi.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23renew%2Fadopt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/OwnAuthApi.kt; AuthApi.kt",
+      "boundary": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt#renew/adopt",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/core/session",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding"
+    },
+    "surface": "native and own sign-in flows (Google, Facebook, Discord PKCE, email, refresh, carry-over, fallbacks)",
+    "boundary": "OwnAuthApi/AuthApi/UserSession token handling",
+    "subsystem": "phone/core/session + phone/platform/NativeProviderSignIn",
+    "attack_class": "JWT verification and claim binding",
+    "starting_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeProviderSignIn.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding",
+      "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Account linking and identity collision",
+      "WEB-PROTOCOL-AND-AUTH.md#Password reset and broader recovery",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a07-signin-flows",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23signOut::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FAppGraph.kt%23signOut%20cleanup::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Account%20switch%2C%20logout%2C%20and%20device%20restore%20leakage",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt#signOut",
+      "boundary": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt#signOut cleanup",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/core/session",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Account switch, logout, and device restore leakage"
+    },
+    "surface": "sign-out, account switch, device restore",
+    "boundary": "UserSession.signOut, push token and widget/state cleanup",
+    "subsystem": "phone/core/session + widget",
+    "attack_class": "Account switch, logout, and device restore leakage",
+    "starting_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session",
+      "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Business logic",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Account switch, logout, and device restore leakage",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a06-signout",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fstorage%2FKeyValueStore.kt%23OndeAppPrefs::app%2Fsrc%2Fmain%2FAndroidManifest.xml%23allowBackup%20%2B%20res%2Fxml%2Fbackup_rules.xml::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fstorage::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Credential-store%20and%20local-secret%20boundary%20mismatch",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/phone/core/storage/KeyValueStore.kt#OndeAppPrefs",
+      "boundary": "app/src/main/AndroidManifest.xml#allowBackup + res/xml/backup_rules.xml",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/core/storage",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Credential-store and local-secret boundary mismatch"
+    },
+    "surface": "session and secret storage, backup and logs",
+    "boundary": "OndeAppPrefs plaintext; allowBackup with empty rules; Log calls",
+    "subsystem": "phone/core/storage + res/xml",
+    "attack_class": "Credential-store and local-secret boundary mismatch",
+    "starting_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/res/xml",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/storage",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+      "app/proguard-rules.pro"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Credential-store and local-secret boundary mismatch",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Export and backup scope expansion",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Analytics, logs, traces, and diagnostics as alternate readers",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a05-storage-backup",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FStreamVideo.kt%3B%20YouTubeVideo.kt::WebView%20settings%20and%20navigation::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Navigation-origin%20to%20bridge%20confusion",
+    "canonical_refs": {
+      "surface": "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt; YouTubeVideo.kt",
+      "boundary": "WebView settings and navigation",
+      "subsystem": "app/src/main/java/tv/ondeassistir/onde/phone/platform",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Navigation-origin to bridge confusion"
+    },
+    "surface": "WebViews (Cloudflare Stream embed, YouTube player)",
+    "boundary": "WebView settings, navigation handling, absent bridges",
+    "subsystem": "phone/platform",
+    "attack_class": "Navigation-origin to bridge confusion",
+    "starting_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/YouTubeVideo.kt",
+      "app/proguard-rules.pro",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/soccer/details/SoccerMatchScreen.kt"
+    ],
+    "ordinary_attack_class_block": null,
+    "selected_companion_blocks": [
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Navigation-origin to bridge confusion",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Over-broad native bridge capabilities",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Webview file and universal access",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+      "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No first-party web code; WebViews load third-party embeds with no JS bridge and are covered by DESKTOP-MOBILE webview classes."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No custom protocol or broker; Wear data-layer messages are covered as local IPC."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+        "reason": "No infrastructure or deployment config in the repository."
+      },
+      {
+        "block": "AI-AND-LLM.md#Core discipline",
+        "reason": "No model or LLM integration in the app."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native code in the repository."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+        "reason": "Client-only app; the one unbounded decode (watch image fetch) is assigned to the Wear unit."
+      }
+    ],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "a09-webview-widgets",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": []
+  },
+  {
+    "coverage_id": "app%2Fsrc%2Ftest%20%2B%20app%2Fsrc%2FandroidTest::outside%20run%20scope::app%2Fsrc%2Ftest%20%2B%20app%2Fsrc%2FandroidTest::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "app/src/test + app/src/androidTest",
+      "boundary": "outside run scope",
+      "subsystem": "app/src/test + app/src/androidTest",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "app/src/test + app/src/androidTest",
+    "boundary": "outside run scope",
+    "subsystem": "app/src/test + app/src/androidTest",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "app/src/test"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Tests; read as context only."
+    ]
+  },
+  {
+    "coverage_id": "docs%20%28except%20docs%2Fdatabase%20as%20RLS%20context%29::outside%20run%20scope::docs%20%28except%20docs%2Fdatabase%20as%20RLS%20context%29::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "docs (except docs/database as RLS context)",
+      "boundary": "outside run scope",
+      "subsystem": "docs (except docs/database as RLS context)",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "docs (except docs/database as RLS context)",
+    "boundary": "outside run scope",
+    "subsystem": "docs (except docs/database as RLS context)",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "docs"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [],
+    "prior_status": "none",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Documentation; context only."
+    ]
+  }
+]

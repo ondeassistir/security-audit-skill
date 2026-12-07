@@ -68,5 +68,18 @@
     "runner": "tools/sandbox.sh",
     "stubs": "tools/stubs/",
     "promotion": "tools/promote.py"
+  },
+  "budget_plan": {
+    "reconnaissance": 4,
+    "wave1_hunters": 11,
+    "post_wave_critics_reserved": 2,
+    "final_clean_critic": 1,
+    "later_wave_hunters_reserve": 6,
+    "validation_reserve_min": 66,
+    "rationale": "standard: separate Phase 3 and Phase 5 verifiers per candidate; run 1 produced 29 records"
+  },
+  "agent_log": {
+    "reconnaissance": 4,
+    "wave1_hunters": 11
   }
 }

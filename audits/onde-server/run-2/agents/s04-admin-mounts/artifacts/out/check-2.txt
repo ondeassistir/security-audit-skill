@@ -1,0 +1,27 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+NONADMIN-USER GET /cloudflare/images -> 403 {"error":"Only admins can use the operations dashboard."} | calls: 0 
+NONADMIN-USER POST /admin/standings/refresh -> 403 {"error":"Only admins can use the operations dashboard."} | calls: 0 
+NONADMIN-USER DELETE /fixtures-rounds/admin/purge/all -> 403 {"error":"Only admins can use the operations dashboard."} | calls: 0 
+NONADMIN-USER POST /fixtures/add-match -> 403 {"error":"Only admins can use the operations dashboard."} | calls: 0 
+NONADMIN-USER PUT /admin/tools/r2/disney.xml -> 403 {"error":"Only admins can use the operations dashboard."} | calls: 0 
+NONADMIN-USER GET /admin/tools/api-football/fixtures?id=1 -> 403 {"error":"Only admins can use the operations dashboard."} | calls: 0 
+[admin-tools] admin wrote disney.xml (7 bytes)
+ADMIN PUT /admin/tools/r2/disney.xml -> 200 {"ok":true,"key":"disney.xml","size":7} | calls: 1 {"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"bucket","Key":"disney.xml","Body":"<7 bytes>","ContentType":"application/xml"}}
+ADMIN PUT /admin/tools/r2/other.xml -> 400 {"error":"Only these files can be written: broadcast-schedule.json, disney.xml, disney_tennis.xml"} | calls: 0 
+[admin-tools] admin wrote constructor (7 bytes)
+ADMIN PUT /admin/tools/r2/constructor -> 200 {"ok":true,"key":"constructor","size":7} | calls: 1 {"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"bucket","Key":"constructor","Body":"<7 bytes>"}}
+[admin-tools] admin wrote toString (7 bytes)
+ADMIN PUT /admin/tools/r2/toString -> 200 {"ok":true,"key":"toString","size":7} | calls: 1 {"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"bucket","Key":"toString","Body":"<7 bytes>"}}
+[admin-tools] admin wrote __proto__ (7 bytes)
+ADMIN PUT /admin/tools/r2/__proto__ -> 200 {"ok":true,"key":"__proto__","size":7} | calls: 1 {"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"bucket","Key":"__proto__","Body":"<7 bytes>","ContentType":{}}}
+[admin-tools] admin wrote hasOwnProperty (7 bytes)
+ADMIN PUT /admin/tools/r2/hasOwnProperty -> 200 {"ok":true,"key":"hasOwnProperty","size":7} | calls: 1 {"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"bucket","Key":"hasOwnProperty","Body":"<7 bytes>"}}
+ADMIN GET /admin/tools/api-football/constructor -> 404 {"error":"Unknown API-Football endpoint."} | calls: 0 
+ADMIN GET /admin/tools/api-football/fixtures?id=1&x=a%26b -> 200 "{\"success\":true,\"result\":{\"images\":[]},\"response\":[]}" | calls: 1 {"kind":"fetch","url":"https://v3.football.api-sports.io/fixtures?id=1&x=a%26b","method":"GET"}
+ADMIN GET /admin/tools/api-football/players?id=1 -> 404 {"error":"Unknown API-Football endpoint."} | calls: 0 
+ADMIN DELETE /cloudflare/images/.. -> 404 {"__notFound":true} | calls: 0 
+ADMIN DELETE /cloudflare/images/a%2F..%2F..%2Fstream -> 400 {"error":"Invalid image id"} | calls: 0 
+ADMIN DELETE /cloudflare/images/abc -> 200 {"success":true,"result":{"images":[]},"response":[]} | calls: 1 {"kind":"fetch","url":"https://api.cloudflare.com/client/v4/accounts/acct-dummy/images/v1/abc","method":"DELETE"}

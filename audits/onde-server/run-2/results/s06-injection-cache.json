@@ -1,0 +1,204 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Ftransfers.js%23GET%20%2F%3B%20routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid%3B%20routes%2Fsocial.js%23GET%20%2Fsearch-matches::supabase-js%20.or%28%29%20filter%20strings%3B%20upstream%20URL%20interpolation::routes%20%28public%20data%20proxies%29::ATTACK-CLASSES.md%23Injection",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "routes/fixtures.js",
+        "routes/transfers.js",
+        "routes/tennis.js",
+        "routes/social.js",
+        "routes/players.js",
+        "routes/teams.js",
+        "services/players.js",
+        "server.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/fixtures.js",
+            "routes/transfers.js"
+          ],
+          "invariant": "Raw query values put into PostgREST .or() filter strings (fixtures.js:184,187,548,562; transfers.js:30) must not let an anonymous caller read rows or columns, or reach tables, that the route would not otherwise return.",
+          "method": "source",
+          "result": "The values `team`, `status`, `h2h` t1/t2 and transfers `team` go into .or() unescaped, so a comma or parenthesis can add or widen filter terms. Each query is a single-table select('*') on public sports tables (fixtures, transfers) with no embedded resources. supabase-js URL-encodes the whole `or` value, so `&` cannot add a new select or other query parameter. Filters on other tables need an embed in the select, and there is none. The worst result is widening or narrowing the filter on data the route already returns in full. No crossed boundary, so this is hardening only. Heavy regex or ilike operators are a cost question, and the peer resource-exhaustion unit owns that."
+        },
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/players.js",
+            "routes/teams.js",
+            "services/players.js"
+          ],
+          "invariant": "Search terms in players and teams .or() filters are sanitized before interpolation.",
+          "method": "source",
+          "result": "players.js:149,195 use cleanSearch (services/players.js:150-152), which strips `,()*%\\`. teams.js:104/136 applies the same strip. teams.js:70,72 use .ilike(column, value), so the value is a single encoded parameter with no filter-grammar injection. Leaderboard upstream calls (players.js:359) take league and season through toInt. Closed."
+        },
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/social.js",
+            "server.js"
+          ],
+          "invariant": "/api/social/search-matches .or() ilike interpolation is reachable only by an admin.",
+          "method": "source",
+          "result": "server.js:173-175 sends every /api/social request except GET /template-backgrounds through requireOpsAdmin. social.js:197 puts the raw q into an .or() ilike term on public `matches` data, so only an admin can inject, and only on a public table. Not an anonymous injection."
+        },
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/tennis.js",
+            "routes/fixtures.js",
+            "server.js"
+          ],
+          "invariant": "Caller values put into upstream API URLs cannot change the host or leak the server key to another origin.",
+          "method": "source",
+          "result": "tennis.js:33 puts the decoded :id into `https://${tennisApiHost}/api/tennis/tournament/${id}`. %2F..%2F or %3F can move the path or query to other endpoints on the same fixed RapidAPI host. The scheme and authority are fixed by env, so there is no host change and the key goes only to its own provider (hardening). fixtures.js:20-28 fetchFromApi and fixtures-rounds use URL.searchParams.set/append (encoded). The admin-gated axios calls use the params object. No anonymous host or key redirection."
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ffilmes.js%23router::standings_cache%20%2F%20rounds_cache%20upsert%20and%20in-memory%20caches::routes%20%28public%20cache%20writers%29::WEB-PROTOCOL-AND-AUTH.md%23Web%20cache%20poisoning%20through%20unkeyed%20input",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "routes/standings.js",
+        "routes/fixtures-rounds.js",
+        "routes/filmes.js",
+        "services/filmes/params.js",
+        "services/filmes/cache.js",
+        "server.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/standings.js",
+            "server.js"
+          ],
+          "invariant": "The shared standings_cache row for (league, season) is written only with the upstream answer for exactly that league and season, and never with an upstream error body.",
+          "method": "local",
+          "result": "Run in the sandbox with simulated integer-column casting and a simulated upstream rule (200 + errors for a season that is not 4 digits). An anonymous GET /standings?league=39&season=02024&ttl=0 fetched `...standings?league=39&season=02024` and upserted {league_id:'39',season:'02024'} with the error payload. Under the integer cast this replaced row (39,2024). A second module instance then served the error payload for league=39&season=2024 with 0 upstream fetches. The original instance kept serving its in-memory copy.",
+          "artifact": "agents/s06-injection-cache/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/fixtures-rounds.js"
+          ],
+          "invariant": "The public /fixtures-rounds cache key matches the upstream request and the shared rounds_cache row.",
+          "method": "source",
+          "result": "fixtures-rounds.js:85-90 requires league ^\\d{1,6}$, season ^\\d{4}$ and current true or false, then passes Number(league) and Number(season). That one normalized value builds the memory key (line 29), the DB key (lines 43-46, 58-63) and the upstream URL through searchParams (lines 13-17). The current=true payload is never written to the shared row, and the public ttl=0 was removed. Closed."
+        },
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "routes/filmes.js",
+            "services/filmes/params.js",
+            "services/filmes/cache.js"
+          ],
+          "invariant": "Filmes in-memory cache keys cover every input that changes the answer.",
+          "method": "source",
+          "result": "cacheKey (filmes.js:35-38) JSON-encodes baseUrl+path plus the full sorted query. Handlers read only req.params, which come from the path, and req.query. No header, cookie or auth state affects the body. Params are validated by params.js (country [a-z]{2}, id [A-Za-z0-9/_.-], int ranges), so the .or() strings (lines 158, 202-207, 249-292) take no comma or paren. Encoding and case variants only split the cache into separate correct entries. The cache never stores a failed read (cache.js). Closed."
+        },
+        {
+          "agent_id": "s06-injection-cache",
+          "reviewed_paths": [
+            "server.js"
+          ],
+          "invariant": "The /match-details response depends only on keyed input.",
+          "method": "source",
+          "result": "server.js:114-145 uses safeInt(id) and has no cache layer. Nothing to poison."
+        }
+      ],
+      "candidate_fingerprints": [
+        "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+      "title": "Anonymous /standings?ttl=0 can overwrite the shared standings_cache row with an upstream error payload by using a differently spelled season or league",
+      "description": "GET /standings takes league and season from the query string without validation. It builds the upstream API-Football URL and the in-memory key from the raw strings, but writes the shared standings_cache row with those strings, which PostgREST casts to the column type. If the columns are integers, `season=02024` (or ` 2024`) maps to the same row as `season=2024`, while the upstream request carries the literal `02024`. An anonymous caller adds ttl=0 to force the fetch. Whatever API-Football returns with HTTP 200 for the malformed value is stored as the (league, 2024) row with a fresh updated_at, because resp.ok is the only check and an errors-only body passes it. Until it expires (6 h, renewable by repeating the request), every instance whose memory cache is cold serves that payload to all users of that league's standings.",
+      "claimed_root_cause": "routes/standings.js does not validate or normalize league and season. The raw strings key the memory cache and the upstream URL, while the database row key is their database-cast form. The fetched payload is cached whenever resp.ok is true, even when it is an API error object.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/standings.js",
+          "line": 130,
+          "scope": "publicRouter.get('/') mounted at /standings (server.js:154), no auth",
+          "description": "Raw req.query league, season and ttl are read. ttl === '0' sets forceFresh (line 137)."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 101,
+          "scope": "getCachedStandings",
+          "description": "Memory key `${league}_${season}` is built from the raw strings ('39_02024'), so it is separate from the victim key '39_2024'."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 93,
+          "scope": "fetchStandingsFromAPI",
+          "description": "Upstream URL `...?league=${league}&season=${season}` carries the raw '02024'. Only resp.ok is checked (line 95), so a 200 body holding `errors` is accepted."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/standings.js",
+          "line": 121,
+          "scope": "getCachedStandings",
+          "description": "upsert({league_id: league, season, payload, updated_at: now}) into the shared standings_cache. The database casts '02024' to the victim's (39, 2024) row. Later reads at line 111 by any instance return it as fresh for 6 h."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/standings.js",
+          "line": 137,
+          "description": "The public ttl=0 forces an upstream fetch and a shared-row write for any anonymous caller."
+        },
+        {
+          "file": "routes/standings.js",
+          "line": 93,
+          "description": "league and season are put into the upstream URL raw, without validation or encoding."
+        },
+        {
+          "file": "routes/standings.js",
+          "line": 95,
+          "description": "Only the HTTP status is checked. The payload's errors or empty response is not inspected before caching."
+        },
+        {
+          "file": "routes/standings.js",
+          "line": 121,
+          "description": "The shared row is keyed by the raw strings, which the database normalizes, unlike the memory key at line 101."
+        },
+        {
+          "file": "routes/fixtures-rounds.js",
+          "line": 86,
+          "description": "The sibling route validates ^\\d{1,6}$ and ^\\d{4}$ and uses Number() for every key. /standings has no equivalent control."
+        }
+      ],
+      "blockers": [
+        "The standings_cache column types and primary or conflict key are not in the repository. If league_id and season are text, '02024' gets its own row and the victim row is not overwritten.",
+        "The real API-Football answer to season=02024 (or a whitespace or zero-padded league) is a provider fact. The local check simulated an HTTP 200 body with errors and an empty response. If the provider normalizes the value, it returns correct data and there is no impact."
+      ],
+      "validation_plan": {
+        "local": "Re-run agents/s06-injection-cache/scratch/standings-key.mjs (sandbox check-1) with the real standings_cache DDL applied to a local Postgres or PostgREST fixture in place of the SIM-PG map. Confirm that upsert {league_id:'39',season:'02024'} conflicts with and replaces row (39,2024).",
+        "deployment": "Owner-observed only: in the Supabase dashboard, read the standings_cache column types and primary key. From a staging copy with a test API-Football key, request season=02024 once and record the HTTP status and body. Do not send ttl=0 against production."
+      }
+    }
+  ],
+  "hardening": [
+    "routes/fixtures.js:184,187,548,562 and routes/transfers.js:30 put raw query values into PostgREST .or() strings. Today they only widen filters on public tables, but validate team, status and h2h ids as integers or an allow-listed status set, as players.js and teams.js already do with cleanSearch/safeInt.",
+    "routes/tennis.js:33 puts the decoded :id path parameter into the RapidAPI URL, so %2F..%2F or %3F reaches other endpoints on the same host with the server key. Restrict id to ^\\d+$ and encodeURIComponent it.",
+    "routes/standings.js:93: beyond the cache-key issue, any anonymous caller can append extra upstream query parameters through league or season (for example season=2024%26team%3D33). Build the URL with URLSearchParams after integer validation.",
+    "routes/standings.js:95: never cache an API-Football body whose `errors` is non-empty or whose `response` is empty. Return the last good row instead. This also covers ttl=0 fetches made while the provider is rate-limiting.",
+    "routes/transfers.js:56 returns err.message (the PostgREST parser error) to anonymous callers in `details`."
+  ],
+  "uncovered": []
+}

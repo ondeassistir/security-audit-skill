@@ -1,0 +1,39 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+== A1 anonymous register-fcm-token naming victim user_id [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 401 {"error":"Unauthorized","message":"Authentication token required"}
+db []
+== A2 anonymous heartbeat naming victim user_id + attacker token [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 401 {"error":"Unauthorized","message":"Authentication token required"}
+db []
+== A3 signed-in attacker register naming victim (token-bound path) [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 403 {"error":"Forbidden","message":"user_id does not match the signed-in user"}
+db []
+Registered token for user 22222222-2222-2222-2222-222222222222
+== A4 signed-in attacker register with victim fcm_token, no user_id [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 201 {"message":"Token registered successfully"}
+db [{"kind":"supabase","table":"user_fcm_tokens","chain":[{"m":"upsert","args":[{"user_id":"22222222-2222-2222-2222-222222222222","fcm_token":"victim-known-token-dummy","device_type":"android","created_at":"2026-12-07T00:04:05.785Z"},{"onConflict":"fcm_token"}]}]}]
+== A5 anonymous heartbeat no user_id (signed-out allowance) [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 200 {"ok":true}
+db [{"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":null,"p_platform":null,"p_app_version":null,"p_fcm_token":"some-token-dummy"}]}]}]
+== A6 lowercase bearer scheme naming victim [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 401 {"error":"Unauthorized","message":"Authentication token required"}
+db []
+== B1 team subscriptions GET for victim with attacker token [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 403 {"error":"user_id does not match the signed-in user"}
+db []
+== B2 team subscribe POST naming victim with attacker token [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 403 {"error":"user_id does not match the signed-in user"}
+db []
+== B3 team unsubscribe DELETE without user_id (own) [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 200 {"message":"Subscription removed successfully"}
+db [{"kind":"supabase","table":"user_followed_teams","chain":[{"m":"delete","args":[]},{"m":"eq","args":["user_id","22222222-2222-2222-2222-222222222222"]},{"m":"eq","args":["team_id","127"]}]}]
+== B4 team subscriptions GET without token [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 401 {"error":"Unauthorized","message":"Authentication token required"}
+db []
+Unregistered token: victim-known-token-d...
+== C1 anonymous unregister-token [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 200 {"message":"Token unregistered"}
+db [{"kind":"supabase","table":"user_fcm_tokens","chain":[{"m":"delete","args":[]},{"m":"eq","args":["fcm_token","victim-known-token-dummy"]}]}]

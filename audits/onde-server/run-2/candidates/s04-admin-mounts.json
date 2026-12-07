@@ -1,0 +1,110 @@
+[
+  {
+    "proposed_verdict": "confirmed",
+    "fingerprint": "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+    "title": "Anonymous GET /standings?ttl=0 does the same forced refresh that was restricted to admins at /admin/standings/refresh",
+    "description": "Run-1 remediation put the standings refresh (POST /admin/standings/refresh) behind requireBasicAuth because it spends API-Football quota and overwrites the shared standings_cache row. The public GET /standings route still honours ttl=0. That flag calls the same getCachedStandings(league, season, forceFresh=true). Every anonymous request then skips the memory and Supabase caches, makes a paid API-Football call with the server key and upserts the shared standings_cache row. The sibling /fixtures-rounds route removed ttl=0 for the same reason, but /standings was not changed (routes/standings.js has no diff between e794c3a and aeab46f).",
+    "root_cause": "The forceFresh flag of getCachedStandings comes from the anonymous query parameter ttl === '0' (routes/standings.js:137). So the admin-only operation in adminRouter.post('/refresh') has a public twin that checks no permission at all.",
+    "intended_behavior": "Only admins can force an API-Football refresh and overwrite of standings_cache. Public GET /standings should always serve from cache (memory, then Supabase within CACHE_TTL_MS) and fetch upstream only on a cache miss, as /fixtures-rounds now does.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 154,
+        "scope": "app.use('/standings', standingsRouter)",
+        "description": "The public standings router is mounted with no auth middleware. The admin twin at line 155 is behind requireBasicAuth."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 137,
+        "scope": "publicRouter.get('/')",
+        "description": "forceFresh = ttl === '0', taken from the anonymous query string."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 105,
+        "scope": "getCachedStandings",
+        "description": "With forceFresh true, both the memory-cache and the Supabase-cache checks (lines 105 and 110) are skipped."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 94,
+        "scope": "fetchStandingsFromAPI",
+        "description": "A paid API-Football request is made with the server's x-apisports-key."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/standings.js",
+        "line": 121,
+        "scope": "getCachedStandings",
+        "description": "The service-role upsert overwrites the shared standings_cache row for that league/season, the same effect as the admin refresh at line 189."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/standings.js",
+        "line": 189,
+        "description": "The admin refresh calls getCachedStandings(league, season, true), the same call the public route reaches with ttl=0."
+      },
+      {
+        "file": "server.js",
+        "line": 155,
+        "description": "Only the admin twin received requireBasicAuth in the run-1 fix."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 79,
+        "description": "The sibling route documents that ttl=0 was removed because anyone could spend the API-Football quota with it. Standings was left unchanged."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "None: any internet caller."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "API_FOOTBALL_KEY is configured (it is required for standings to work at all). No rate limiter is attached to /standings in server.js or routes/standings.js."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Anonymous internet client with no credentials.",
+      "payloads": [
+        "GET /standings?league=71&season=2024&ttl=0 (sent twice)"
+      ],
+      "instructions": [
+        "In the parent sandbox with stubs, import server.js and dispatch GET /standings?league=71&season=2024 once to warm the cache.",
+        "Dispatch GET /standings?league=71&season=2024&ttl=0 twice with no Authorization header and record globalThis.__calls.",
+        "For comparison, dispatch POST /admin/standings/refresh anonymously."
+      ],
+      "observed_result": "Admin refresh returned 401 with zero calls. Each anonymous ttl=0 request returned 200 and, despite the warm cache, recorded one fetch to https://v3.football.api-sports.io/standings?league=71&season=2024 and one standings_cache upsert (check-1)."
+    },
+    "remediation": {
+      "strategy": "Stop honouring ttl=0 on the public route, matching /fixtures-rounds. Leave forced refresh to the admin-gated /admin/standings/refresh. As a regression test, check that anonymous GET /standings?...&ttl=0 with a warm cache makes no fetch and no upsert.",
+      "code_changes": [
+        {
+          "file_name": "routes/standings.js",
+          "fixed_code": "publicRouter.get('/', async (req, res) => {\n  const { league, season, team } = req.query;\n  if (!league || !season) return res.status(400).json({ error: 'league and season required' });\n  if (!/^\\d{1,6}$/.test(String(league)) || !/^\\d{4}$/.test(String(season))) {\n    return res.status(400).json({ error: 'league and season must be numbers' });\n  }\n  try {\n    const payload = await getCachedStandings(Number(league), Number(season)); // never forceFresh from a public request\n    // ...unchanged...\n"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "A single unauthenticated GET with a documented query flag, with no rate limit and no cache in the way."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Each request spends one paid API-Football call with the server key and rewrites a shared cache row. This is the operation the owner deliberately restricted to admins. No exhaustion of the quota was observed."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The full source trace is in one file and the local dispatch showed a forced fetch and upsert on every anonymous ttl=0 request."
+    }
+  }
+]

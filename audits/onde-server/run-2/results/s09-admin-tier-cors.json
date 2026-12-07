@@ -1,0 +1,289 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fnotifications-v2.js%23router%3B%20routes%2Fnotifications.js%23admin%20routes%3B%20routes%2Fops.js%23router%3B%20routes%2Fpage-content.js%23POST%20routes%3B%20routes%2Ffcm.js%23send%20routes::middleware%2Fauth.js%23requireBasicAuth%3B%20middleware%2Fauth.js%23requireAdminOrApiKey%3B%20middleware%2Fops-admin.js%23requireOpsAdmin::middleware%2Badmin%20routes::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "routes/notifications-v2.js",
+        "routes/notifications.js",
+        "routes/ops.js",
+        "routes/page-content.js",
+        "routes/fcm.js",
+        "routes/campaign.js",
+        "routes/images.js",
+        "services/ops/coolify.js",
+        "services/own-auth.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s09-admin-tier-cors",
+          "reviewed_paths": [
+            "server.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js",
+            "routes/notifications-v2.js",
+            "routes/notifications.js",
+            "routes/ops.js",
+            "routes/page-content.js",
+            "routes/fcm.js",
+            "routes/campaign.js",
+            "routes/images.js",
+            "services/ops/coolify.js",
+            "services/own-auth.js"
+          ],
+          "invariant": "Every admin and cost route has a mount or route gate. The gate needs a per-person admin identity (a valid HS256 token plus an admin_users row) or a scoped service key. No weaker parallel path may exist.",
+          "method": "source",
+          "result": "Every route is gated. notifications-v2 uses router.use(requireBasicAuth) at line 58. The notifications.js admin routes (rules, logs, stats, test, campaign, send) each use requireBasicAuth. /image and /admin/standings are gated at the server.js mount. /ops uses requireOpsAdmin only, so Basic is refused there. /send-event, /send-bulk, /send-to-all and /api/notifications/campaign use requireAdminOrApiKey: the service key is compared in constant time, and any other Bearer goes to requireOpsAdmin. The page-content POSTs use requireApiSecret, which fails closed when API_SECRET is unset because the token must be non-empty. Ops :app and :task must be uuids listed in the overview before a Coolify call is made. requireOpsAdmin checks claims.sub against admin_users after verifyAccessToken, which enforces HS256, aud and role=authenticated. One gap remains: requireBasicAuth (auth.js:120, hasValidBasicAuth at auth.js:139) still accepts one shared HTTP_USER/HTTP_PASS pair whenever both are set. That pair gives full admin (user email and FCM-token export, push to everyone) with no admin_users binding. The run-1 root cause is now conditional on the environment, not fixed in source.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s09-admin-tier-cors",
+          "reviewed_paths": [
+            "server.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js",
+            "routes/notifications-v2.js",
+            "routes/fcm.js",
+            "routes/page-content.js"
+          ],
+          "invariant": "A Bearer token without admin rights, a missing credential or a wrong Basic credential is refused on admin routes. Basic works only when HTTP_USER and HTTP_PASS are both set.",
+          "method": "local",
+          "result": "With HTTP_USER/HTTP_PASS unset, Basic, no auth and the service key on a Basic-only route all returned 401. A non-admin Bearer returned 403 on both /notifications/v2/users and /send-to-all. An admin Bearer returned 200. With dummy HTTP_USER/HTTP_PASS set, Basic returned 200 on /notifications/v2/users and /notifications/v2/users/u1 and the dummy email came back. A wrong password returned 401, and Basic on /ops/overview returned 401. The 401 carries 'WWW-Authenticate: Bearer, Basic realm=\"Restricted\"'.",
+          "artifact": "agents/s09-admin-tier-cors/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Cryptography%20and%20secrets",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "services/own-auth.js",
+        "reel-encoder/server.js",
+        "services/firebase.js",
+        "services/ops/coolify.js",
+        "routes/fcm.js",
+        "services/push.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s09-admin-tier-cors",
+          "reviewed_paths": [
+            "middleware/auth.js",
+            "middleware/ops-admin.js",
+            "services/own-auth.js",
+            "reel-encoder/server.js",
+            "services/firebase.js",
+            "services/ops/coolify.js",
+            "routes/fcm.js",
+            "services/push.js"
+          ],
+          "invariant": "Security tokens use a CSPRNG. Secret comparisons do not give a practical oracle. Secrets are not logged or returned. Crypto failures fail closed.",
+          "method": "source",
+          "result": "Refresh tokens, JWT jti and one-time codes come from crypto.randomBytes (own-auth.js:51, 268, 538). The only Math.random is a music-track pick (reel-compose.js:128). Access tokens are verified as HS256-only with aud=authenticated and role=authenticated (own-auth.js:359-364), and errors are mapped to 401. OAuth state uses a separate HMAC-derived key and its own audience (own-auth.js:282-284), and the Facebook appsecret_proof uses HMAC. Admin Basic and the service key use sha256 plus timingSafeEqual (auth.js:129-140, 208). The Firebase key diagnostic logs only its length and shape (firebase.js:115-126). The Coolify token goes only in an outbound header, and its errors return Coolify's message, not the token. FCM token logs are truncated to 20 characters. No hardcoded production secrets were found in the in-scope server code. Remaining non-constant comparisons are hardening only: requireApiSecret uses !== (auth.js:61), the unused requireApiKey uses !== (auth.js:41), and the reel-encoder uses === (reel-encoder/server.js:230).",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "server.js%23cors%28corsOptions%29::server.js%23corsOptions.origin::server.js::CLIENT-SIDE.md%23Credentialed%20CORS%20trust",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "routes/notifications-v2.js",
+        "routes/own-auth.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s09-admin-tier-cors",
+          "reviewed_paths": [
+            "server.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js",
+            "routes/notifications-v2.js",
+            "routes/own-auth.js"
+          ],
+          "invariant": "Credentialed CORS is granted only to first-party origins, or no ambient credential exists that a third-party origin could use.",
+          "method": "source",
+          "result": "server.js:61-91 reflects any origin that matches ^https://([\\w-]+\\.)*lovable\\.app$ or ^https://([\\w-]+\\.)*lovableproject\\.com$, and sets credentials:true. These are shared third-party hosting domains. The patterns are anchored, so suffix tricks fail. A grep found no cookie anywhere in the in-scope server (no Set-Cookie, no cookie auth), so Bearer tokens are not ambient. The only possible ambient credential is HTTP Basic cached by a browser. The server invites the browser to cache it by sending a Basic challenge on every 401 from requireBasicAuth (auth.js:124), and that credential is accepted only when HTTP_USER/HTTP_PASS are set. *.onde-admin.pages.dev is limited to the owner's own Pages project. The localhost origins are hardening only.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s09-admin-tier-cors",
+          "reviewed_paths": [
+            "server.js"
+          ],
+          "invariant": "Run the CORS origin callback as written in source, because the cors stand-in is a no-op.",
+          "method": "local",
+          "result": "The callback, taken verbatim from server.js, ALLOWED https://attacker-demo.lovable.app, https://x.y.lovableproject.com, https://evil.onde-admin.pages.dev and http://localhost:3000. It BLOCKED https://onde-admin.pages.dev.evil.test, https://lovable.app.evil.test, https://evil.example and null. The same check showed that Basic (with dummy env) reads /notifications/v2/users, and that a 401 carries a Basic challenge.",
+          "artifact": "agents/s09-admin-tier-cors/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [
+        "server.js:cors:lovable-wildcard-credentialed-with-cached-basic"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+      "title": "Shared HTTP Basic admin credential still grants full admin authority whenever HTTP_USER/HTTP_PASS are set",
+      "description": "requireBasicAuth now sends Bearer tokens to requireOpsAdmin, which binds them to a person in admin_users. It still accepts one shared HTTP_USER/HTTP_PASS Basic pair whenever both variables are set. That pair is not tied to admin_users and passes every requireBasicAuth and requireAdminOrApiKey route. These include /notifications/v2/users and /users/:id (user emails, FCM tokens, follows, activity), campaign and journey sends, /send-to-all, /image, /admin/tools, /cloudflare and /admin/standings. The owner's comment (auth.js:104-111) says the pair used to ship in the admin's public JavaScript bundle. The owner reports it was removed from both servers, which this audit has not observed. If it is still set on either deployment, including the older Render port, anyone holding a leaked bundle has full admin authority.",
+      "claimed_root_cause": "hasValidBasicAuth (middleware/auth.js:135-141) accepts a static shared credential from the environment as admin authority. The only thing that turns it off is the deployment leaving HTTP_USER or HTTP_PASS unset, and the credential is reported to have been exposed in a public client bundle.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/notifications-v2.js",
+          "line": 58,
+          "scope": "router.use(requireBasicAuth)",
+          "description": "Every /notifications/v2/* route, including user export and campaign send, is gated only by requireBasicAuth."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 120,
+          "scope": "requireBasicAuth",
+          "description": "A non-Bearer 'Basic' header that passes hasValidBasicAuth calls next() with no admin_users lookup."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 139,
+          "scope": "hasValidBasicAuth",
+          "description": "Accepted whenever both HTTP_USER and HTTP_PASS are set. The credential is a single shared pair from the environment."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 212,
+          "scope": "requireAdminOrApiKey",
+          "description": "The push send routes fall through to requireBasicAuth, so Basic also reaches /send-to-all (routes/fcm.js:317)."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/notifications-v2.js",
+          "line": 324,
+          "scope": "GET /users",
+          "description": "Returns user emails, device counts, platforms and team follows. /users/:id (line 356) returns raw FCM tokens."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "middleware/auth.js",
+          "line": 104,
+          "description": "The owner's comment says the HTTP_USER/HTTP_PASS pair shipped inside the admin's public JavaScript bundle, and that Basic stays enabled until both are unset."
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 139,
+          "description": "The gate depends only on the environment. Source has no feature flag or expiry that disables Basic."
+        },
+        {
+          "file": "routes/fcm.js",
+          "line": 317,
+          "description": "/send-to-all accepts requireAdminOrApiKey, which falls back to Basic."
+        },
+        {
+          "file": "routes/notifications-v2.js",
+          "line": 356,
+          "description": "/users/:id returns each device's fcm_token."
+        }
+      ],
+      "blockers": [
+        "Whether HTTP_USER and HTTP_PASS are both still set on the Coolify and Render deployments is a deployment fact. The owner reports they were removed, but this audit has not observed that.",
+        "Whether the leaked or current admin bundle values match the deployed HTTP_USER/HTTP_PASS (that is, whether the credential was rotated) is not visible in source. The deployed admin bundle is not in this repository."
+      ],
+      "validation_plan": {
+        "local": "Run agents/s09-admin-tier-cors/artifacts/out/check-1.txt again. It shows Basic is refused with HTTP_USER/HTTP_PASS unset and returns 200 with user rows on /notifications/v2/users with dummy values set. A source fix is to remove the Basic branch from requireBasicAuth, then add a regression test that Basic returns 401 even with both variables set.",
+        "deployment": "The owner checks the environment variable lists in the Coolify and Render dashboards, without printing the values, to confirm that HTTP_USER and HTTP_PASS are absent on every running onde-server instance, including the Render c9de73e port. If either is present, rotate it and check that the current admin build sends only Bearer tokens."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
+      "title": "Credentialed CORS trusts every *.lovable.app / *.lovableproject.com site, so a browser-cached admin Basic credential could be used cross-origin",
+      "description": "The CORS origin callback reflects any https://*.lovable.app or https://*.lovableproject.com origin and sets Access-Control-Allow-Credentials: true. These are shared hosting domains where anyone can publish a site. The server uses no cookies, so Bearer tokens are not exposed. However, requireBasicAuth sends a Basic challenge on every 401, so an admin whose browser cached the Basic credential would send it on a credentialed cross-origin request. Under that condition, a page an attacker publishes on lovable.app could issue simple fetch(..., {credentials:'include'}) GETs to /notifications/v2/users or /users/:id and read user emails and FCM tokens. It could also POST JSON after a successful preflight to trigger sends. This depends on Basic being enabled (see the shared-credential candidate) and on an admin having typed it into the browser prompt.",
+      "claimed_root_cause": "server.js:80-81 allows credentialed CORS for third-party wildcard hosting domains. Meanwhile middleware/auth.js:124 advertises and accepts HTTP Basic, which browsers cache and attach automatically to credentialed cross-origin requests.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 80,
+          "scope": "cors origin callback allowedPatterns",
+          "description": "Any https://<anything>.lovable.app or .lovableproject.com origin matches."
+        },
+        {
+          "kind": "propagation",
+          "file": "server.js",
+          "line": 90,
+          "scope": "cors options",
+          "description": "credentials: true, so the reflected origin also receives Access-Control-Allow-Credentials: true."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 124,
+          "scope": "requireBasicAuth 401",
+          "description": "Sends 'WWW-Authenticate: Bearer, Basic realm=\"Restricted\"', which invites the browser to prompt for and cache Basic credentials for this origin."
+        },
+        {
+          "kind": "propagation",
+          "file": "middleware/auth.js",
+          "line": 120,
+          "scope": "requireBasicAuth",
+          "description": "Accepts the browser-attached Basic header when HTTP_USER/HTTP_PASS are set."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/notifications-v2.js",
+          "line": 324,
+          "scope": "GET /users",
+          "description": "Readable cross-origin response with user emails, and FCM tokens on /users/:id."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "server.js",
+          "line": 81,
+          "description": "lovableproject.com wildcard with credentials. The local check confirmed https://attacker-demo.lovable.app and https://x.y.lovableproject.com are ALLOWED."
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 139,
+          "description": "The Basic credential is accepted only when both env vars are set, so the browser-cache route exists only in that state."
+        }
+      ],
+      "blockers": [
+        "Whether HTTP_USER/HTTP_PASS are set on any deployment (the owner reports they were removed; this audit has not observed that).",
+        "Whether any admin ever entered the Basic credential in the browser prompt so that it is cached for the API origin, rather than only sending it from admin JavaScript. This is a deployed usage fact.",
+        "Whether third parties can publish arbitrary pages under *.lovable.app / *.lovableproject.com is a third-party platform fact, and the target browser's handling of cached HTTP auth on credentialed cross-origin fetch has not been tested locally because no browser is available in the sandbox."
+      ],
+      "validation_plan": {
+        "local": "In a local browser test with a dummy server running this CORS callback and dummy HTTP_USER/HTTP_PASS: first enter the credentials in the browser prompt. Then, from a page served as a test origin matching the lovable pattern (mapped locally), run fetch('/notifications/v2/users',{credentials:'include'}) and check whether the response is readable. As a fix, remove the lovable wildcards (or set credentials:false for them) and remove the Basic branch and challenge.",
+        "deployment": "The owner confirms that HTTP_USER/HTTP_PASS are unset on all instances. If they are set, the owner also confirms whether admins ever authenticated through the browser's Basic prompt, and whether any lovable-hosted admin preview actually needs credentialed access."
+      }
+    }
+  ],
+  "hardening": [
+    "middleware/ops-admin.js:22-40 caches a verified token for 5 minutes and ignores the token's exp and later removal from admin_users. A revoked admin, or a token that has just expired, keeps access for up to 5 minutes. Cap the cache entry at min(exp, now+TTL) and clear it when admin_users changes.",
+    "middleware/auth.js:61 (requireApiSecret) and reel-encoder/server.js:230 compare secrets with !== or ===. Use the existing safeEqual helper. The unused requireApiKey (auth.js:22-49, imported but not used in routes/notifications.js:23) also uses !==; remove it.",
+    "server.js:66-69 allows http://localhost origins with credentials in production. Restrict them to non-production builds.",
+    "server.js:87: a blocked CORS origin calls the callback with an Error, so the request reaches the Express error handler as a 500, not a clean CORS refusal.",
+    "Once Basic is retired, drop 'Basic realm' from the WWW-Authenticate challenge (middleware/auth.js:124) so browsers stop prompting for and caching admin credentials."
+  ],
+  "uncovered": []
+}

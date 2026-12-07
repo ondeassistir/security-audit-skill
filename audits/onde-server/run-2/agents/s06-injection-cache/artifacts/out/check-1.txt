@@ -1,0 +1,12 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+1 victim  GET /standings?league=39&season=2024          -> 200 {"get":"standings","errors":[],"results":1,"response":[{"league":{"id":39,"season":2024,"standings":[[{"rank":1,"team":{"id":40,"name":"Dummy FC"},"team_info":null}]]}}]}
+2 anon    GET /standings?league=39&season=02024&ttl=0   -> 200 {"get":"standings","errors":{"season":"The Season field must contain 4 characters."},"results":0,"response":[]}
+  fetch URLs: ["https://v3.football.api-sports.io/standings?league=39&season=2024","https://v3.football.api-sports.io/standings?league=39&season=02024"]
+  upserts   : [{"league_id":"39","season":"2024","results":1,"errors":[]},{"league_id":"39","season":"02024","results":0,"errors":{"season":"The Season field must contain 4 characters."}}]
+  SIM-PG row (39,2024) now: {"get":"standings","errors":{"season":"The Season field must contain 4 characters."},"results":0,"response":[]}
+3 victim same instance (memory hit) -> 200 {"get":"standings","errors":[],"results":1,"response":[{"league":{"id":39,"season":2024,"standings":[[{"rank":1,"team":{"id":40,"name":"Dummy FC"},"team_info":null}]]}}]}
+4 victim other instance GET /standings?league=39&season=2024 -> 200 {"get":"standings","errors":{"season":"The Season field must contain 4 characters."},"results":0,"response":[]}
+  new upstream fetches on step 4: 0

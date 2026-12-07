@@ -1,0 +1,20 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+POST /api/social/generate-caption (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/generate-summary (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/generate-reel (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/generate-reel-multi (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/summary-preview (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/graph/me/feed (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+GET /api/social/summary?key=x (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+GET /api/social/reels (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+GET /api/social/reel-voices (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+GET /api/social/Summary (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+GET /api/social/template-backgrounds/../summary (none) -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/generate-caption Basic YTpi -> 401 {"error":"Sign in to the admin panel to use this."} nonAuthCalls=0
+POST /api/social/generate-caption Bearer garba -> 401 {"error":"Your session expired. Sign in again."} nonAuthCalls=0
+POST /api/social/generate-caption Bearer eyJhb -> 403 {"error":"Only admins can use the operations dashboard."} nonAuthCalls=0
+GET /api/social/reels Bearer eyJhb -> 403 {"error":"Only admins can use the operations dashboard."} nonAuthCalls=0
+admin POST generate-caption -> 400 {"error":"api_football_id is required"}

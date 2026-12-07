@@ -1,0 +1,324 @@
+{
+  "units": [
+    {
+      "coverage_id": "workers%2Fnotification-engine.js%3B%20workers%2Fcampaign-scheduler.js%3B%20workers%2Flive-sync.js%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fpage-content.js::services%2Fcampaigns.js%20validation%3B%20services%2Fpush.js%20audience%20resolution::workers%2Bpage-content::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "workers/campaign-scheduler.js",
+        "services/campaigns.js",
+        "services/push.js",
+        "services/audience.js",
+        "routes/notifications-v2.js",
+        "server.js",
+        "services/own-auth.js",
+        "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+        "docs/notifications.md",
+        "routes/page-content.js",
+        "workers/notification-engine.js",
+        "workers/live-sync.js",
+        "workers/sport-notifications.js",
+        "services/sport-alerts.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "workers/campaign-scheduler.js",
+            "services/campaigns.js",
+            "services/push.js",
+            "services/audience.js"
+          ],
+          "invariant": "A stored notifications_campaigns or notification_journeys row must pass validateContent (title <= 120, https image, link scheme, safe data keys) and come from an authorised writer before the scheduler sends it to its audience with the server's FCM identity.",
+          "method": "local",
+          "result": "Sandboxed harness at aeab46f. validateContent rejects the dummy content (200-char title, http image, data key 'bad key!'). schedulerTick still claimed the same row through notif_claim_due_campaigns (server_scope null, audience all), and executeCampaign sent it through sendEachForMulticast to both dummy tokens with a 200-char title, url 'javascript:void(0)' and the bad data key, then patched the row 'sent'. runJourney sent unvalidated journey content in the same way. A legacy old-panel-shaped row (target_type 'all', no audience, no server_scope, arbitrary created_by, 150-char title, intent:// link) resolved to {mode:'all'}, went to all dummy tokens, and was marked 'sent'.",
+          "artifact": "agents/s10-workers-migration/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "services/campaigns.js",
+            "workers/campaign-scheduler.js",
+            "routes/notifications-v2.js",
+            "server.js"
+          ],
+          "invariant": "Revalidation of the run-1 record: did commits e794c3a..aeab46f add consumer-side validation, an authorship check or a server-side restriction on who can write the campaign/journey tables?",
+          "method": "source",
+          "result": "git diff e794c3a aeab46f is empty for services/campaigns.js, services/push.js, services/audience.js, workers/*, routes/notifications-v2.js and routes/page-content.js. validateContent still runs only in buildCampaignRow (services/campaigns.js:104) and validateJourney (382), which only the requireBasicAuth admin router calls (routes/notifications-v2.js:58, 492, 508, 654, 662). executeCampaign (services/campaigns.js:245-313) and runJourney (456-498) still trust the stored row. server.js:199-202 still starts the scheduler regardless of DISABLE_WORKERS, so the Coolify deployment is in scope. The repository has no new SQL for these tables. Root cause unchanged.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "services/own-auth.js",
+            "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+            "docs/notifications.md"
+          ],
+          "invariant": "Which lower-trust principals hold a PostgREST role that the bundled table policies would let write notifications_campaigns.",
+          "method": "source",
+          "result": "signAccessToken (services/own-auth.js:327-331) signs every app user's access token with the project SUPABASE_JWT_SECRET, with aud/role 'authenticated' ('so RLS and PostgREST treat it as theirs'). The bundled admin migration (create_notifications_campaigns.sql:43-53) allows INSERT and UPDATE for auth.role() = 'authenticated'. docs/notifications.md:6 says anon reach was removed by a migration that is not in this repository. Whether the authenticated write policies still exist is a deployment fact.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "routes/page-content.js"
+          ],
+          "invariant": "Model context for stored public page content must not be writable by a lower-trust principal, and generation must be gated.",
+          "method": "source",
+          "result": "POST /generate-page-content, /pre-generate-daily and /trigger-build require requireApiSecret (routes/page-content.js:450, 479, 535). Prompt context comes only from matches, channels_index, teams_map_full and leagues (lines 89-180). None of these is a wiki-migrated table, and no in-repo route lets an anonymous or app-user principal write them. The public GET routes (338-444) return stored JSON and render no HTML in this repository. No cross-principal boundary failure.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "workers/notification-engine.js",
+            "workers/live-sync.js",
+            "workers/sport-notifications.js",
+            "services/sport-alerts.js"
+          ],
+          "invariant": "Live and sport push text and audience must derive from provider/pipeline data and owner-bound subscriptions, not from attacker-writable or migrated tables.",
+          "method": "source",
+          "result": "Unchanged since run 1. Workers read matches, automation_rules, channels_index, teams_map_full, standings, match_lineups, nba/nfl/volleybr tables, user_* subscription tables and user_fcm_tokens. None of the wiki-migrated tables (match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos) is read by these workers. youtube-worker is not started (server.js:194). sport-alerts keeps claim-before-send dedupe and opt-out filtering. No new boundary failure.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "sql%2Fwiki-migration%2F03_copy_tables.sh%23pg_restore%20--no-owner%20--no-privileges::main%20project%20PostgREST%20anon%2Fauthenticated%20roles%20versus%20migrated%20public%20tables::sql%2Fwiki-migration::DATA-ISOLATION-AND-LIFECYCLE.md%23Migration%20default%20and%20ownership%20confusion",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "sql/wiki-migration/03_copy_tables.sh",
+        "sql/wiki-migration/README.md",
+        "sql/wiki-migration/04_verify.sql",
+        "sql/wiki-migration/05_cleanup.sql",
+        "sql/fixtures-single-table/README.md",
+        "db.js",
+        "server.js",
+        "routes/transfers.js",
+        "routes/teams.js",
+        "services/youtube.js",
+        "services/own-auth.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "sql/wiki-migration/03_copy_tables.sh",
+            "sql/wiki-migration/README.md",
+            "sql/wiki-migration/04_verify.sql",
+            "sql/wiki-migration/05_cleanup.sql"
+          ],
+          "invariant": "Copying Wiki tables into main public must leave anon/authenticated PostgREST roles unable to write them (RLS on with no permissive write policy, or privileges revoked), and the verification step must detect a different end state.",
+          "method": "source",
+          "result": "Unchanged since run 1 (empty git diff for sql/wiki-migration). pg_dump and pg_restore both use --no-owner --no-privileges (03_copy_tables.sh:66-67), so restored tables take main's default ACL for the restoring role. The passes run pre-data, then data, then post-data across all batches (line 55), so RLS and policies arrive last and only where Wiki had them. Nothing in the migration issues REVOKE, GRANT or ENABLE ROW LEVEL SECURITY. 04_verify.sql:47-55 checks only existence and content. 05_cleanup.sql:2-18 drops only the FDW and helper schemas. README.md:72 claims RLS is copied but does not mention that privileges are reset.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s10-workers-migration",
+          "reviewed_paths": [
+            "db.js",
+            "server.js",
+            "routes/transfers.js",
+            "routes/teams.js",
+            "services/youtube.js",
+            "sql/fixtures-single-table/README.md",
+            "services/own-auth.js"
+          ],
+          "invariant": "Does any server layer re-check migrated rows before serving them publicly, and who holds main-project anon/authenticated credentials?",
+          "method": "source",
+          "result": "db.js:2 says the Wiki tables now live in main and uses only the service-role client. Anonymous GET /match-details (server.js:122-131) spreads match_details.details and broadcasts.channels into the response. /transfers (routes/transfers.js:27), /teams (routes/teams.js:45, 225, 251) and services/youtube.js:498/520 serve rows as stored. The stated policy is writes by service_role only (sql/fixtures-single-table/README.md:20). The anon key ships in the apps, and own-auth issues role=authenticated tokens signed with the project secret (services/own-auth.js:327-331). No server-side integrity layer exists. The end state depends on main's default ACL and Wiki's per-table RLS flags, which are deployment facts.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+      "title": "Campaign scheduler sends any stored campaign or journey row to its audience without re-checking content or author (unchanged at aeab46f)",
+      "description": "workers/campaign-scheduler.js claims due notifications_campaigns rows through notif_claim_due_campaigns, scoped to this server's SERVER_LABEL or a NULL server_scope. It passes each row to executeCampaign, which sends the stored title, body, link, image and extra data with the server's Firebase credentials to the row's audience. A legacy row with target_type 'all' and no audience resolves to every registered device. runJourneys does the same for enabled notification_journeys rows. Content validation (validateContent) and authorship exist only on the Basic-Auth admin route (routes/notifications-v2.js -> buildCampaignRow/validateJourney). The scheduler starts regardless of DISABLE_WORKERS (server.js:199-202), so it also runs on the Coolify deployment. None of these files changed between e794c3a and aeab46f. A sandboxed check at aeab46f confirms that unvalidated scheduled, journey and legacy old-panel rows are all delivered and marked 'sent'. The repository ships the admin panel's original migration, which lets any auth.role()='authenticated' session INSERT and UPDATE notifications_campaigns. Every app user holds such a token: own-auth signs it with the project JWT secret, with role 'authenticated'. If that policy is still deployed, any signed-in app user could insert a due row and the server would push attacker-chosen text and links (javascript:, intent:) to every device. docs/notifications.md:6 claims the v2 migration (not in this repository) removed anon reach, but it does not say whether the authenticated write policies were dropped.",
+      "claimed_root_cause": "Push content and authorship are enforced only at one writer, the Basic-Auth admin route. The privileged consumer (schedulerTick -> runDueCampaigns -> executeCampaign; runJourneys -> runJourney) treats every row in notifications_campaigns or notification_journeys as validated and written by an admin. Any principal that can write those tables directly through PostgREST gets unvalidated content delivered to the whole audience under the server's FCM identity.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "workers/campaign-scheduler.js",
+          "line": 89,
+          "scope": "runDueCampaigns",
+          "description": "rpc notif_claim_due_campaigns claims due rows with server_scope SERVER_LABEL or NULL. Content and author are whatever the table holds."
+        },
+        {
+          "kind": "propagation",
+          "file": "workers/campaign-scheduler.js",
+          "line": 121,
+          "scope": "runDueCampaigns",
+          "description": "Each claimed row is passed to executeCampaign unchanged. The only check is lateness."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/campaigns.js",
+          "line": 266,
+          "scope": "executeCampaign",
+          "description": "campaignAudience normalises the stored audience, or maps legacy target_type 'all' to {mode:'all'}. campaignPushData (line 267) builds data from the stored title/body/link_url/image_url/data. validateContent is never called."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/push.js",
+          "line": 289,
+          "scope": "deliverToAudience",
+          "description": "Pages through every token of the audience (notif_audience_page or the user_fcm_tokens fallback)."
+        },
+        {
+          "kind": "sink",
+          "file": "services/push.js",
+          "line": 182,
+          "scope": "sendMessageToTokens",
+          "description": "admin.messaging().sendEachForMulticast sends the stored content to every device with the server's Firebase credentials."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "services/campaigns.js",
+          "line": 104,
+          "description": "validateContent runs only inside buildCampaignRow. Only the requireBasicAuth admin router calls it (routes/notifications-v2.js:58, 492, 508)."
+        },
+        {
+          "file": "services/campaigns.js",
+          "line": 245,
+          "description": "executeCampaign trusts the stored row. Apart from the kickoff/dead-match checks, it has no validateContent, created_by or server_scope check."
+        },
+        {
+          "file": "services/campaigns.js",
+          "line": 461,
+          "description": "runJourney builds journeyPushData from the stored journey row without validateJourney and delivers it at line 478. runJourneys selects every enabled journey row with NULL or matching server_scope (workers/campaign-scheduler.js:128-132)."
+        },
+        {
+          "file": "server.js",
+          "line": 202,
+          "description": "startCampaignScheduler() runs regardless of DISABLE_WORKERS, so the Coolify deployment (DISABLE_WORKERS=true) still runs it unless NOTIFICATION_SCHEDULER_ENABLED=false."
+        },
+        {
+          "file": "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "line": 43,
+          "description": "The bundled original policies let any auth.role() = 'authenticated' session INSERT (lines 43-47) and UPDATE (49-53) notifications_campaigns."
+        },
+        {
+          "file": "services/own-auth.js",
+          "line": 327,
+          "description": "signAccessToken issues every signed-in app user an HS256 token with aud/role 'authenticated' signed with SUPABASE_JWT_SECRET, which PostgREST accepts as the authenticated role."
+        },
+        {
+          "file": "services/campaigns.js",
+          "line": 51,
+          "description": "Even on the validated path, isUrlLike accepts any parseable scheme (javascript:, intent:), so the link is never limited to https or the app scheme."
+        }
+      ],
+      "blockers": [
+        "The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration allows 'authenticated' INSERT/UPDATE. Whether onde-futebol-admin's 20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, is only observable in the owner's database.",
+        "The body of notif_claim_due_campaigns (which statuses and scheduled_at condition it claims, and whether it claims NULL-scope or NULL-audience legacy rows) is not in this repository. Only the comment at workers/campaign-scheduler.js:11-13 documents it."
+      ],
+      "validation_plan": {
+        "local": "Done in the parent sandbox at aeab46f: agents/s10-workers-migration/artifacts/out/check-1.txt runs schedulerTick, runJourney and executeCampaign on rows that validateContent rejects, including a legacy old-panel row, and records FCM sends to all dummy tokens and status 'sent'. Regression after a fix: the same harness must show validation errors, the row marked failed, and zero FCM calls.",
+        "deployment": "Owner, read-only, in the Supabase SQL editor: (1) select tablename, policyname, roles, cmd, qual, with_check from pg_policies where tablename in ('notifications_campaigns','notification_journeys'); (2) select table_name, grantee, privilege_type from information_schema.role_table_grants where grantee in ('anon','authenticated') and table_name in ('notifications_campaigns','notification_journeys'); (3) select pg_get_functiondef('public.notif_claim_due_campaigns'::regproc). Confirmed if any policy plus grant lets anon or authenticated INSERT or UPDATE either table and the claim function picks up scheduled, due, NULL-scope rows. Disproved if only service_role can write both tables. Do not write rows in production."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+      "title": "Wiki-to-main table copy drops privileges and relies on Wiki's per-table RLS, which may leave migrated public tables writable with the main anon key (unchanged at aeab46f)",
+      "description": "03_copy_tables.sh copies every MIGRATE table into the main project's public schema with pg_dump/pg_restore --no-owner --no-privileges (lines 66-67). Wiki's GRANT/REVOKE entries are therefore dropped, and each table gets main's pg_default_acl for the restoring role. Passes run pre-data, then data, then post-data across all batches (line 55), and each batch commits on its own. RLS and policies reach main only for tables that had them in Wiki, and only at the end. The migration never enables RLS or revokes anon/authenticated privileges. 04_verify.sql checks only content and existence, and 05_cleanup.sql leaves migrated tables untouched. Under Supabase's usual default privileges, any migrated table that had RLS off in Wiki is writable through main's PostgREST by anyone holding the public anon key or an own-auth role=authenticated token. The service-role server serves those rows as trusted public data: GET /match-details (match_details, broadcasts), /transfers, /teams (team_statistics, teams_leagues_season), seasons in /fixtures and /leagues, and match_youtube_videos in services/youtube.js. That conflicts with the repo's stated policy of writes by service_role only. The source of sql/wiki-migration is unchanged since run 1. The end state depends on deployment facts that are not in the repository.",
+      "claimed_root_cause": "The migration resets privileges to main's defaults (--no-privileges) and carries RLS only where Wiki had it, without setting an explicit access state (ENABLE RLS plus REVOKE from anon/authenticated) or verifying one. Wiki tables were only ever reached with the Wiki service key, so RLS-off tables are plausible there and become anon-writable in main.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "sql/wiki-migration/03_copy_tables.sh",
+          "line": 55,
+          "scope": "three-pass loop (--apply)",
+          "description": "pre-data for all MIGRATE tables, then data, then post-data. Policies and RLS enablement come last and only where Wiki had them."
+        },
+        {
+          "kind": "propagation",
+          "file": "sql/wiki-migration/03_copy_tables.sh",
+          "line": 66,
+          "scope": "pg_dump",
+          "description": "--no-owner --no-privileges leaves Wiki ACL entries out of the archive."
+        },
+        {
+          "kind": "propagation",
+          "file": "sql/wiki-migration/03_copy_tables.sh",
+          "line": 67,
+          "scope": "pg_restore into MAIN_DB_URL",
+          "description": "Tables are created by the restoring role in main public and take main's default ACL (on Supabase usually ALL to anon and authenticated)."
+        },
+        {
+          "kind": "propagation",
+          "file": "sql/wiki-migration/04_verify.sql",
+          "line": 47,
+          "scope": "verify_report result",
+          "description": "PASS/FAIL is based on existence and content only. relrowsecurity, policies and ACLs are never checked."
+        },
+        {
+          "kind": "sink",
+          "file": "server.js",
+          "line": 122,
+          "scope": "GET /match-details",
+          "description": "The anonymous endpoint returns match_details.details and broadcasts.channels (line 123) as stored, through the service-role client, so tampered rows become public site/app content."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "sql/wiki-migration/03_copy_tables.sh",
+          "line": 67,
+          "description": "pg_restore --no-owner --no-privileges --single-transaction --exit-on-error. No REVOKE, GRANT or ENABLE ROW LEVEL SECURITY anywhere in sql/wiki-migration."
+        },
+        {
+          "file": "sql/wiki-migration/README.md",
+          "line": 72,
+          "description": "Claims the copy brings over 'schema, indexes, RLS, sequences, data'. Privileges are not preserved, and RLS comes over only where Wiki had it."
+        },
+        {
+          "file": "sql/wiki-migration/05_cleanup.sql",
+          "line": 2,
+          "description": "Cleanup 'Does not touch any migrated table'. It drops only the FDW link and helper schemas."
+        },
+        {
+          "file": "sql/fixtures-single-table/README.md",
+          "line": 20,
+          "description": "Stated intended policy for data tables: RLS on, anon/authenticated may read, writes are service_role only."
+        },
+        {
+          "file": "db.js",
+          "line": 2,
+          "description": "States the Wiki tables now live in the main project, so the migration path was applied."
+        },
+        {
+          "file": "services/own-auth.js",
+          "line": 327,
+          "description": "Every signed-in app user receives a role=authenticated token signed with the project JWT secret, in addition to the anon key shipped in the apps."
+        }
+      ],
+      "blockers": [
+        "Main project's pg_default_acl for the restoring role in schema public is a deployment fact. Supabase's usual default grants ALL on tables to anon, authenticated and service_role.",
+        "The relrowsecurity flag and policies of each Wiki table at dump time, and which of match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos and the fixtures_league_* tables were actually MIGRATE (vs MERGE/SKIP), are decided at run time and are not visible in source.",
+        "Any later dashboard fixes to RLS or grants on the migrated tables are not visible in the repository."
+      ],
+      "validation_plan": {
+        "deployment": "Owner, read-only, on the main project: select c.relname, c.relrowsecurity, has_table_privilege('anon', c.oid, 'INSERT') ins, has_table_privilege('anon', c.oid, 'UPDATE') upd, has_table_privilege('anon', c.oid, 'DELETE') del, has_table_privilege('authenticated', c.oid, 'INSERT') auth_ins from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','p') and (c.relname in ('match_details','broadcasts','transfers','team_statistics','teams_leagues_season','seasons','match_youtube_videos') or c.relname like 'fixtures\\_league\\_%'); then select * from pg_policies where schemaname='public' and tablename in that set; and select pg_get_userbyid(defaclrole), defaclacl from pg_default_acl where defaclnamespace='public'::regnamespace. Also check the Supabase Security Advisor 'RLS disabled in public' lint. Confirmed by any migrated table with relrowsecurity = false and an anon/authenticated write privilege, or with a permissive anon/authenticated write policy. No write test is needed."
+      }
+    }
+  ],
+  "hardening": [
+    "services/campaigns.js:51-58 isUrlLike accepts any URL scheme (javascript:, intent:, file:, data:) for link_url on the validated admin path. Restrict it to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and mark the row failed on error, so the consumer no longer depends on the writer.",
+    "routes/page-content.js:302-327 stores raw model output as public page_content (served by GET /page-content, /bulk, /recent) without output validation. Its inputs are provider/pipeline tables only and generation is gated by requireApiSecret, so this is an integrity hardening item, not a cross-principal finding.",
+    "sql/wiki-migration/03_copy_tables.sh:55 runs the data pass before any post-data pass, so under default anon grants even RLS-enabled Wiki tables were exposed without RLS during the copy. Any re-run should ENABLE RLS and REVOKE anon/authenticated right after each pre-data batch, and 04_verify.sql should add an access-state check."
+  ],
+  "uncovered": []
+}

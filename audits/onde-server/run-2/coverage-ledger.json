@@ -1,0 +1,2430 @@
+[
+  {
+    "coverage_id": "image-generator%2Fapp.py%23Flask%20app%3B%20reel-encoder%2Fserver.js%23http%20server::reel-encoder%2Fserver.js%23authorised%3B%20services%2Fimage-generator.js%23spawn%20env::image-generator%2Breel-encoder%2BDockerfile::CLOUD-AND-DEPLOYMENT.md%23Unexpected%20service%20or%20management-plane%20reachability",
+    "canonical_refs": {
+      "surface": "image-generator/app.py#Flask app; reel-encoder/server.js#http server",
+      "boundary": "reel-encoder/server.js#authorised; services/image-generator.js#spawn env",
+      "subsystem": "image-generator+reel-encoder+Dockerfile",
+      "attack_class": "CLOUD-AND-DEPLOYMENT.md#Unexpected service or management-plane reachability"
+    },
+    "surface": "image-generator Flask app and reel-encoder HTTP server",
+    "boundary": "network reachability, token fail-open, secret inheritance, container privileges",
+    "subsystem": "image-generator + reel-encoder + Dockerfile",
+    "attack_class": "Cloud and deployment",
+    "starting_paths": [
+      "image-generator/app.py",
+      "services/image-generator.js",
+      "reel-encoder/server.js",
+      "reel-encoder/Dockerfile",
+      "Dockerfile",
+      ".dockerignore",
+      "services/reel-compose.js",
+      "docs/coolify-deploy.md"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+      "CLOUD-AND-DEPLOYMENT.md#Unexpected service or management-plane reachability",
+      "CLOUD-AND-DEPLOYMENT.md#Secret exposure across workload boundaries",
+      "CLOUD-AND-DEPLOYMENT.md#Host or control-plane capability exposure",
+      "CLOUD-AND-DEPLOYMENT.md#Object and signed-URL policy confusion",
+      "CLOUD-AND-DEPLOYMENT.md#Universal moves",
+      "CLOUD-AND-DEPLOYMENT.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s03-sidecar-encoder",
+    "reviewed_paths": [
+      ".dockerignore",
+      "Dockerfile",
+      "docs/coolify-deploy.md",
+      "image-generator/app.py",
+      "image-generator/remote_config.py",
+      "image-generator/soccer_image_generator.py",
+      "reel-encoder/Dockerfile",
+      "reel-encoder/README.md",
+      "reel-encoder/server.js",
+      "reel-encoder/worker/index.js",
+      "routes/images.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s03-sidecar-encoder",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "The reel encoder /compose route must refuse callers that lack the shared X-Reel-Token, and a caller-supplied apiFootballId must not choose arbitrary R2 object keys",
+        "method": "local",
+        "result": "An in-process sandbox harness captured the http.createServer handler, used a fake ffmpeg in tmpfs and the S3 stand-in, and called the handler directly. With REEL_ENCODER_TOKEN unset: POST /reel-encoder/compose with no header and apiFootballId='../../feeds/dummy-target' returned 200. It issued PutObject Key='social-media/reels/../../feeds/dummy-target.mp4' and '.jpg'. POST /compose with apiFootballId='multi/day-2026-09-05' returned 200 and wrote 'social-media/reels/multi/day-2026-09-05.mp4', which is the namespace that combined reels use. GET /container-health returned 200. With REEL_ENCODER_TOKEN=dummy-token-123, a missing or wrong header returned 401.",
+        "artifact": "agents/s03-sidecar-encoder/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s03-sidecar-encoder",
+        "reviewed_paths": [
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel.js",
+          "reel-encoder/README.md"
+        ],
+        "invariant": "Run-1 revalidation: has the token fail-open in authorised() been fixed, and do sibling controls behave the same way?",
+        "method": "source",
+        "result": "git diff e794c3a..aeab46f shows no change to reel-encoder/, services/reel-compose.js, image-generator/, services/image-generator.js, Dockerfile, .dockerignore or docs/coolify-deploy.md. authorised() (server.js:229-231) still returns true when TOKEN is empty, and the startup path only warns (server.js:269). The retired Cloudflare Worker sibling (worker/index.js:70,88) fails closed when the token is unset, so the Coolify server is weaker than the control it replaced. services/reel.js:442 sends the header only when its own token is set. The README documents a public route, https://api.ondeassistir.tv/reel-encoder, and states that nothing else guards the URL.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s03-sidecar-encoder",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "services/image-generator.js",
+          "image-generator/soccer_image_generator.py",
+          "server.js",
+          "routes/images.js",
+          "Dockerfile",
+          "docs/coolify-deploy.md"
+        ],
+        "invariant": "The Python sidecar should be reachable only from Express over loopback, because its routes have no auth of their own and rely on Express gates such as requireBasicAuth on /image and the admin mounts on /api/social",
+        "method": "source",
+        "result": "app.py:386 binds host='0.0.0.0', but services/image-generator.js (header comment and line 22) assumes a private loopback port. The Flask routes /preview and /preview-summary have no authentication. They accept background_url, which is fetched with requests.get (soccer_image_generator.py:223) or opened as a local path (soccer_image_generator.py:237). The Dockerfile only EXPOSEs 3000, and the docs say not to map 5001. Whether another container on a shared Coolify or Render network can reach container:5001 is a deployment fact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s03-sidecar-encoder",
+        "reviewed_paths": [
+          "services/image-generator.js",
+          "image-generator/app.py",
+          "image-generator/remote_config.py",
+          "Dockerfile",
+          ".dockerignore",
+          "reel-encoder/Dockerfile"
+        ],
+        "invariant": "Inherited secrets and the build context must not expose credentials to a lower-trust reader",
+        "method": "source",
+        "result": "spawnFlask() gives the child the full process.env (services/image-generator.js:93), although the sidecar only reads SUPABASE_URL/SUPABASE_SERVICE_KEY and a few flags (remote_config.py:55-63). No sidecar route returns the environment, and errors return only str(e) from Pillow or requests, so I found no reader. .dockerignore excludes .env and .env.*, and git ls-files shows only .env.example files. Both images run as root, with no reachable operation that crosses into the host. These are hardening items only.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "reel-encoder/server.js:authorised:token-fail-open",
+      "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "reel-encoder/server.js:authorised:token-fail-open"
+    ],
+    "prior_agent": "h09-sidecar-encoder",
+    "bookkeeping": {
+      "hardening": [
+        "reel-encoder/server.js:164-184 checks `busy` before `await readBody(req)` and the formData parse but sets it only afterwards, so concurrent requests all pass the one-encode-at-a-time guard and each can buffer up to 64 MiB. Set busy, or count in-flight requests, before reading the body.",
+        "reel-encoder/server.js:230 compares X-Reel-Token with `===`. Use crypto.timingSafeEqual on equal-length buffers.",
+        "services/image-generator.js:93 passes the full process.env (Firebase, Anthropic, Cloudflare, R2, API keys) to the Python child, which only needs SUPABASE_URL, SUPABASE_SERVICE_KEY and a few flags. Pass an allowlisted environment instead.",
+        "Dockerfile and reel-encoder/Dockerfile run as root (no USER directive). No reachable operation crosses into host authority, so this is defence in depth only.",
+        "Dockerfile `COPY . .` ships sources/, scripts/, audits-adjacent docs and .env.example into the image. .dockerignore excludes .env and .env.*, and no tracked secret files were found."
+      ]
+    }
+  },
+  {
+    "coverage_id": "melhores-momentos::outside%20run%20scope::melhores-momentos::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "melhores-momentos",
+      "boundary": "outside run scope",
+      "subsystem": "melhores-momentos",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "melhores-momentos",
+    "boundary": "outside run scope",
+    "subsystem": "melhores-momentos",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "melhores-momentos"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_out_of_scope",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Separate Python tool; not started by server.js or the Dockerfile."
+    ],
+    "prior_fingerprints": [],
+    "prior_agent": null
+  },
+  {
+    "coverage_id": "routes%2Fadmin-tools.js%23router::server.js%23app.use%28%27%2Fadmin%2Ftools%27%2C%20requireBasicAuth%2C%20adminToolsRouter%29::routes%2Fadmin-tools.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/admin-tools.js#router",
+      "boundary": "server.js#app.use('/admin/tools', requireBasicAuth, adminToolsRouter)",
+      "subsystem": "routes/admin-tools.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/admin/tools/* (R2 feed-file writes, r2-check, API-Football proxy)",
+    "boundary": "requireBasicAuth mount (admin Bearer or env Basic); key allowlist and query-key checks",
+    "subsystem": "routes/admin-tools.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "routes/admin-tools.js",
+      "server.js",
+      "middleware/auth.js",
+      "middleware/ops-admin.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules",
+      "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+      "CLOUD-AND-DEPLOYMENT.md#Object and signed-URL policy confusion",
+      "CLOUD-AND-DEPLOYMENT.md#Universal moves",
+      "CLOUD-AND-DEPLOYMENT.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "new",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s04-admin-mounts",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/admin-tools.js",
+      "server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "server.js",
+          "routes/admin-tools.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js"
+        ],
+        "invariant": "Only an admin (Bearer token for a user in admin_users, or env Basic credentials while set) can write R2 feed files, check the bucket or use the API-Football proxy under /admin/tools.",
+        "method": "local",
+        "result": "server.js:178 mounts adminToolsRouter only behind requireBasicAuth, and no earlier '/' router defines /admin/tools paths. Anonymous PUT /admin/tools/r2/disney.xml, GET r2-check and GET api-football/fixtures returned 401 with no s3 or fetch calls (check-1). A non-admin user token got 403 (check-2). The env Basic fallback (middleware/auth.js:120,135-143) applies only while both HTTP_USER and HTTP_PASS are set. That control is owned by the peer middleware unit.",
+        "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "routes/admin-tools.js"
+        ],
+        "invariant": "Admin R2 writes are limited to the allowlisted feed-file keys, and the API-Football proxy is limited to the fixtures and teams endpoints with plain query values.",
+        "method": "local",
+        "result": "Non-allowlisted keys (other.xml) and endpoints (players, constructor) were refused. However, R2_FEED_FILES[key] at routes/admin-tools.js:52 is a plain-object lookup, so the inherited names constructor, toString, hasOwnProperty and __proto__ passed the check. As admin, each of these led to a PutObjectCommand with that object key (check-2). The effect is limited to admins writing a few fixed, meaningless keys in a bucket they can already write to, so it is recorded as hardening. Query values are set through URLSearchParams (properly encoded).",
+        "artifact": "agents/s04-admin-mounts/artifacts/out/check-2.txt"
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": null,
+    "bookkeeping": {
+      "hardening": [
+        "routes/admin-tools.js:52 uses the plain object R2_FEED_FILES for the allowlist lookup, so inherited names (constructor, toString, hasOwnProperty, __proto__) pass and an admin can PutObject those keys. Use Object.hasOwn(R2_FEED_FILES, key) or a Map (check-2).",
+        "routes/cloudflare.js:98 puts the page and per_page query values into the Cloudflare URL without encoding (admin-only). Parse them as bounded integers.",
+        "routes/cloudflare.js:181 rejects '/' in imageId, but Cloudflare image ids in folders contain '/' (lines 70-71, 130). Admins can no longer delete foldered images. This is a functional regression, not a security issue.",
+        "routes/standings.js:197-208: the admin purge passes raw league/season query values to the delete filters (admin-only). Validate them as numbers, as fixtures-rounds does for the public route."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Fcloudflare.js%23router::server.js%23app.use%28%27%2Fcloudflare%27%2C%20cloudflareRouter%29::routes%2Fcloudflare.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/cloudflare.js#router",
+      "boundary": "server.js#app.use('/cloudflare', cloudflareRouter)",
+      "subsystem": "routes/cloudflare.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/cloudflare/* and /admin/cloudflare/*",
+    "boundary": "duplicate router mount, one without Basic Auth; imageId into Cloudflare API path",
+    "subsystem": "routes/cloudflare.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "server.js",
+      "routes/cloudflare.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s04-admin-mounts",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/cloudflare.js",
+      "server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "server.js",
+          "routes/cloudflare.js"
+        ],
+        "invariant": "Every mount of cloudflareRouter (/cloudflare and /admin/cloudflare) requires admin authority. No earlier '/' mount shadows these paths. Revalidates run-1 server.js:app.use:/cloudflare:missing-requireBasicAuth.",
+        "method": "source",
+        "result": "server.js:164-165 now mount cloudflareRouter only behind requireBasicAuth. grep finds no other mount of cloudflareRouter. The routers mounted at '/' before line 164 (videosRouter, server.js:163) define only /match-videos/* routes. The run-1 root cause is closed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "server.js",
+          "routes/cloudflare.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js"
+        ],
+        "invariant": "Anonymous callers, callers with wrong Basic credentials, callers with an invalid Bearer token and non-admin signed-in users cannot reach the Cloudflare Images list, upload or delete routes.",
+        "method": "local",
+        "result": "With HTTP_USER/HTTP_PASS unset, these requests returned 401 and made no upstream fetch: anonymous GET /cloudflare/images, DELETE /cloudflare/images/abc, GET /CLOUDFLARE/images and GET /admin/cloudflare/images; Basic a:b; and Bearer not-a-jwt. A valid non-admin user token got 403 with no fetch (check-2).",
+        "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "routes/cloudflare.js"
+        ],
+        "invariant": "An imageId in DELETE /images/:imageId cannot reach a different Cloudflare API path through '/' or dot segments. Revalidates run-1 routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation.",
+        "method": "local",
+        "result": "routes/cloudflare.js:181 allows only [A-Za-z0-9._~-]{1,200} and rejects '.' and '..'. Line 187 applies encodeURIComponent. As admin, DELETE /cloudflare/images/a%2F..%2F..%2Fstream returned 400 with no fetch. DELETE abc went only to .../images/v1/abc (check-2). The traversal root cause is closed.",
+        "artifact": "agents/s04-admin-mounts/artifacts/out/check-2.txt"
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "server.js:app.use:/cloudflare:missing-requireBasicAuth",
+      "routes/cloudflare.js:DELETE-images-imageId:unencoded-path-interpolation"
+    ],
+    "prior_agent": "h04-unauth-admin-routes",
+    "bookkeeping": {
+      "hardening": [
+        "routes/admin-tools.js:52 uses the plain object R2_FEED_FILES for the allowlist lookup, so inherited names (constructor, toString, hasOwnProperty, __proto__) pass and an admin can PutObject those keys. Use Object.hasOwn(R2_FEED_FILES, key) or a Map (check-2).",
+        "routes/cloudflare.js:98 puts the page and per_page query values into the Cloudflare URL without encoding (admin-only). Parse them as bounded integers.",
+        "routes/cloudflare.js:181 rejects '/' in imageId, but Cloudflare image ids in folders contain '/' (lines 70-71, 130). Admins can no longer delete foldered images. This is a functional regression, not a security issue.",
+        "routes/standings.js:197-208: the admin purge passes raw league/season query values to the delete filters (admin-only). Validate them as numbers, as fixtures-rounds does for the public route."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Ffcm.js%23token%20and%20heartbeat%20routes%3B%20routes%2Fnotifications.js%23subscription%20routes::middleware%2Fauth.js%23requireUser%20and%20req.user.id%20binding::routes%2Ffcm.js%2Broutes%2Fnotifications.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Missing%20tenant%20or%20owner%20enforcement",
+    "canonical_refs": {
+      "surface": "routes/fcm.js#token and heartbeat routes; routes/notifications.js#subscription routes",
+      "boundary": "middleware/auth.js#requireUser and req.user.id binding",
+      "subsystem": "routes/fcm.js+routes/notifications.js",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement"
+    },
+    "surface": "/register-fcm-token, /unregister-token/:token, /app/heartbeat, /notifications/subscribe|subscriptions|match-subscribe",
+    "boundary": "user_id ownership binding of tokens and subscriptions",
+    "subsystem": "routes/fcm.js + routes/notifications.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "routes/fcm.js",
+      "routes/notifications.js",
+      "middleware/auth.js",
+      "services/audience.js",
+      "services/push.js",
+      "services/notification.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s07-device-user-scope",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "routes/fcm.js",
+      "routes/notifications.js",
+      "server.js",
+      "services/own-auth.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s07-device-user-scope",
+        "reviewed_paths": [
+          "routes/fcm.js",
+          "middleware/auth.js",
+          "server.js"
+        ],
+        "invariant": "POST /register-fcm-token must bind the upserted user_fcm_tokens row to the authenticated caller, not to a body user_id, in the default configuration",
+        "method": "local",
+        "result": "With DEVICE_ROUTES_REQUIRE_AUTH unset, an anonymous POST /register-fcm-token with body user_id=<victim> returned 201, and the supabase upsert on user_fcm_tokens carried user_id=<victim> and the attacker's fcm_token (onConflict fcm_token). The same happened with a lowercase 'bearer' scheme (A6), because bindDeviceUser only recognises 'Bearer ' and otherwise takes the tokenless path. A Bearer token naming a different user_id was rejected with 403 (A3). An anonymous heartbeat naming the victim's user_id reached rpc notif_touch_activity with p_user_id=<victim> and p_fcm_token=<attacker token> (A2).",
+        "artifact": "agents/s07-device-user-scope/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s07-device-user-scope",
+        "reviewed_paths": [
+          "routes/fcm.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "With DEVICE_ROUTES_REQUIRE_AUTH=true the tokenless paths are closed except the signed-out heartbeat that has no user_id",
+        "method": "local",
+        "result": "With the flag set to true, A1, A2 and A6 returned 401 with no DB call. A5 (heartbeat with fcm_token only) was still accepted as designed. A signed-in caller could still upsert a known FCM token that belongs to someone else under its own user_id (A4, onConflict fcm_token moves ownership), and anonymous DELETE /unregister-token/:token still deleted by token value (C1). Both need knowledge of the victim's FCM registration token and are recorded as hardening.",
+        "artifact": "agents/s07-device-user-scope/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "s07-device-user-scope",
+        "reviewed_paths": [
+          "routes/notifications.js",
+          "middleware/auth.js",
+          "services/own-auth.js"
+        ],
+        "invariant": "Run-1 confirmed routes/notifications.js:team-subscription-user-id-from-request: the team-subscription routes must use req.user.id and reject a foreign user_id",
+        "method": "local",
+        "result": "Fixed at aeab46f. ownUserId (routes/notifications.js:355-361) returns 403 when a foreign user_id is supplied, and otherwise uses req.user.id (the token's sub claim, which verifyAccessToken requires). Locally, B1 and B2 with an attacker token naming the victim returned 403 with no DB call. B3 deleted only for the attacker's own id. B4 without a token returned 401. The match-subscribe routes (472-558) also use only req.user.id.",
+        "artifact": "agents/s07-device-user-scope/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "routes/fcm.js:app-heartbeat-anonymous-user-id"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/notifications.js:team-subscription-user-id-from-request",
+      "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "routes/fcm.js:app-heartbeat-anonymous-user-id"
+    ],
+    "prior_agent": "h06-user-scope",
+    "bookkeeping": {
+      "hardening": [
+        "A signed-in caller can upsert a known foreign FCM token under its own user_id (routes/fcm.js:197-199, onConflict fcm_token reassigns ownership), and anonymous DELETE /unregister-token/:token (routes/fcm.js:221-227) deletes by token value. Both need the victim's FCM registration token; when a token row exists for another user, bind the upsert to the existing owner and require that owner's session to delete.",
+        "bindDeviceUser matches the case-sensitive 'Bearer ' prefix, so 'bearer <token>' is treated as tokenless (observed in check-1 A6). Match the scheme case-insensitively.",
+        "Anonymous GET /stats (routes/fcm.js:348) discloses registered device counts by platform. These are aggregate figures only.",
+        "Push audiences (services/audience.js fallback, workers/sport-notifications.js tokens/followers) do not exclude auth.users with deleted_at set. If the product promises account erasure, add a deleted_at filter or delete the derived rows when an account is deleted."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Fpredictions.js%23GET%20%2F%3B%20routes%2Fvideos.js%23GET%20%2Fmatch-videos%2F%3AmatchId%3B%20routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ftrophies.js%23GET%20%2F::absence%20of%20rate%20limiting%20and%20cache%20bounds::routes%20%28public%20data%20proxies%29::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
+    "canonical_refs": {
+      "surface": "routes/fixtures.js#GET /; routes/predictions.js#GET /; routes/videos.js#GET /match-videos/:matchId; routes/standings.js#GET /; routes/fixtures-rounds.js#GET /; routes/trophies.js#GET /",
+      "boundary": "absence of rate limiting and cache bounds",
+      "subsystem": "routes (public data proxies)",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance"
+    },
+    "surface": "anonymous data proxies and in-memory caches",
+    "boundary": "per-request paid upstream calls and unbounded caches",
+    "subsystem": "routes (public data proxies)",
+    "attack_class": "Resource exhaustion",
+    "starting_paths": [
+      "routes/fixtures.js",
+      "routes/predictions.js",
+      "routes/videos.js",
+      "services/youtube.js",
+      "routes/standings.js",
+      "routes/fixtures-rounds.js",
+      "routes/trophies.js",
+      "routes/leagues.js",
+      "routes/players.js"
+    ],
+    "ordinary_attack_class_block": null,
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Database and downstream query amplification",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#Injection",
+        "reason": "Assigned to the separate public-proxy injection unit."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s05-paid-proxies-limiter",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/trophies.js:unbounded-players-coachs-fanout",
+      "services/youtube.js:match-videos-refresh-search-fanout",
+      "routes/public-proxies:anonymous-api-football-no-rate-limit",
+      "routes/fixtures-rounds.js:rounds-cache-key-ignores-current"
+    ],
+    "prior_agent": "h05-public-proxies"
+  },
+  {
+    "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Ftransfers.js%23GET%20%2F%3B%20routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid%3B%20routes%2Fsocial.js%23GET%20%2Fsearch-matches::supabase-js%20.or%28%29%20filter%20strings%3B%20upstream%20URL%20interpolation::routes%20%28public%20data%20proxies%29::ATTACK-CLASSES.md%23Injection",
+    "canonical_refs": {
+      "surface": "routes/fixtures.js#GET /; routes/transfers.js#GET /; routes/tennis.js#GET /tournament/:id; routes/social.js#GET /search-matches",
+      "boundary": "supabase-js .or() filter strings; upstream URL interpolation",
+      "subsystem": "routes (public data proxies)",
+      "attack_class": "ATTACK-CLASSES.md#Injection"
+    },
+    "surface": "public query/path parameters of fixtures, transfers, social search, tennis, players, teams",
+    "boundary": "PostgREST filter strings and upstream API URL paths",
+    "subsystem": "routes/fixtures.js + routes/transfers.js + routes/tennis.js + routes/social.js + routes/players.js + routes/teams.js",
+    "attack_class": "Injection",
+    "starting_paths": [
+      "routes/fixtures.js",
+      "routes/transfers.js",
+      "routes/tennis.js",
+      "routes/social.js",
+      "routes/players.js",
+      "routes/teams.js",
+      "services/players.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_covered_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s06-injection-cache",
+    "reviewed_paths": [
+      "routes/fixtures.js",
+      "routes/players.js",
+      "routes/social.js",
+      "routes/teams.js",
+      "routes/tennis.js",
+      "routes/transfers.js",
+      "server.js",
+      "services/players.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/fixtures.js",
+          "routes/transfers.js"
+        ],
+        "invariant": "Raw query values put into PostgREST .or() filter strings (fixtures.js:184,187,548,562; transfers.js:30) must not let an anonymous caller read rows or columns, or reach tables, that the route would not otherwise return.",
+        "method": "source",
+        "result": "The values `team`, `status`, `h2h` t1/t2 and transfers `team` go into .or() unescaped, so a comma or parenthesis can add or widen filter terms. Each query is a single-table select('*') on public sports tables (fixtures, transfers) with no embedded resources. supabase-js URL-encodes the whole `or` value, so `&` cannot add a new select or other query parameter. Filters on other tables need an embed in the select, and there is none. The worst result is widening or narrowing the filter on data the route already returns in full. No crossed boundary, so this is hardening only. Heavy regex or ilike operators are a cost question, and the peer resource-exhaustion unit owns that.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/players.js",
+          "routes/teams.js",
+          "services/players.js"
+        ],
+        "invariant": "Search terms in players and teams .or() filters are sanitized before interpolation.",
+        "method": "source",
+        "result": "players.js:149,195 use cleanSearch (services/players.js:150-152), which strips `,()*%\\`. teams.js:104/136 applies the same strip. teams.js:70,72 use .ilike(column, value), so the value is a single encoded parameter with no filter-grammar injection. Leaderboard upstream calls (players.js:359) take league and season through toInt. Closed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js"
+        ],
+        "invariant": "/api/social/search-matches .or() ilike interpolation is reachable only by an admin.",
+        "method": "source",
+        "result": "server.js:173-175 sends every /api/social request except GET /template-backgrounds through requireOpsAdmin. social.js:197 puts the raw q into an .or() ilike term on public `matches` data, so only an admin can inject, and only on a public table. Not an anonymous injection.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/tennis.js",
+          "routes/fixtures.js",
+          "server.js"
+        ],
+        "invariant": "Caller values put into upstream API URLs cannot change the host or leak the server key to another origin.",
+        "method": "source",
+        "result": "tennis.js:33 puts the decoded :id into `https://${tennisApiHost}/api/tennis/tournament/${id}`. %2F..%2F or %3F can move the path or query to other endpoints on the same fixed RapidAPI host. The scheme and authority are fixed by env, so there is no host change and the key goes only to its own provider (hardening). fixtures.js:20-28 fetchFromApi and fixtures-rounds use URL.searchParams.set/append (encoded). The admin-gated axios calls use the params object. No anonymous host or key redirection.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": "h05-public-proxies",
+    "bookkeeping": {
+      "hardening": [
+        "routes/fixtures.js:184,187,548,562 and routes/transfers.js:30 put raw query values into PostgREST .or() strings. Today they only widen filters on public tables, but validate team, status and h2h ids as integers or an allow-listed status set, as players.js and teams.js already do with cleanSearch/safeInt.",
+        "routes/tennis.js:33 puts the decoded :id path parameter into the RapidAPI URL, so %2F..%2F or %3F reaches other endpoints on the same host with the server key. Restrict id to ^\\d+$ and encodeURIComponent it.",
+        "routes/standings.js:93: beyond the cache-key issue, any anonymous caller can append extra upstream query parameters through league or season (for example season=2024%26team%3D33). Build the URL with URLSearchParams after integer validation.",
+        "routes/standings.js:95: never cache an API-Football body whose `errors` is non-empty or whose `response` is empty. Return the last good row instead. This also covers ttl=0 fetches made while the provider is rate-limiting.",
+        "routes/transfers.js:56 returns err.message (the PostgREST parser error) to anonymous callers in `details`."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Fnotifications-v2.js%23router%3B%20routes%2Fnotifications.js%23admin%20routes%3B%20routes%2Fops.js%23router%3B%20routes%2Fpage-content.js%23POST%20routes%3B%20routes%2Ffcm.js%23send%20routes::middleware%2Fauth.js%23requireBasicAuth%3B%20middleware%2Fauth.js%23requireAdminOrApiKey%3B%20middleware%2Fops-admin.js%23requireOpsAdmin::middleware%2Badmin%20routes::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/notifications-v2.js#router; routes/notifications.js#admin routes; routes/ops.js#router; routes/page-content.js#POST routes; routes/fcm.js#send routes",
+      "boundary": "middleware/auth.js#requireBasicAuth; middleware/auth.js#requireAdminOrApiKey; middleware/ops-admin.js#requireOpsAdmin",
+      "subsystem": "middleware+admin routes",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/notifications/*, /notifications/v2/*, /image/*, /api/notifications/campaign, /send-*, /ops/*, /generate-page-content, /trigger-build",
+    "boundary": "shared Basic Auth, API keys, ops-admin JWT + admin_users",
+    "subsystem": "middleware/auth.js + middleware/ops-admin.js + admin routes",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/notifications-v2.js",
+      "routes/notifications.js",
+      "routes/ops.js",
+      "routes/page-content.js",
+      "routes/fcm.js",
+      "routes/campaign.js",
+      "routes/images.js",
+      "services/ops/coolify.js",
+      "server.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key exposure and unsafe transport",
+      "WEB-PROTOCOL-AND-AUTH.md#Ordinary CSRF",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s09-admin-tier-cors",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/campaign.js",
+      "routes/fcm.js",
+      "routes/images.js",
+      "routes/notifications-v2.js",
+      "routes/notifications.js",
+      "routes/ops.js",
+      "routes/page-content.js",
+      "server.js",
+      "services/ops/coolify.js",
+      "services/own-auth.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s09-admin-tier-cors",
+        "reviewed_paths": [
+          "server.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "routes/notifications-v2.js",
+          "routes/notifications.js",
+          "routes/ops.js",
+          "routes/page-content.js",
+          "routes/fcm.js",
+          "routes/campaign.js",
+          "routes/images.js",
+          "services/ops/coolify.js",
+          "services/own-auth.js"
+        ],
+        "invariant": "Every admin and cost route has a mount or route gate. The gate needs a per-person admin identity (a valid HS256 token plus an admin_users row) or a scoped service key. No weaker parallel path may exist.",
+        "method": "source",
+        "result": "Every route is gated. notifications-v2 uses router.use(requireBasicAuth) at line 58. The notifications.js admin routes (rules, logs, stats, test, campaign, send) each use requireBasicAuth. /image and /admin/standings are gated at the server.js mount. /ops uses requireOpsAdmin only, so Basic is refused there. /send-event, /send-bulk, /send-to-all and /api/notifications/campaign use requireAdminOrApiKey: the service key is compared in constant time, and any other Bearer goes to requireOpsAdmin. The page-content POSTs use requireApiSecret, which fails closed when API_SECRET is unset because the token must be non-empty. Ops :app and :task must be uuids listed in the overview before a Coolify call is made. requireOpsAdmin checks claims.sub against admin_users after verifyAccessToken, which enforces HS256, aud and role=authenticated. One gap remains: requireBasicAuth (auth.js:120, hasValidBasicAuth at auth.js:139) still accepts one shared HTTP_USER/HTTP_PASS pair whenever both are set. That pair gives full admin (user email and FCM-token export, push to everyone) with no admin_users binding. The run-1 root cause is now conditional on the environment, not fixed in source.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s09-admin-tier-cors",
+        "reviewed_paths": [
+          "server.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "routes/notifications-v2.js",
+          "routes/fcm.js",
+          "routes/page-content.js"
+        ],
+        "invariant": "A Bearer token without admin rights, a missing credential or a wrong Basic credential is refused on admin routes. Basic works only when HTTP_USER and HTTP_PASS are both set.",
+        "method": "local",
+        "result": "With HTTP_USER/HTTP_PASS unset, Basic, no auth and the service key on a Basic-only route all returned 401. A non-admin Bearer returned 403 on both /notifications/v2/users and /send-to-all. An admin Bearer returned 200. With dummy HTTP_USER/HTTP_PASS set, Basic returned 200 on /notifications/v2/users and /notifications/v2/users/u1 and the dummy email came back. A wrong password returned 401, and Basic on /ops/overview returned 401. The 401 carries 'WWW-Authenticate: Bearer, Basic realm=\"Restricted\"'.",
+        "artifact": "agents/s09-admin-tier-cors/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+    ],
+    "prior_agent": "h08-admin-tier-crypto",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/ops-admin.js:22-40 caches a verified token for 5 minutes and ignores the token's exp and later removal from admin_users. A revoked admin, or a token that has just expired, keeps access for up to 5 minutes. Cap the cache entry at min(exp, now+TTL) and clear it when admin_users changes.",
+        "middleware/auth.js:61 (requireApiSecret) and reel-encoder/server.js:230 compare secrets with !== or ===. Use the existing safeEqual helper. The unused requireApiKey (auth.js:22-49, imported but not used in routes/notifications.js:23) also uses !==; remove it.",
+        "server.js:66-69 allows http://localhost origins with credentials in production. Restrict them to non-production builds.",
+        "server.js:87: a blocked CORS origin calls the callback with an Error, so the request reaches the Express error handler as a 500, not a clean CORS refusal.",
+        "Once Basic is retired, drop 'Basic realm' from the WWW-Authenticate challenge (middleware/auth.js:124) so browsers stop prompting for and caching admin credentials."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Fown-auth.js%23clientKey::cf-connecting-ip%20and%20X-Forwarded-For%20header%20trust::routes%2Fown-auth.js::WEB-PROTOCOL-AND-AUTH.md%23Host%20and%20forwarded-header%20trust",
+    "canonical_refs": {
+      "surface": "routes/own-auth.js#clientKey",
+      "boundary": "cf-connecting-ip and X-Forwarded-For header trust",
+      "subsystem": "routes/own-auth.js",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#Host and forwarded-header trust"
+    },
+    "surface": "/auth/* per-IP rate limiter (sign-in, refresh, code redeem, logout)",
+    "boundary": "caller-controlled cf-connecting-ip / X-Forwarded-For headers versus the only abuse control on the own-auth endpoints",
+    "subsystem": "routes/own-auth.js",
+    "attack_class": "Host and forwarded-header trust",
+    "starting_paths": [
+      "routes/own-auth.js",
+      "server.js",
+      "docs/coolify-deploy.md",
+      "reel-encoder/README.md"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Host and forwarded-header trust",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding",
+        "reason": "The own-auth unit already covered token verification and issuance."
+      },
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding",
+        "reason": "The own-auth unit already covered Discord state, PKCE and the exact-match return target."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s05-paid-proxies-limiter",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust"
+    ],
+    "prior_agent": "h14-auth-limiter"
+  },
+  {
+    "coverage_id": "routes%2Fown-auth.js%23createOwnAuthRouter::services%2Fown-auth.js%23ownAuth::services%2Fown-auth.js%2Bsql%2Fown-auth::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
+    "canonical_refs": {
+      "surface": "routes/own-auth.js#createOwnAuthRouter",
+      "boundary": "services/own-auth.js#ownAuth",
+      "subsystem": "services/own-auth.js+sql/own-auth",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding"
+    },
+    "surface": "/auth/* sign-in, refresh, logout, user, code, discord",
+    "boundary": "own token issuance, OAuth/OIDC binding, account linking, session revocation",
+    "subsystem": "routes/own-auth.js + services/own-auth.js + sql/own-auth",
+    "attack_class": "Authentication",
+    "starting_paths": [
+      "routes/own-auth.js",
+      "services/own-auth.js",
+      "sql/own-auth/01_own_auth.sql",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "docs/own-auth.md"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#JWT verification and claim binding",
+      "WEB-PROTOCOL-AND-AUTH.md#OAuth/OIDC request and callback binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Account linking and identity collision",
+      "WEB-PROTOCOL-AND-AUTH.md#Session fixation and invalidation",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Soft-delete and tombstone bypass",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s08-own-auth",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
+      "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
+      "own-auth/signOut/supabase-refresh-token-not-revoked"
+    ],
+    "prior_agent": "h07-own-auth"
+  },
+  {
+    "coverage_id": "routes%2Fsocial.js%23router::routes%2Fsocial.js%23Anthropic%2FElevenLabs%2Fsidecar%20invocations::routes%2Fsocial.js::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
+    "canonical_refs": {
+      "surface": "routes/social.js#router",
+      "boundary": "routes/social.js#Anthropic/ElevenLabs/sidecar invocations",
+      "subsystem": "routes/social.js",
+      "attack_class": "ATTACK-CLASSES.md#Feature abuse and data leakage"
+    },
+    "surface": "/api/social caption, reel, image, voice routes",
+    "boundary": "operator-owned paid API spend and model output",
+    "subsystem": "routes/social.js + services/reel.js",
+    "attack_class": "Feature abuse and data leakage",
+    "starting_paths": [
+      "routes/social.js",
+      "services/reel.js",
+      "services/image-generator.js",
+      "routes/page-content.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules",
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Indirect injection through retrieved or ingested content",
+      "AI-AND-LLM.md#Insecure output rendering",
+      "AI-AND-LLM.md#Tool-argument injection into a downstream sink",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s01-social-gate",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "routes/page-content.js",
+      "routes/social.js",
+      "server.js",
+      "services/reel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s01-social-gate",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js"
+        ],
+        "invariant": "Operator-paid Anthropic generations, ElevenLabs TTS, sidecar renders and encoder work on /api/social cannot be triggered by a principal below admin.",
+        "method": "source",
+        "result": "Anthropic is called only from these routes: messages.create at routes/social.js:282 (generate-caption), :379 (generate-caption-multi), :499 (generate-image path) and :1065 (generateMultiReelScript, called from generate-reel-multi). ElevenLabs is called only through services/reel.js generateVoiceOver, from the generate-reel routes. Sidecar previews and renders run from template-preview, summary-preview, generate-image and generate-summary. All of these are POST routes or non-template GETs, so the server.js:173-174 gate always applies requireOpsAdmin. This closes run-1 records routes/social.js:anthropic-generation:anonymous-unmetered-spend and the anonymous reach of image-generator/app.py:preview:unbounded-canvas-size. The remaining sidecar canvas bound belongs to the peer resource-exhaustion and sidecar units. A request from an admin is their own spend.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s01-social-gate",
+        "reviewed_paths": [
+          "services/reel.js"
+        ],
+        "invariant": "An ElevenLabs request built from caller input cannot redirect to other ElevenLabs API paths, and its character count is bounded.",
+        "method": "source",
+        "result": "At aeab46f, generateVoiceOver (services/reel.js, about lines 380-395) rejects any voiceId that does not match ^[A-Za-z0-9]{1,64}$. It also applies encodeURIComponent in the URL and rejects non-string text or text longer than MAX_VOICE_TEXT_CHARS (default 2500), before the fetch. The run-1 root cause services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId is closed. The route is also admin-only now. Slide URLs are limited to https, the same origin as R2_PUBLIC_BASE_URL and a social-media/ prefix, with redirect: 'error', a 20-second timeout and a 15 MiB read cap; their detail belongs to the peer resource-handling unit.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s01-social-gate",
+        "reviewed_paths": [
+          "routes/page-content.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "Anthropic page-content generation, whose output is served publicly, cannot be triggered anonymously, and its prompt inputs are not caller-written content that crosses into public output.",
+        "method": "source",
+        "result": "POST /generate-page-content, /pre-generate-daily and /trigger-build (routes/page-content.js:450, 479, 535) use requireApiSecret, which fails closed when API_SECRET is unset because a non-empty token !== undefined. The caller controls only league_id, date (format-checked) and force_regenerate. The prompt content comes from stored match rows, not free text the caller supplies. The API_SECRET comparison method belongs to the peer admin-middleware unit. Public rendering of stored output happens on a site outside this repository.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/social.js:anthropic-generation:anonymous-unmetered-spend",
+      "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId",
+      "image-generator/app.py:preview:unbounded-canvas-size"
+    ],
+    "prior_agent": "h03-social-spend-ai",
+    "bookkeeping": {
+      "hardening": [
+        "routes/social.js:323-336 (generate-caption-multi) passes an unbounded api_football_ids array into one .in() lookup and one Anthropic prompt. The route is admin-only now, so this is operator self-spend, but a cap like MAX_REEL_SLIDES (routes/social.js:1115) would bound accidental cost.",
+        "The server.js:173-174 exception relies on a hand-written regex over req.path that is separate from the router's own matching. Moving the two template-background GET routes into a separate public router mounted before a plain app.use('/api/social', requireOpsAdmin, socialRouter) would remove the dual-parser dependency. Today it fails closed.",
+        "middleware/ops-admin.js:11-12 caches an admin decision per token for 5 minutes and does no revocation lookup. An admin removed from admin_users, or a signed-out admin token, keeps /api/social access for up to 5 minutes or until the token expires. The middleware is owned by the peer admin-middleware unit."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Fsocial.js%23router::server.js%23app.use%28%27%2Fapi%2Fsocial%27%2C%20socialRouter%29::routes%2Fsocial.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/social.js#router",
+      "boundary": "server.js#app.use('/api/social', socialRouter)",
+      "subsystem": "routes/social.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/api/social/* (all routes)",
+    "boundary": "server.js mount without middleware",
+    "subsystem": "routes/social.js + services/reel*, short-video",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "server.js",
+      "routes/social.js",
+      "services/reel.js",
+      "services/reel-compose.js",
+      "services/reel-library.js",
+      "services/short-video.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s01-social-gate",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/fcm.js",
+      "routes/page-content.js",
+      "routes/social.js",
+      "routes/videos.js",
+      "server.js",
+      "services/own-auth.js",
+      "services/reel-compose.js",
+      "services/reel-library.js",
+      "services/reel.js",
+      "services/short-video.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s01-social-gate",
+        "reviewed_paths": [
+          "server.js",
+          "middleware/ops-admin.js",
+          "middleware/auth.js",
+          "services/own-auth.js"
+        ],
+        "invariant": "Every /api/social/* request is gated by requireOpsAdmin before the social router runs. The only exception is GET of the two bundled template-background routes.",
+        "method": "source",
+        "result": "server.js:173-174 adds a mount-level middleware before app.use('/api/social', socialRouter) at server.js:175. It calls next() only when the method is GET and the mount-relative req.path matches /^\\/template-backgrounds(\\/[^/]+)?\\/?$/. Every other request goes to requireOpsAdmin (middleware/ops-admin.js:15-45). That check needs a Bearer token. verifyAccessToken (services/own-auth.js:355-366) checks it as HS256 with aud=authenticated, role=authenticated and a sub. The sub must also have an admin_users row. Basic Auth is never accepted on this mount, so the env-conditional HTTP_USER/HTTP_PASS fallback in requireBasicAuth does not apply. The regex is case-sensitive while Express routing is case-insensitive, so any mismatch fails closed (the request needs admin). Encoded slashes and dot segments either fail the regex or fail to match a template route. The run-1 root cause (unauthenticated mount) is closed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s01-social-gate",
+        "reviewed_paths": [
+          "routes/social.js",
+          "server.js",
+          "routes/videos.js",
+          "routes/page-content.js",
+          "routes/fcm.js",
+          "services/reel.js",
+          "services/reel-compose.js",
+          "services/reel-library.js",
+          "services/short-video.js"
+        ],
+        "invariant": "No parallel route reaches the social router or its reel, short-video, image or Anthropic sinks with a weaker gate, and the public exception serves only the bundled template files.",
+        "method": "source",
+        "result": "socialRouter is imported only in server.js:33 and mounted only at server.js:175. The root-mounted routers mounted earlier (videosRouter, pageContentRouter, fcmRouter) define no /api/social paths. The reel and short-video services are imported only by routes/social.js. Of their dependencies, services/image-generator.js is also used by routes/images.js behind requireBasicAuth (a peer admin unit), and reel-compose and reel-library are reached only through social.js and reel.js. In the social router, only GET /template-backgrounds (routes/social.js:557) and GET /template-backgrounds/:filename (routes/social.js:574) match the exception regex. The :filename handler applies path.basename, an extension allowlist regex and a startsWith(TEMPLATES_DIR + sep) check, so it serves only the bundled png and jpeg backgrounds.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s01-social-gate",
+        "reviewed_paths": [
+          "server.js",
+          "routes/social.js",
+          "middleware/ops-admin.js"
+        ],
+        "invariant": "Anonymous callers, callers with a forged or Basic credential, and signed-in non-admin users are refused on paid, publishing and read routes before any handler work. An admin reaches the handler.",
+        "method": "local",
+        "result": "Ran in-process dispatch through the real server.js middleware in sandbox.sh (no network, stubbed Supabase whose admin_users lookup returns a row only for a dummy admin sub). Anonymous POST to generate-caption, generate-summary, generate-reel, generate-reel-multi, summary-preview and graph/*, and anonymous GET of summary, reels, reel-voices and /Summary all returned 401 with zero downstream calls. Basic a:b returned 401, Bearer garbage returned 401, and a valid non-admin user token returned 403 on POST generate-caption and GET reels. A dummy admin token reached the handler (400 api_football_id is required). Stub caveat: the express stand-in does not rewrite req.path at mounts, so the public template-background allowance was verified only by source review.",
+        "artifact": "agents/s01-social-gate/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/social.js:router:unauthenticated-mount-api-social"
+    ],
+    "prior_agent": "h01-social-access",
+    "bookkeeping": {
+      "hardening": [
+        "routes/social.js:323-336 (generate-caption-multi) passes an unbounded api_football_ids array into one .in() lookup and one Anthropic prompt. The route is admin-only now, so this is operator self-spend, but a cap like MAX_REEL_SLIDES (routes/social.js:1115) would bound accidental cost.",
+        "The server.js:173-174 exception relies on a hand-written regex over req.path that is separate from the router's own matching. Moving the two template-background GET routes into a separate public router mounted before a plain app.use('/api/social', requireOpsAdmin, socialRouter) would remove the dual-parser dependency. Today it fails closed.",
+        "middleware/ops-admin.js:11-12 caches an admin decision per token for 5 minutes and does no revocation lookup. An admin removed from admin_users, or a signed-out admin token, keeps /api/social access for up to 5 minutes or until the token expires. The middleware is owned by the peer admin-middleware unit."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Fsocial.js%23router::services%2Freel.js%23fetch%20slide_urls%3B%20image-generator%2Fsoccer_image_generator.py%23background_url%3B%20services%2Freel-compose.js%23R2%20key::routes%2Fsocial.js::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+    "canonical_refs": {
+      "surface": "routes/social.js#router",
+      "boundary": "services/reel.js#fetch slide_urls; image-generator/soccer_image_generator.py#background_url; services/reel-compose.js#R2 key",
+      "subsystem": "routes/social.js",
+      "attack_class": "ATTACK-CLASSES.md#Resource and file handling"
+    },
+    "surface": "/api/social reel, preview, summary, short-video inputs",
+    "boundary": "server-side fetch, local path open and R2 object keys",
+    "subsystem": "routes/social.js + services/reel*, short-video + image-generator",
+    "attack_class": "Resource and file handling",
+    "starting_paths": [
+      "routes/social.js",
+      "services/reel.js",
+      "services/reel-compose.js",
+      "services/short-video.js",
+      "image-generator/app.py",
+      "image-generator/soccer_image_generator.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/cover.py"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "CLOUD-AND-DEPLOYMENT.md#Core discipline",
+      "CLOUD-AND-DEPLOYMENT.md#Object and signed-URL policy confusion",
+      "CLOUD-AND-DEPLOYMENT.md#Universal moves",
+      "CLOUD-AND-DEPLOYMENT.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s02-social-files",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
+      "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+    ],
+    "prior_agent": "h02-social-files"
+  },
+  {
+    "coverage_id": "routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ffilmes.js%23router::standings_cache%20%2F%20rounds_cache%20upsert%20and%20in-memory%20caches::routes%20%28public%20cache%20writers%29::WEB-PROTOCOL-AND-AUTH.md%23Web%20cache%20poisoning%20through%20unkeyed%20input",
+    "canonical_refs": {
+      "surface": "routes/standings.js#GET /; routes/fixtures-rounds.js#GET /; routes/filmes.js#router",
+      "boundary": "standings_cache / rounds_cache upsert and in-memory caches",
+      "subsystem": "routes (public cache writers)",
+      "attack_class": "WEB-PROTOCOL-AND-AUTH.md#Web cache poisoning through unkeyed input"
+    },
+    "surface": "public cache-writing reads: /standings?ttl=0, /fixtures-rounds, /filmes/v1, /match-details",
+    "boundary": "shared cache rows written from anonymous requests",
+    "subsystem": "routes/standings.js + routes/fixtures-rounds.js + routes/filmes.js",
+    "attack_class": "Web cache poisoning through unkeyed input",
+    "starting_paths": [
+      "routes/standings.js",
+      "routes/fixtures-rounds.js",
+      "routes/filmes.js",
+      "server.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Business logic",
+    "selected_companion_blocks": [
+      "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+      "WEB-PROTOCOL-AND-AUTH.md#Web cache poisoning through unkeyed input",
+      "WEB-PROTOCOL-AND-AUTH.md#Universal moves",
+      "WEB-PROTOCOL-AND-AUTH.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "new",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s06-injection-cache",
+    "reviewed_paths": [
+      "routes/filmes.js",
+      "routes/fixtures-rounds.js",
+      "routes/standings.js",
+      "server.js",
+      "services/filmes/cache.js",
+      "services/filmes/params.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "The shared standings_cache row for (league, season) is written only with the upstream answer for exactly that league and season, and never with an upstream error body.",
+        "method": "local",
+        "result": "Run in the sandbox with simulated integer-column casting and a simulated upstream rule (200 + errors for a season that is not 4 digits). An anonymous GET /standings?league=39&season=02024&ttl=0 fetched `...standings?league=39&season=02024` and upserted {league_id:'39',season:'02024'} with the error payload. Under the integer cast this replaced row (39,2024). A second module instance then served the error payload for league=39&season=2024 with 0 upstream fetches. The original instance kept serving its in-memory copy.",
+        "artifact": "agents/s06-injection-cache/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js"
+        ],
+        "invariant": "The public /fixtures-rounds cache key matches the upstream request and the shared rounds_cache row.",
+        "method": "source",
+        "result": "fixtures-rounds.js:85-90 requires league ^\\d{1,6}$, season ^\\d{4}$ and current true or false, then passes Number(league) and Number(season). That one normalized value builds the memory key (line 29), the DB key (lines 43-46, 58-63) and the upstream URL through searchParams (lines 13-17). The current=true payload is never written to the shared row, and the public ttl=0 was removed. Closed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "routes/filmes.js",
+          "services/filmes/params.js",
+          "services/filmes/cache.js"
+        ],
+        "invariant": "Filmes in-memory cache keys cover every input that changes the answer.",
+        "method": "source",
+        "result": "cacheKey (filmes.js:35-38) JSON-encodes baseUrl+path plus the full sorted query. Handlers read only req.params, which come from the path, and req.query. No header, cookie or auth state affects the body. Params are validated by params.js (country [a-z]{2}, id [A-Za-z0-9/_.-], int ranges), so the .or() strings (lines 158, 202-207, 249-292) take no comma or paren. Encoding and case variants only split the cache into separate correct entries. The cache never stores a failed read (cache.js). Closed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s06-injection-cache",
+        "reviewed_paths": [
+          "server.js"
+        ],
+        "invariant": "The /match-details response depends only on keyed input.",
+        "method": "source",
+        "result": "server.js:114-145 uses safeInt(id) and has no cache layer. Nothing to poison.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": null,
+    "bookkeeping": {
+      "hardening": [
+        "routes/fixtures.js:184,187,548,562 and routes/transfers.js:30 put raw query values into PostgREST .or() strings. Today they only widen filters on public tables, but validate team, status and h2h ids as integers or an allow-listed status set, as players.js and teams.js already do with cleanSearch/safeInt.",
+        "routes/tennis.js:33 puts the decoded :id path parameter into the RapidAPI URL, so %2F..%2F or %3F reaches other endpoints on the same host with the server key. Restrict id to ^\\d+$ and encodeURIComponent it.",
+        "routes/standings.js:93: beyond the cache-key issue, any anonymous caller can append extra upstream query parameters through league or season (for example season=2024%26team%3D33). Build the URL with URLSearchParams after integer validation.",
+        "routes/standings.js:95: never cache an API-Football body whose `errors` is non-empty or whose `response` is empty. Return the last good row instead. This also covers ttl=0 fetches made while the provider is rate-limiting.",
+        "routes/transfers.js:56 returns err.message (the PostgREST parser error) to anonymous callers in `details`."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Fstandings.js%23adminRouter%3B%20routes%2Ffixtures-rounds.js%23%2Fadmin%3B%20routes%2Ffixtures.js%23ensureAdmin%20routes::routes%2Ffixtures.js%23ensureAdmin::routes%2Fstandings.js%2Broutes%2Ffixtures-rounds.js%2Broutes%2Ffixtures.js::ATTACK-CLASSES.md%23Access%20control",
+    "canonical_refs": {
+      "surface": "routes/standings.js#adminRouter; routes/fixtures-rounds.js#/admin; routes/fixtures.js#ensureAdmin routes",
+      "boundary": "routes/fixtures.js#ensureAdmin",
+      "subsystem": "routes/standings.js+routes/fixtures-rounds.js+routes/fixtures.js",
+      "attack_class": "ATTACK-CLASSES.md#Access control"
+    },
+    "surface": "/admin/standings/*, /fixtures-rounds/admin/*, /fixtures/refresh-match|search-matches|add-match",
+    "boundary": "missing admin middleware and no-op ensureAdmin",
+    "subsystem": "routes/standings.js + routes/fixtures-rounds.js + routes/fixtures.js",
+    "attack_class": "Access control",
+    "starting_paths": [
+      "server.js",
+      "routes/standings.js",
+      "routes/fixtures-rounds.js",
+      "routes/fixtures.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s04-admin-mounts",
+    "reviewed_paths": [
+      "routes/fixtures-rounds.js",
+      "routes/fixtures.js",
+      "routes/standings.js",
+      "server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "server.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js"
+        ],
+        "invariant": "The admin cache routers and the ensureAdmin routes require admin authority. Revalidates run-1 server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth and routes/fixtures.js:ensureAdmin:no-op.",
+        "method": "source",
+        "result": "server.js:155 mounts /admin/standings behind requireBasicAuth. routes/fixtures-rounds.js:147 mounts /admin behind requireBasicAuth. routes/fixtures.js:38 now sets ensureAdmin = requireBasicAuth, and it is applied at lines 449, 464 and 475. These routes are the only writers of matches, rounds_cache and standings_cache deletes in routes/ (grep). Both run-1 root causes are closed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "server.js",
+          "routes/standings.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js"
+        ],
+        "invariant": "Anonymous callers and non-admin users are refused on /admin/standings/*, /fixtures-rounds/admin/* (including mixed case) and /fixtures/refresh-match, search-matches and add-match.",
+        "method": "local",
+        "result": "Every anonymous request returned 401 with zero supabase, axios or fetch calls (check-1). A non-admin user token got 403 with no calls (check-2).",
+        "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s04-admin-mounts",
+        "reviewed_paths": [
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "No weaker parallel path produces the same state change as the admin-gated POST /admin/standings/refresh, which forces an API-Football fetch and overwrites the shared standings_cache row.",
+        "method": "local",
+        "result": "This invariant fails. Public GET /standings?ttl=0 (routes/standings.js:137-138) calls the same getCachedStandings(league, season, true) as the admin refresh at line 189. It skips the memory and Supabase caches, makes a paid API-Football fetch and upserts standings_cache. In check-1, two consecutive anonymous ttl=0 requests each made a fresh fetch and an upsert, even though the cache was already warm. The sibling fixtures-rounds route dropped ttl=0 for exactly this reason (routes/fixtures-rounds.js:79).",
+        "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth",
+      "routes/fixtures.js:ensureAdmin:no-op"
+    ],
+    "prior_agent": "h04-unauth-admin-routes",
+    "bookkeeping": {
+      "hardening": [
+        "routes/admin-tools.js:52 uses the plain object R2_FEED_FILES for the allowlist lookup, so inherited names (constructor, toString, hasOwnProperty, __proto__) pass and an admin can PutObject those keys. Use Object.hasOwn(R2_FEED_FILES, key) or a Map (check-2).",
+        "routes/cloudflare.js:98 puts the page and per_page query values into the Cloudflare URL without encoding (admin-only). Parse them as bounded integers.",
+        "routes/cloudflare.js:181 rejects '/' in imageId, but Cloudflare image ids in folders contain '/' (lines 70-71, 130). Admins can no longer delete foldered images. This is a functional regression, not a security issue.",
+        "routes/standings.js:197-208: the admin purge passes raw league/season query values to the delete filters (admin-only). Validate them as numbers, as fixtures-rounds does for the public route."
+      ]
+    }
+  },
+  {
+    "coverage_id": "routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid::server.js%23app.use%28%27%2Fapi%2Ftennis%27%2C%20tennisRouter%29::routes%2Ftennis.js::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
+    "canonical_refs": {
+      "surface": "routes/tennis.js#GET /tournament/:id",
+      "boundary": "server.js#app.use('/api/tennis', tennisRouter)",
+      "subsystem": "routes/tennis.js",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance"
+    },
+    "surface": "GET /api/tennis/tournament/:id (anonymous RapidAPI tennis proxy)",
+    "boundary": "anonymous internet request versus operator-paid RapidAPI tennis quota (TENNIS_API_KEY), with no cache, rate limit or auth",
+    "subsystem": "routes/tennis.js",
+    "attack_class": "Pre-authentication work imbalance",
+    "starting_paths": [
+      "routes/tennis.js",
+      "server.js",
+      "middleware/auth.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Quota-accounting scope and reset gaps",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "ATTACK-CLASSES.md#Injection",
+        "reason": "The path interpolation of :id into the fixed tennis host (routes/tennis.js:33) was already checked by the public-proxy injection unit."
+      },
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+        "reason": "The host and x-rapidapi-host stay fixed (routes/tennis.js:19-23,36-41), and the injection unit already checked whether the key can reach another audience."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s05-paid-proxies-limiter",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+    ],
+    "prior_agent": "h12-tennis-spend"
+  },
+  {
+    "coverage_id": "scripts::outside%20run%20scope::scripts::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "scripts",
+      "boundary": "outside run scope",
+      "subsystem": "scripts",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "scripts",
+    "boundary": "outside run scope",
+    "subsystem": "scripts",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "scripts"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_out_of_scope",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Developer scripts that call deployed endpoints; not part of the served application."
+    ],
+    "prior_fingerprints": [],
+    "prior_agent": null
+  },
+  {
+    "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Cryptography%20and%20secrets",
+    "canonical_refs": {
+      "surface": "server.js#app",
+      "boundary": "repo-wide",
+      "subsystem": "repo-in-scope",
+      "attack_class": "ATTACK-CLASSES.md#Cryptography and secrets"
+    },
+    "surface": "whole in-scope server",
+    "boundary": "secret handling, randomness and comparisons",
+    "subsystem": "repo (in scope)",
+    "attack_class": "Cryptography and secrets",
+    "starting_paths": [
+      "middleware/auth.js",
+      "services/own-auth.js",
+      "reel-encoder/server.js",
+      "routes/cloudflare.js",
+      "services/ops",
+      "services/firebase.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Cryptography and secrets",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_covered_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s09-admin-tier-cors",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "reel-encoder/server.js",
+      "routes/fcm.js",
+      "services/firebase.js",
+      "services/ops/coolify.js",
+      "services/own-auth.js",
+      "services/push.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s09-admin-tier-cors",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "services/own-auth.js",
+          "reel-encoder/server.js",
+          "services/firebase.js",
+          "services/ops/coolify.js",
+          "routes/fcm.js",
+          "services/push.js"
+        ],
+        "invariant": "Security tokens use a CSPRNG. Secret comparisons do not give a practical oracle. Secrets are not logged or returned. Crypto failures fail closed.",
+        "method": "source",
+        "result": "Refresh tokens, JWT jti and one-time codes come from crypto.randomBytes (own-auth.js:51, 268, 538). The only Math.random is a music-track pick (reel-compose.js:128). Access tokens are verified as HS256-only with aud=authenticated and role=authenticated (own-auth.js:359-364), and errors are mapped to 401. OAuth state uses a separate HMAC-derived key and its own audience (own-auth.js:282-284), and the Facebook appsecret_proof uses HMAC. Admin Basic and the service key use sha256 plus timingSafeEqual (auth.js:129-140, 208). The Firebase key diagnostic logs only its length and shape (firebase.js:115-126). The Coolify token goes only in an outbound header, and its errors return Coolify's message, not the token. FCM token logs are truncated to 20 characters. No hardcoded production secrets were found in the in-scope server code. Remaining non-constant comparisons are hardening only: requireApiSecret uses !== (auth.js:61), the unused requireApiKey uses !== (auth.js:41), and the reel-encoder uses === (reel-encoder/server.js:230).",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": "h08-admin-tier-crypto",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/ops-admin.js:22-40 caches a verified token for 5 minutes and ignores the token's exp and later removal from admin_users. A revoked admin, or a token that has just expired, keeps access for up to 5 minutes. Cap the cache entry at min(exp, now+TTL) and clear it when admin_users changes.",
+        "middleware/auth.js:61 (requireApiSecret) and reel-encoder/server.js:230 compare secrets with !== or ===. Use the existing safeEqual helper. The unused requireApiKey (auth.js:22-49, imported but not used in routes/notifications.js:23) also uses !==; remove it.",
+        "server.js:66-69 allows http://localhost origins with credentials in production. Restrict them to non-production builds.",
+        "server.js:87: a blocked CORS origin calls the callback with an Error, so the request reaches the Express error handler as a 500, not a clean CORS refusal.",
+        "Once Basic is retired, drop 'Basic realm' from the WWW-Authenticate challenge (middleware/auth.js:124) so browsers stop prompting for and caching admin credentials."
+      ]
+    }
+  },
+  {
+    "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Obvious%20things",
+    "canonical_refs": {
+      "surface": "server.js#app",
+      "boundary": "repo-wide",
+      "subsystem": "repo-in-scope",
+      "attack_class": "ATTACK-CLASSES.md#Obvious things"
+    },
+    "surface": "whole in-scope server",
+    "boundary": "basic exposures, secrets handling and secret comparison",
+    "subsystem": "repo (in scope)",
+    "attack_class": "Obvious things",
+    "starting_paths": [
+      "server.js",
+      "middleware/auth.js",
+      "routes",
+      "services",
+      ".gitignore",
+      ".dockerignore",
+      "package-lock.json"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Obvious things",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_covered_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s11-wildcard-obvious",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": "h11-wildcard-obvious"
+  },
+  {
+    "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "server.js#app",
+      "boundary": "repo-wide",
+      "subsystem": "repo-in-scope",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "whole in-scope server",
+    "boundary": "any boundary not covered above",
+    "subsystem": "repo (in scope)",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "server.js",
+      "routes",
+      "services",
+      "workers",
+      "middleware"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s11-wildcard-obvious",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "routes/filmes.js:cacheKey:unescaped-query-key-collision"
+    ],
+    "prior_agent": "h11-wildcard-obvious"
+  },
+  {
+    "coverage_id": "server.js%23cors%28corsOptions%29::server.js%23corsOptions.origin::server.js::CLIENT-SIDE.md%23Credentialed%20CORS%20trust",
+    "canonical_refs": {
+      "surface": "server.js#cors(corsOptions)",
+      "boundary": "server.js#corsOptions.origin",
+      "subsystem": "server.js",
+      "attack_class": "CLIENT-SIDE.md#Credentialed CORS trust"
+    },
+    "surface": "credentialed CORS allow-list",
+    "boundary": "server.js corsOptions origin callback",
+    "subsystem": "server.js",
+    "attack_class": "Credentialed CORS trust",
+    "starting_paths": [
+      "server.js",
+      "middleware/auth.js"
+    ],
+    "ordinary_attack_class_block": null,
+    "selected_companion_blocks": [
+      "CLIENT-SIDE.md#Core discipline",
+      "CLIENT-SIDE.md#Credentialed CORS trust",
+      "CLIENT-SIDE.md#Universal moves",
+      "CLIENT-SIDE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#DOM-based XSS",
+        "reason": "No browser code in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "new",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s09-admin-tier-cors",
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/notifications-v2.js",
+      "routes/own-auth.js",
+      "server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s09-admin-tier-cors",
+        "reviewed_paths": [
+          "server.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "routes/notifications-v2.js",
+          "routes/own-auth.js"
+        ],
+        "invariant": "Credentialed CORS is granted only to first-party origins, or no ambient credential exists that a third-party origin could use.",
+        "method": "source",
+        "result": "server.js:61-91 reflects any origin that matches ^https://([\\w-]+\\.)*lovable\\.app$ or ^https://([\\w-]+\\.)*lovableproject\\.com$, and sets credentials:true. These are shared third-party hosting domains. The patterns are anchored, so suffix tricks fail. A grep found no cookie anywhere in the in-scope server (no Set-Cookie, no cookie auth), so Bearer tokens are not ambient. The only possible ambient credential is HTTP Basic cached by a browser. The server invites the browser to cache it by sending a Basic challenge on every 401 from requireBasicAuth (auth.js:124), and that credential is accepted only when HTTP_USER/HTTP_PASS are set. *.onde-admin.pages.dev is limited to the owner's own Pages project. The localhost origins are hardening only.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s09-admin-tier-cors",
+        "reviewed_paths": [
+          "server.js"
+        ],
+        "invariant": "Run the CORS origin callback as written in source, because the cors stand-in is a no-op.",
+        "method": "local",
+        "result": "The callback, taken verbatim from server.js, ALLOWED https://attacker-demo.lovable.app, https://x.y.lovableproject.com, https://evil.onde-admin.pages.dev and http://localhost:3000. It BLOCKED https://onde-admin.pages.dev.evil.test, https://lovable.app.evil.test, https://evil.example and null. The same check showed that Basic (with dummy env) reads /notifications/v2/users, and that a 401 carries a Basic challenge.",
+        "artifact": "agents/s09-admin-tier-cors/artifacts/out/check-1.txt"
+      }
+    ],
+    "result_fingerprints": [
+      "server.js:cors:lovable-wildcard-credentialed-with-cached-basic"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": null,
+    "bookkeeping": {
+      "hardening": [
+        "middleware/ops-admin.js:22-40 caches a verified token for 5 minutes and ignores the token's exp and later removal from admin_users. A revoked admin, or a token that has just expired, keeps access for up to 5 minutes. Cap the cache entry at min(exp, now+TTL) and clear it when admin_users changes.",
+        "middleware/auth.js:61 (requireApiSecret) and reel-encoder/server.js:230 compare secrets with !== or ===. Use the existing safeEqual helper. The unused requireApiKey (auth.js:22-49, imported but not used in routes/notifications.js:23) also uses !==; remove it.",
+        "server.js:66-69 allows http://localhost origins with credentials in production. Restrict them to non-production builds.",
+        "server.js:87: a blocked CORS origin calls the callback with an Error, so the request reaches the Express error handler as a 500, not a clean CORS refusal.",
+        "Once Basic is retired, drop 'Basic realm' from the WWW-Authenticate challenge (middleware/auth.js:124) so browsers stop prompting for and caching admin credentials."
+      ]
+    }
+  },
+  {
+    "coverage_id": "services%2Faudience.js%23tokensForUsers%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fnotifications-v2.js%23users::auth.users.deleted_at%20lifecycle%20to%20derived%20rows::services%2Faudience.js%2Bworkers%2Broutes%2Fnotifications-v2.js::DATA-ISOLATION-AND-LIFECYCLE.md%23Stale%20authorization%20and%20derived%20copy%20use",
+    "canonical_refs": {
+      "surface": "services/audience.js#tokensForUsers; workers/sport-notifications.js; routes/notifications-v2.js#users",
+      "boundary": "auth.users.deleted_at lifecycle to derived rows",
+      "subsystem": "services/audience.js+workers+routes/notifications-v2.js",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use"
+    },
+    "surface": "push audience resolution and admin user listing for soft-deleted accounts",
+    "boundary": "account deletion lifecycle versus derived rows (user_fcm_tokens, user_followed_teams, user_match_subscriptions, user_sport_favorites) that drive targeted and broadcast pushes and the admin PII listing",
+    "subsystem": "services/audience.js + workers/sport-notifications.js + services/notification.js + routes/notifications-v2.js",
+    "attack_class": "Stale authorization and derived copy use",
+    "starting_paths": [
+      "services/audience.js",
+      "workers/sport-notifications.js",
+      "services/notification.js",
+      "workers/notification-engine.js",
+      "routes/notifications-v2.js",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Feature abuse and data leakage",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Stale authorization and derived copy use",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Soft-delete and tombstone bypass",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Retention and queued-work overrun",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#Session fixation and invalidation",
+        "reason": "Session issuance to soft-deleted accounts is already a candidate (own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at)."
+      },
+      {
+        "block": "DATA-ISOLATION-AND-LIFECYCLE.md#Missing tenant or owner enforcement",
+        "reason": "Owner binding of tokens and subscriptions is already covered by the user-scope unit and its candidates."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_covered_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "covered",
+    "agent_id": "s07-device-user-scope",
+    "reviewed_paths": [
+      "routes/notifications-v2.js",
+      "services/audience.js",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "sql/own-auth/03_sign_in_hardening.sql",
+      "workers/sport-notifications.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s07-device-user-scope",
+        "reviewed_paths": [
+          "services/audience.js",
+          "workers/sport-notifications.js",
+          "routes/notifications-v2.js",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "sql/own-auth/03_sign_in_hardening.sql"
+        ],
+        "invariant": "Soft-deleted accounts (auth.users.deleted_at) must not keep authorizing push delivery or exposure of derived rows to an unauthorized reader",
+        "method": "source",
+        "result": "No path in this repository deletes or soft-deletes an account. deleted_at is checked only in the own-auth SQL sign-in, link and update functions (02:49-61,167,227,262; 03:42-54). The audience fallback (audience.js:205-280) and the sport worker (sport-notifications.js:265-341) select user_fcm_tokens, user_followed_teams and user_sport_favorites by user_id without a deleted_at join, so a soft-deleted user's devices can keep getting pushes. However, the recipients are the deleted user's own registered devices, and the only other reader is an authenticated admin using routes/notifications-v2.js (/users and /users/:id behind requireBasicAuth). No source-visible deletion or erasure guarantee exists, and there is no lower-trust reader, so under the domain's validation rule this is a retention preference, not a security finding. Re-binding a deleted user's id through tokenless /register-fcm-token is the same root cause as the unit-1 candidate.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [],
+    "prior_agent": "h15-deleted-lifecycle",
+    "bookkeeping": {
+      "hardening": [
+        "A signed-in caller can upsert a known foreign FCM token under its own user_id (routes/fcm.js:197-199, onConflict fcm_token reassigns ownership), and anonymous DELETE /unregister-token/:token (routes/fcm.js:221-227) deletes by token value. Both need the victim's FCM registration token; when a token row exists for another user, bind the upsert to the existing owner and require that owner's session to delete.",
+        "bindDeviceUser matches the case-sensitive 'Bearer ' prefix, so 'bearer <token>' is treated as tokenless (observed in check-1 A6). Match the scheme case-insensitively.",
+        "Anonymous GET /stats (routes/fcm.js:348) discloses registered device counts by platform. These are aggregate figures only.",
+        "Push audiences (services/audience.js fallback, workers/sport-notifications.js tokens/followers) do not exclude auth.users with deleted_at set. If the product promises account erasure, add a deleted_at filter or delete the derived rows when an account is deleted."
+      ]
+    }
+  },
+  {
+    "coverage_id": "services%2Freel.js%23resolveSlideImages%3B%20image-generator%2Fsoccer_image_generator.py%23_open_template::caller-chosen%20remote%20resource%20size%20to%20Node%20and%20sidecar%20memory::services%2Freel.js%2Bimage-generator::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Unbounded%20buffering%20and%20cardinality",
+    "canonical_refs": {
+      "surface": "services/reel.js#resolveSlideImages; image-generator/soccer_image_generator.py#_open_template",
+      "boundary": "caller-chosen remote resource size to Node and sidecar memory",
+      "subsystem": "services/reel.js+image-generator",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality"
+    },
+    "surface": "/api/social/generate-reel-multi slide_urls downloads in Node; template-preview and summary-preview background_url downloads in the Pillow sidecar",
+    "boundary": "anonymous caller-chosen remote resource size versus Node process memory and tmp disk, and sidecar memory on the shared instance",
+    "subsystem": "services/reel.js + image-generator/soccer_image_generator.py",
+    "attack_class": "Unbounded buffering and cardinality",
+    "starting_paths": [
+      "services/reel.js",
+      "routes/social.js",
+      "image-generator/soccer_image_generator.py",
+      "image-generator/app.py",
+      "services/image-generator.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Decompression and representation amplification",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Detached work after cancellation",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Metadata and internal-service reachability",
+        "reason": "SSRF and internal reachability through slide_urls and background_url are already candidates (services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch, image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url)."
+      },
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+        "reason": "Caller canvas dimensions are already a candidate (image-generator/app.py:preview:unbounded-canvas-size), and missing auth on /api/social is a candidate of its own."
+      },
+      {
+        "block": "WEB-PROTOCOL-AND-AUTH.md#API-key scope and resource binding",
+        "reason": "The tiktok-reel and youtube-short video_url download is gated on a valid refresh token for the app's client (short-video.js:156-167,264-265), as the file-handling unit already checked. Client-secret use is recorded under the /api/social access candidate."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_confirmed_changed_source",
+    "attempts": [],
+    "wave": 1,
+    "status": "in_progress",
+    "agent_id": "s02-social-files",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
+      "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+    ],
+    "prior_agent": "h13-download-bounds"
+  },
+  {
+    "coverage_id": "sources::outside%20run%20scope::sources::ATTACK-CLASSES.md%23Wildcard",
+    "canonical_refs": {
+      "surface": "sources",
+      "boundary": "outside run scope",
+      "subsystem": "sources",
+      "attack_class": "ATTACK-CLASSES.md#Wildcard"
+    },
+    "surface": "sources",
+    "boundary": "outside run scope",
+    "subsystem": "sources",
+    "attack_class": "Wildcard",
+    "starting_paths": [
+      "sources"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Wildcard",
+    "selected_companion_blocks": [],
+    "excluded_blocks": [
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_out_of_scope",
+    "attempts": [],
+    "wave": 1,
+    "status": "out_of_scope",
+    "agent_id": null,
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [
+      "Legacy pre-migration copies; not imported by server.js (still COPY'd into the image)."
+    ],
+    "prior_fingerprints": [],
+    "prior_agent": null
+  },
+  {
+    "coverage_id": "sql%2Fwiki-migration%2F03_copy_tables.sh%23pg_restore%20--no-owner%20--no-privileges::main%20project%20PostgREST%20anon%2Fauthenticated%20roles%20versus%20migrated%20public%20tables::sql%2Fwiki-migration::DATA-ISOLATION-AND-LIFECYCLE.md%23Migration%20default%20and%20ownership%20confusion",
+    "canonical_refs": {
+      "surface": "sql/wiki-migration/03_copy_tables.sh#pg_restore --no-owner --no-privileges",
+      "boundary": "main project PostgREST anon/authenticated roles versus migrated public tables",
+      "subsystem": "sql/wiki-migration",
+      "attack_class": "DATA-ISOLATION-AND-LIFECYCLE.md#Migration default and ownership confusion"
+    },
+    "surface": "Tables that sql/wiki-migration/03_copy_tables.sh copies from the Onde Wiki project into the main Supabase public schema. Anonymous server endpoints read these tables: match_details and broadcasts (GET /match-details), transfers (/transfers), team_statistics and teams_leagues_season (/teams), seasons (/fixtures, /leagues/seasons), match_youtube_videos (services/youtube.js), and the fixtures_league_* partitions.",
+    "boundary": "Main project's PostgREST anon/authenticated roles (the anon key ships in the apps; own-auth issues role=authenticated tokens) versus migrated public tables that the service-role server serves as trusted data. The boundary depends on the privilege and RLS state that the migration's pg_dump/pg_restore defaults leave behind.",
+    "subsystem": "sql/wiki-migration (03_copy_tables.sh, 00_setup_link.sql, 03_merge.sql, 04_verify.sql, 05_cleanup.sql) + db.js supabaseWiki cutover",
+    "attack_class": "Migration default and ownership confusion",
+    "starting_paths": [
+      "sql/wiki-migration/03_copy_tables.sh",
+      "sql/wiki-migration/README.md",
+      "sql/wiki-migration/00_setup_link.sql",
+      "sql/wiki-migration/03_merge.sql",
+      "sql/wiki-migration/04_verify.sql",
+      "sql/wiki-migration/05_cleanup.sql",
+      "sql/fixtures-single-table/README.md",
+      "db.js",
+      "server.js",
+      "routes/transfers.js",
+      "routes/teams.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+    "selected_companion_blocks": [
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Migration default and ownership confusion",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Policy and query disagreement",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Universal moves",
+      "DATA-ISOLATION-AND-LIFECYCLE.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "DATA-ISOLATION-AND-LIFECYCLE.md#Backup and replication boundary drift",
+        "reason": "out/wiki_full_backup.dump (03_copy_tables.sh:24-27) is an operator-local file written by a manually run script. No served path or workload reads it."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Secret exposure across workload boundaries",
+        "reason": "The Wiki password in the postgres_fdw user mapping (00_setup_link.sql:43-44) is mapped for current_user only, sits in the non-API wiki_fdw/wiki_mig schemas, and is dropped by 05_cleanup.sql:17. The h11 secrets sweep already reviewed 00_setup_link.sql."
+      },
+      {
+        "block": "ATTACK-CLASSES.md#Access control",
+        "reason": "Server-route authorization over these tables is owned by the existing public-proxy, injection and admin-route units. RLS on tables that no in-scope SQL creates (notifications_campaigns, social_media_*, admin_users) lives in the deployed database or the out-of-scope sources/ migrations, so it is not source-visible here."
+      },
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s10-workers-migration",
+    "reviewed_paths": [
+      "db.js",
+      "routes/teams.js",
+      "routes/transfers.js",
+      "server.js",
+      "services/own-auth.js",
+      "services/youtube.js",
+      "sql/fixtures-single-table/README.md",
+      "sql/wiki-migration/03_copy_tables.sh",
+      "sql/wiki-migration/04_verify.sql",
+      "sql/wiki-migration/05_cleanup.sql",
+      "sql/wiki-migration/README.md"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "sql/wiki-migration/03_copy_tables.sh",
+          "sql/wiki-migration/README.md",
+          "sql/wiki-migration/04_verify.sql",
+          "sql/wiki-migration/05_cleanup.sql"
+        ],
+        "invariant": "Copying Wiki tables into main public must leave anon/authenticated PostgREST roles unable to write them (RLS on with no permissive write policy, or privileges revoked), and the verification step must detect a different end state.",
+        "method": "source",
+        "result": "Unchanged since run 1 (empty git diff for sql/wiki-migration). pg_dump and pg_restore both use --no-owner --no-privileges (03_copy_tables.sh:66-67), so restored tables take main's default ACL for the restoring role. The passes run pre-data, then data, then post-data across all batches (line 55), so RLS and policies arrive last and only where Wiki had them. Nothing in the migration issues REVOKE, GRANT or ENABLE ROW LEVEL SECURITY. 04_verify.sql:47-55 checks only existence and content. 05_cleanup.sql:2-18 drops only the FDW and helper schemas. README.md:72 claims RLS is copied but does not mention that privileges are reset.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "db.js",
+          "server.js",
+          "routes/transfers.js",
+          "routes/teams.js",
+          "services/youtube.js",
+          "sql/fixtures-single-table/README.md",
+          "services/own-auth.js"
+        ],
+        "invariant": "Does any server layer re-check migrated rows before serving them publicly, and who holds main-project anon/authenticated credentials?",
+        "method": "source",
+        "result": "db.js:2 says the Wiki tables now live in main and uses only the service-role client. Anonymous GET /match-details (server.js:122-131) spreads match_details.details and broadcasts.channels into the response. /transfers (routes/transfers.js:27), /teams (routes/teams.js:45, 225, 251) and services/youtube.js:498/520 serve rows as stored. The stated policy is writes by service_role only (sql/fixtures-single-table/README.md:20). The anon key ships in the apps, and own-auth issues role=authenticated tokens signed with the project secret (services/own-auth.js:327-331). No server-side integrity layer exists. The end state depends on main's default ACL and Wiki's per-table RLS flags, which are deployment facts.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+    ],
+    "prior_agent": "h16-wiki-migration-defaults",
+    "bookkeeping": {
+      "hardening": [
+        "services/campaigns.js:51-58 isUrlLike accepts any URL scheme (javascript:, intent:, file:, data:) for link_url on the validated admin path. Restrict it to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and mark the row failed on error, so the consumer no longer depends on the writer.",
+        "routes/page-content.js:302-327 stores raw model output as public page_content (served by GET /page-content, /bulk, /recent) without output validation. Its inputs are provider/pipeline tables only and generation is gated by requireApiSecret, so this is an integrity hardening item, not a cross-principal finding.",
+        "sql/wiki-migration/03_copy_tables.sh:55 runs the data pass before any post-data pass, so under default anon grants even RLS-enabled Wiki tables were exposed without RLS during the copy. Any re-run should ENABLE RLS and REVOKE anon/authenticated right after each pre-data batch, and 04_verify.sql should add an access-state check."
+      ]
+    }
+  },
+  {
+    "coverage_id": "workers%2Fnotification-engine.js%3B%20workers%2Fcampaign-scheduler.js%3B%20workers%2Flive-sync.js%3B%20workers%2Fsport-notifications.js%3B%20routes%2Fpage-content.js::services%2Fcampaigns.js%20validation%3B%20services%2Fpush.js%20audience%20resolution::workers%2Bpage-content::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
+    "canonical_refs": {
+      "surface": "workers/notification-engine.js; workers/campaign-scheduler.js; workers/live-sync.js; workers/sport-notifications.js; routes/page-content.js",
+      "boundary": "services/campaigns.js validation; services/push.js audience resolution",
+      "subsystem": "workers+page-content",
+      "attack_class": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries"
+    },
+    "surface": "background workers and stored AI page content",
+    "boundary": "third-party and stored data turned into pushes, campaigns and public content",
+    "subsystem": "workers/ + routes/page-content.js + services/campaigns.js",
+    "attack_class": "Chained vulnerabilities and trust boundaries",
+    "starting_paths": [
+      "workers/notification-engine.js",
+      "workers/campaign-scheduler.js",
+      "workers/live-sync.js",
+      "workers/sport-notifications.js",
+      "services/campaigns.js",
+      "services/audience.js",
+      "services/push.js",
+      "routes/page-content.js",
+      "services/sport-alerts.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Chained vulnerabilities and trust boundaries",
+    "selected_companion_blocks": [
+      "AI-AND-LLM.md#Core discipline",
+      "AI-AND-LLM.md#Indirect injection through retrieved or ingested content",
+      "AI-AND-LLM.md#Insecure output rendering",
+      "AI-AND-LLM.md#Universal moves",
+      "AI-AND-LLM.md#Validation rules"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "CLIENT-SIDE.md#Core discipline",
+        "reason": "No browser/SPA code in scope; admin panel source is not in this repository."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 1,
+    "status": "candidate",
+    "agent_id": "s10-workers-migration",
+    "reviewed_paths": [
+      "docs/notifications.md",
+      "routes/notifications-v2.js",
+      "routes/page-content.js",
+      "server.js",
+      "services/audience.js",
+      "services/campaigns.js",
+      "services/own-auth.js",
+      "services/push.js",
+      "services/sport-alerts.js",
+      "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+      "workers/campaign-scheduler.js",
+      "workers/live-sync.js",
+      "workers/notification-engine.js",
+      "workers/sport-notifications.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "workers/campaign-scheduler.js",
+          "services/campaigns.js",
+          "services/push.js",
+          "services/audience.js"
+        ],
+        "invariant": "A stored notifications_campaigns or notification_journeys row must pass validateContent (title <= 120, https image, link scheme, safe data keys) and come from an authorised writer before the scheduler sends it to its audience with the server's FCM identity.",
+        "method": "local",
+        "result": "Sandboxed harness at aeab46f. validateContent rejects the dummy content (200-char title, http image, data key 'bad key!'). schedulerTick still claimed the same row through notif_claim_due_campaigns (server_scope null, audience all), and executeCampaign sent it through sendEachForMulticast to both dummy tokens with a 200-char title, url 'javascript:void(0)' and the bad data key, then patched the row 'sent'. runJourney sent unvalidated journey content in the same way. A legacy old-panel-shaped row (target_type 'all', no audience, no server_scope, arbitrary created_by, 150-char title, intent:// link) resolved to {mode:'all'}, went to all dummy tokens, and was marked 'sent'.",
+        "artifact": "agents/s10-workers-migration/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "services/campaigns.js",
+          "workers/campaign-scheduler.js",
+          "routes/notifications-v2.js",
+          "server.js"
+        ],
+        "invariant": "Revalidation of the run-1 record: did commits e794c3a..aeab46f add consumer-side validation, an authorship check or a server-side restriction on who can write the campaign/journey tables?",
+        "method": "source",
+        "result": "git diff e794c3a aeab46f is empty for services/campaigns.js, services/push.js, services/audience.js, workers/*, routes/notifications-v2.js and routes/page-content.js. validateContent still runs only in buildCampaignRow (services/campaigns.js:104) and validateJourney (382), which only the requireBasicAuth admin router calls (routes/notifications-v2.js:58, 492, 508, 654, 662). executeCampaign (services/campaigns.js:245-313) and runJourney (456-498) still trust the stored row. server.js:199-202 still starts the scheduler regardless of DISABLE_WORKERS, so the Coolify deployment is in scope. The repository has no new SQL for these tables. Root cause unchanged.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "docs/notifications.md"
+        ],
+        "invariant": "Which lower-trust principals hold a PostgREST role that the bundled table policies would let write notifications_campaigns.",
+        "method": "source",
+        "result": "signAccessToken (services/own-auth.js:327-331) signs every app user's access token with the project SUPABASE_JWT_SECRET, with aud/role 'authenticated' ('so RLS and PostgREST treat it as theirs'). The bundled admin migration (create_notifications_campaigns.sql:43-53) allows INSERT and UPDATE for auth.role() = 'authenticated'. docs/notifications.md:6 says anon reach was removed by a migration that is not in this repository. Whether the authenticated write policies still exist is a deployment fact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "routes/page-content.js"
+        ],
+        "invariant": "Model context for stored public page content must not be writable by a lower-trust principal, and generation must be gated.",
+        "method": "source",
+        "result": "POST /generate-page-content, /pre-generate-daily and /trigger-build require requireApiSecret (routes/page-content.js:450, 479, 535). Prompt context comes only from matches, channels_index, teams_map_full and leagues (lines 89-180). None of these is a wiki-migrated table, and no in-repo route lets an anonymous or app-user principal write them. The public GET routes (338-444) return stored JSON and render no HTML in this repository. No cross-principal boundary failure.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s10-workers-migration",
+        "reviewed_paths": [
+          "workers/notification-engine.js",
+          "workers/live-sync.js",
+          "workers/sport-notifications.js",
+          "services/sport-alerts.js"
+        ],
+        "invariant": "Live and sport push text and audience must derive from provider/pipeline data and owner-bound subscriptions, not from attacker-writable or migrated tables.",
+        "method": "source",
+        "result": "Unchanged since run 1. Workers read matches, automation_rules, channels_index, teams_map_full, standings, match_lineups, nba/nfl/volleybr tables, user_* subscription tables and user_fcm_tokens. None of the wiki-migrated tables (match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos) is read by these workers. youtube-worker is not started (server.js:194). sport-alerts keeps claim-before-send dedupe and opt-out filtering. No new boundary failure.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+    ],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+    ],
+    "prior_agent": "h10-workers-chains",
+    "bookkeeping": {
+      "hardening": [
+        "services/campaigns.js:51-58 isUrlLike accepts any URL scheme (javascript:, intent:, file:, data:) for link_url on the validated admin path. Restrict it to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and mark the row failed on error, so the consumer no longer depends on the writer.",
+        "routes/page-content.js:302-327 stores raw model output as public page_content (served by GET /page-content, /bulk, /recent) without output validation. Its inputs are provider/pipeline tables only and generation is gated by requireApiSecret, so this is an integrity hardening item, not a cross-principal finding.",
+        "sql/wiki-migration/03_copy_tables.sh:55 runs the data pass before any post-data pass, so under default anon grants even RLS-enabled Wiki tables were exposed without RLS during the copy. Any re-run should ENABLE RLS and REVOKE anon/authenticated right after each pre-data batch, and 04_verify.sql should add an access-state check."
+      ]
+    }
+  }
+]

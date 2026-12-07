@@ -1,0 +1,123 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fsocial.js%23router::server.js%23app.use%28%27%2Fapi%2Fsocial%27%2C%20socialRouter%29::routes%2Fsocial.js::ATTACK-CLASSES.md%23Access%20control",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "server.js",
+        "routes/social.js",
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "services/own-auth.js",
+        "services/reel.js",
+        "services/reel-compose.js",
+        "services/reel-library.js",
+        "services/short-video.js",
+        "routes/videos.js",
+        "routes/page-content.js",
+        "routes/fcm.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s01-social-gate",
+          "reviewed_paths": [
+            "server.js",
+            "middleware/ops-admin.js",
+            "middleware/auth.js",
+            "services/own-auth.js"
+          ],
+          "invariant": "Every /api/social/* request is gated by requireOpsAdmin before the social router runs. The only exception is GET of the two bundled template-background routes.",
+          "method": "source",
+          "result": "server.js:173-174 adds a mount-level middleware before app.use('/api/social', socialRouter) at server.js:175. It calls next() only when the method is GET and the mount-relative req.path matches /^\\/template-backgrounds(\\/[^/]+)?\\/?$/. Every other request goes to requireOpsAdmin (middleware/ops-admin.js:15-45). That check needs a Bearer token. verifyAccessToken (services/own-auth.js:355-366) checks it as HS256 with aud=authenticated, role=authenticated and a sub. The sub must also have an admin_users row. Basic Auth is never accepted on this mount, so the env-conditional HTTP_USER/HTTP_PASS fallback in requireBasicAuth does not apply. The regex is case-sensitive while Express routing is case-insensitive, so any mismatch fails closed (the request needs admin). Encoded slashes and dot segments either fail the regex or fail to match a template route. The run-1 root cause (unauthenticated mount) is closed.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s01-social-gate",
+          "reviewed_paths": [
+            "routes/social.js",
+            "server.js",
+            "routes/videos.js",
+            "routes/page-content.js",
+            "routes/fcm.js",
+            "services/reel.js",
+            "services/reel-compose.js",
+            "services/reel-library.js",
+            "services/short-video.js"
+          ],
+          "invariant": "No parallel route reaches the social router or its reel, short-video, image or Anthropic sinks with a weaker gate, and the public exception serves only the bundled template files.",
+          "method": "source",
+          "result": "socialRouter is imported only in server.js:33 and mounted only at server.js:175. The root-mounted routers mounted earlier (videosRouter, pageContentRouter, fcmRouter) define no /api/social paths. The reel and short-video services are imported only by routes/social.js. Of their dependencies, services/image-generator.js is also used by routes/images.js behind requireBasicAuth (a peer admin unit), and reel-compose and reel-library are reached only through social.js and reel.js. In the social router, only GET /template-backgrounds (routes/social.js:557) and GET /template-backgrounds/:filename (routes/social.js:574) match the exception regex. The :filename handler applies path.basename, an extension allowlist regex and a startsWith(TEMPLATES_DIR + sep) check, so it serves only the bundled png and jpeg backgrounds.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s01-social-gate",
+          "reviewed_paths": [
+            "server.js",
+            "routes/social.js",
+            "middleware/ops-admin.js"
+          ],
+          "invariant": "Anonymous callers, callers with a forged or Basic credential, and signed-in non-admin users are refused on paid, publishing and read routes before any handler work. An admin reaches the handler.",
+          "method": "local",
+          "result": "Ran in-process dispatch through the real server.js middleware in sandbox.sh (no network, stubbed Supabase whose admin_users lookup returns a row only for a dummy admin sub). Anonymous POST to generate-caption, generate-summary, generate-reel, generate-reel-multi, summary-preview and graph/*, and anonymous GET of summary, reels, reel-voices and /Summary all returned 401 with zero downstream calls. Basic a:b returned 401, Bearer garbage returned 401, and a valid non-admin user token returned 403 on POST generate-caption and GET reels. A dummy admin token reached the handler (400 api_football_id is required). Stub caveat: the express stand-in does not rewrite req.path at mounts, so the public template-background allowance was verified only by source review.",
+          "artifact": "agents/s01-social-gate/artifacts/out/check-1.txt"
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Fsocial.js%23router::routes%2Fsocial.js%23Anthropic%2FElevenLabs%2Fsidecar%20invocations::routes%2Fsocial.js::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "routes/social.js",
+        "services/reel.js",
+        "routes/page-content.js",
+        "middleware/auth.js",
+        "server.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s01-social-gate",
+          "reviewed_paths": [
+            "routes/social.js",
+            "server.js"
+          ],
+          "invariant": "Operator-paid Anthropic generations, ElevenLabs TTS, sidecar renders and encoder work on /api/social cannot be triggered by a principal below admin.",
+          "method": "source",
+          "result": "Anthropic is called only from these routes: messages.create at routes/social.js:282 (generate-caption), :379 (generate-caption-multi), :499 (generate-image path) and :1065 (generateMultiReelScript, called from generate-reel-multi). ElevenLabs is called only through services/reel.js generateVoiceOver, from the generate-reel routes. Sidecar previews and renders run from template-preview, summary-preview, generate-image and generate-summary. All of these are POST routes or non-template GETs, so the server.js:173-174 gate always applies requireOpsAdmin. This closes run-1 records routes/social.js:anthropic-generation:anonymous-unmetered-spend and the anonymous reach of image-generator/app.py:preview:unbounded-canvas-size. The remaining sidecar canvas bound belongs to the peer resource-exhaustion and sidecar units. A request from an admin is their own spend.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s01-social-gate",
+          "reviewed_paths": [
+            "services/reel.js"
+          ],
+          "invariant": "An ElevenLabs request built from caller input cannot redirect to other ElevenLabs API paths, and its character count is bounded.",
+          "method": "source",
+          "result": "At aeab46f, generateVoiceOver (services/reel.js, about lines 380-395) rejects any voiceId that does not match ^[A-Za-z0-9]{1,64}$. It also applies encodeURIComponent in the URL and rejects non-string text or text longer than MAX_VOICE_TEXT_CHARS (default 2500), before the fetch. The run-1 root cause services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId is closed. The route is also admin-only now. Slide URLs are limited to https, the same origin as R2_PUBLIC_BASE_URL and a social-media/ prefix, with redirect: 'error', a 20-second timeout and a 15 MiB read cap; their detail belongs to the peer resource-handling unit.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s01-social-gate",
+          "reviewed_paths": [
+            "routes/page-content.js",
+            "middleware/auth.js"
+          ],
+          "invariant": "Anthropic page-content generation, whose output is served publicly, cannot be triggered anonymously, and its prompt inputs are not caller-written content that crosses into public output.",
+          "method": "source",
+          "result": "POST /generate-page-content, /pre-generate-daily and /trigger-build (routes/page-content.js:450, 479, 535) use requireApiSecret, which fails closed when API_SECRET is unset because a non-empty token !== undefined. The caller controls only league_id, date (format-checked) and force_regenerate. The prompt content comes from stored match rows, not free text the caller supplies. The API_SECRET comparison method belongs to the peer admin-middleware unit. Public rendering of stored output happens on a site outside this repository.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "routes/social.js:323-336 (generate-caption-multi) passes an unbounded api_football_ids array into one .in() lookup and one Anthropic prompt. The route is admin-only now, so this is operator self-spend, but a cap like MAX_REEL_SLIDES (routes/social.js:1115) would bound accidental cost.",
+    "The server.js:173-174 exception relies on a hand-written regex over req.path that is separate from the router's own matching. Moving the two template-background GET routes into a separate public router mounted before a plain app.use('/api/social', requireOpsAdmin, socialRouter) would remove the dual-parser dependency. Today it fails closed.",
+    "middleware/ops-admin.js:11-12 caches an admin decision per token for 5 minutes and does no revocation lookup. An admin removed from admin_users, or a signed-out admin token, keeps /api/social access for up to 5 minutes or until the token expires. The middleware is owned by the peer admin-middleware unit."
+  ],
+  "uncovered": []
+}

@@ -1,0 +1,28 @@
+Firebase Admin initialized
+--- 1. validateContent on the same content (what the admin API path enforces)
+validateContent: REJECTED -> Title is too long (max 120 characters) (field title)
+validateContent title>120: REJECTED -> Title is too long (max 120 characters)
+validateContent image http: REJECTED -> Image must be an https:// URL
+validateContent bad data key: REJECTED -> "bad key!" cannot be used as a data key
+--- 2. scheduler tick with one claimed due row (server_scope null)
+[scheduler] ▶ campaign 4242 "dummy-unvalidated"
+[push] ▶ campaign #4242 → all devices
+[push] ✔ campaign #4242: 1/2 delivered, 0 failed, 0 dead tokens removed
+fcm sends: 1
+fcm method: sendEachForMulticast tokens: ["dummy-token-a","dummy-token-b"]
+fcm data.title length: 200
+fcm data.url: javascript:void(0) | data.link: javascript:void(0) | data.imageUrl: http://127.0.0.1/dummy.png
+fcm data keys: ["bad key!","url","campaignId","type","title","body","imageUrl","matchImageUrl","link","notificationGroup","notificationTag","sentAt"]
+final campaign patch: "sent"
+--- 3. journey variant: runJourney on a stored row with unvalidated content
+[push] ▶ journey #77 → 1 user(s)
+[push] ✔ journey #77: 1/1 delivered, 0 failed, 0 dead tokens removed
+journey result: {"sent":1,"devices":1,"success":1} fcm sends: 1
+journey fcm data.title length: 200 | url: javascript:void(0) | keys: ["bad key!","journeyId","type","title","body","imageUrl","matchImageUrl","url","link","notificationGroup","notificationTag","sentAt"]
+--- 4. legacy old-panel row: target_type all, no audience, no server_scope, arbitrary created_by
+resolved audience: {"mode":"all"}
+[push] ▶ campaign #9001 → all devices
+[push] ✔ campaign #9001: 1/2 delivered, 0 failed, 0 dead tokens removed
+legacy result recipients/success: 2 1 fcm sends: 1
+legacy fcm tokens: ["dummy-token-a","dummy-token-c"] | title length: 150 | url: intent://dummy#Intent;end
+legacy final patch status: "sent"

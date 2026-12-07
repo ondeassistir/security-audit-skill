@@ -67,7 +67,7 @@ How to use it:
    Output (stdout+stderr, capped 256 KiB) lands in scratch/out/<output-name>.txt. Use output names check-1 .. check-5 only.
 4. Report a local check with artifact "agents/<your-agent-id>/artifacts/out/check-N.txt". The parent promotes it after you
    return; if promotion fails the parent treats it as a needs_validation promotion blocker.
-Python sidecar code cannot run (Flask/pytz missing); for it use source review or a pure-function harness only if
+Stub notes for run 2: the S3 stand-in also exports HeadBucketCommand; loopback is DOWN in the sandbox network namespace, so no socket tests (use in-process dispatch). Python sidecar code cannot run (Flask/pytz missing); for it use source review or a pure-function harness only if
 it needs nothing missing (python3 + Pillow + requests exist on the host but are NOT exposed through this runner — do
 not run Python target code outside the runner). Never run target code outside sandbox.sh.
 """
@@ -94,7 +94,23 @@ def build(agent, unit_ids, peers):
     parts.append("# Excluded blocks\n\n" + "\n".join(f"- {e['block']}: {e['reason']}" for e in excl))
     parts.append("# Core hunting method\n\n```text\n" + METHOD + "\n```\n\n```text\n" + PROMO + "\n```")
     parts.append("# Core validation rules\n\n```text\n" + RULES + "\n```")
-    parts.append("# Exclusions and peers\n\nCarried same-source prior confirmed exclusions: none (first run).\n\nPeer-owned current coverage IDs (do not duplicate; report cross-boundary leads under `uncovered` only if no peer unit covers them):\n" + "\n".join(f"- {p}" for p in peers))
+    PF = {f["fingerprint"]: f for f in json.load(open("/home/user/security-audit-skill/audits/onde-server/run-1/findings.json"))}
+    prior_lines = []
+    for u in units:
+        for fp in u.get("prior_fingerprints", []):
+            f = PF.get(fp)
+            if not f: continue
+            bl = "; ".join(b.get("reason", b.get("blocker", "")) if isinstance(b, dict) else str(b) for b in f.get("blockers", []))[:400]
+            prior_lines.append(f"- [{f['verdict']}] `{fp}`: {f['title']}" + (f"\n  - run-1 blocker: {bl}" if bl else ""))
+    parts.append("# Prior run (run 1 at e794c3a) and revalidation duty\n\n"
+        "Run 1 produced the records below in your units. Fixes landed in commits 57cb70e..aeab46f; some of these records' source changed and some did not (check with git -C /home/user/audit-src/onde-server diff e794c3a aeab46f -- <path>). "
+        "None is carried as same-source confirmed, so none is excluded from your hunt. For each: (1) check whether the fix in current source actually closes the root cause, "
+        "including bypasses, alternate routes to the same sink, env-conditional fallbacks and the exact conditions under which the new control applies; "
+        "(2) if the root cause still holds at aeab46f, report it again as a current candidate with current file:line evidence (same fingerprint string is fine if the root cause is the same); "
+        "(3) if it is closed, record the source check that shows it in local_checks/reviewed_paths and do not report it. Prior needs_validation records are priority input, not proof.\n"
+        "Deployment claims from the owner's remediation log (audits/onde-server/run-1/REMEDIATION.md) are unobserved deployment facts: Basic Auth vars reportedly removed on both servers; DEVICE_ROUTES_REQUIRE_AUTH not yet set; TRUST_CF_CONNECTING_IP not set; R2_PUBLIC_BASE_URL unset; Coolify runs DISABLE_WORKERS=true; Render runs an older partial port. Never assume them as proof; if decisive, use needs_validation.\n\n"
+        + ("\n".join(prior_lines) if prior_lines else "- (no run-1 records in these units; new surface)"))
+    parts.append("# Exclusions and peers\n\nCarried same-source prior confirmed exclusions: none (every prior confirmed record's source changed).\n\nPeer-owned current coverage IDs (do not duplicate; report cross-boundary leads under `uncovered` only if no peer unit covers them):\n" + "\n".join(f"- {p}" for p in peers))
     parts.append(f"# Your agent identity, paths and result contract\n\n- agent_id: `{agent}`\n- scratch (only place you may write): {RUN}/agents/{agent}/scratch/\n- artifacts (parent-owned, never write): {RUN}/agents/{agent}/artifacts/\n- Promotion allowlist: out/check-1.txt .. out/check-5.txt; per-file limit 262144 bytes, cumulative 1048576 bytes.\n- Do not modify target source, other agents' directories, or any shared run file. Do not install packages. Do not use the network.\n\n"
                  + SANDBOX_NOTE + "\n## Structured hunter result\n\n```json\n" + RESULT + "\n```\n\n" + RESULT_RULES
                  + "\n\n### `confirmed` branch of report-schema.json (verbatim)\n\n```json\n" + json.dumps(BR["confirmed"], indent=2)

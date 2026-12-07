@@ -1,0 +1,15 @@
+[reel] ffmpeg binary: /home/user/security-audit-skill/audits/onde-server/run-2/agents/s03-sidecar-encoder/scratch/run/fake-ffmpeg.sh
+🎬 Encoding reel ../../feeds/dummy-target (5s)...
+  🎞  encoded 5s video [0.0s]
+  ☁️  uploaded to R2 [0.0s]
+🎬 Reel ready: https://r2.example.invalid/social-media/reels/../../feeds/dummy-target.mp4?v=1796601864084 (0.0 MB)
+A tokenUnset noHeader POST /reel-encoder/compose -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/../../feeds/dummy-target.mp4?v=1796601864084","thumbnail_url":"https://r2.example.invalid/social-media/reels/../../feeds/dummy-target.jpg?v=1796601864084","duration":5,"cover_seconds":0,"size":7,"image_source":null,"audio":null}
+🎬 Encoding reel multi/day-2026-09-05 (5s)...
+  🎞  encoded 5s video [0.0s]
+  ☁️  uploaded to R2 [0.0s]
+🎬 Reel ready: https://r2.example.invalid/social-media/reels/multi/day-2026-09-05.mp4?v=1796601864091 (0.0 MB)
+A tokenUnset noHeader POST /compose (id with slash) -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/multi/day-2026-09-05.mp4?v=1796601864091","thumbnail_url":"https://r2.example.invalid/social-media/reels/multi/day-2026-09-05.jpg?v=1796601864091","duration":5,"cover_seconds":0,"size":7,"image_source":null,"audio":null}
+A tokenUnset GET /container-health -> 200 {"status":"ok","busy":false,"features":["single","multi","cover"]}
+B tokenSet noHeader POST /compose -> 401 {"error":"unauthorized"}
+B tokenSet wrongHeader POST /compose -> 401 {"error":"unauthorized"}
+S3 calls: [{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/../../feeds/dummy-target.mp4","Body":"<7 bytes>","ContentType":"video/mp4"}},{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/../../feeds/dummy-target.jpg","Body":"<8 bytes>","ContentType":"image/jpeg"}},{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/multi/day-2026-09-05.mp4","Body":"<7 bytes>","ContentType":"video/mp4"}},{"kind":"s3","cmd":"PutObjectCommand","input":{"Bucket":"dummy-bucket","Key":"social-media/reels/multi/day-2026-09-05.jpg","Body":"<8 bytes>","ContentType":"image/jpeg"}}]

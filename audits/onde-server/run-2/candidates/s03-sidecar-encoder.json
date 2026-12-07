@@ -1,0 +1,172 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "reel-encoder/server.js:authorised:token-fail-open",
+    "title": "Reel encoder accepts unauthenticated /compose jobs and writes public R2 objects under caller-chosen keys when REEL_ENCODER_TOKEN is unset",
+    "description": "The Coolify reel-encoder authenticates /compose and /container-health only with authorised(). That function returns true whenever REEL_ENCODER_TOKEN is empty, and at startup the service only logs a warning. The repository's own README routes the service publicly at https://api.ondeassistir.tv/reel-encoder and states that nothing else guards the URL. The Cloudflare Worker it replaced failed closed when the token was unset. If the token is missing at runtime, any internet caller can submit an encode. Each encode spends up to 60s of ffmpeg time on the shared VPS while holding a 64 MiB body buffer. It then writes caller-supplied image bytes to the public R2 bucket with the encoder's R2 credentials. The single-card path also builds the R2 key from the raw apiFootballId, which sanitiseReelKey cleans only for the temp directory name. A caller can therefore overwrite any existing match reel or thumbnail, or a combined reel under social-media/reels/multi/, and can put '/' or '..' segments into the object key. This was unchanged since run 1 (no diff e794c3a..aeab46f).",
+    "claimed_root_cause": "authorised() at reel-encoder/server.js:229-231 treats an empty REEL_ENCODER_TOKEN as 'no auth required' instead of refusing to serve. Separately, composeAndUpload builds R2 keys from an unsanitised apiFootballId (services/reel-compose.js:563-564), even though server.js:179 computes a sanitised slug and uses it only for mkdtemp.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "reel-encoder/server.js",
+        "line": 254,
+        "scope": "http.createServer handler",
+        "description": "A POST whose last path segment is /compose, for example /reel-encoder/compose through the public Coolify proxy path, reaches the compose branch"
+      },
+      {
+        "kind": "propagation",
+        "file": "reel-encoder/server.js",
+        "line": 229,
+        "scope": "authorised",
+        "description": "Returns true when TOKEN (from REEL_ENCODER_TOKEN, line 64) is empty, so the check at line 257 never rejects"
+      },
+      {
+        "kind": "propagation",
+        "file": "reel-encoder/server.js",
+        "line": 176,
+        "scope": "handleCompose",
+        "description": "apiFootballId is read raw from multipart form data; the sanitised slug (line 179) is used only for the temp dir (line 185)"
+      },
+      {
+        "kind": "propagation",
+        "file": "reel-encoder/server.js",
+        "line": 206,
+        "scope": "handleCompose",
+        "description": "The raw apiFootballId and the caller's image are passed to composeAndUpload"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/reel-compose.js",
+        "line": 563,
+        "scope": "composeAndUpload",
+        "description": "videoKey and thumbKey are built as social-media/reels/${apiFootballId}.mp4/.jpg with no sanitisation"
+      },
+      {
+        "kind": "sink",
+        "file": "services/reel-compose.js",
+        "line": 497,
+        "scope": "uploadToR2",
+        "description": "PutObjectCommand writes to the public R2 bucket with the encoder's R2 credentials under the caller-chosen key"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "reel-encoder/server.js",
+        "line": 230,
+        "description": "return !TOKEN || req.headers['x-reel-token'] === TOKEN; fails open when the token is unset"
+      },
+      {
+        "file": "reel-encoder/server.js",
+        "line": 269,
+        "description": "An unset token only logs a warning; the server keeps serving"
+      },
+      {
+        "file": "reel-encoder/server.js",
+        "line": 255,
+        "description": "Code comment: nothing in front of this checks the token any more, so this check is the only control"
+      },
+      {
+        "file": "reel-encoder/worker/index.js",
+        "line": 88,
+        "description": "The predecessor Worker rejected requests when REEL_ENCODER_TOKEN was unset (fail-closed sibling control)"
+      },
+      {
+        "file": "reel-encoder/README.md",
+        "line": 70,
+        "description": "In-repo deploy spec routes the encoder publicly at https://api.ondeassistir.tv/reel-encoder"
+      },
+      {
+        "file": "services/reel-compose.js",
+        "line": 563,
+        "description": "Raw apiFootballId is interpolated into the R2 object key"
+      },
+      {
+        "file": "services/reel.js",
+        "line": 442,
+        "description": "onde-server sends X-Reel-Token only when its own token is set, so an onde-server/encoder pair that both lack the token keeps working and hides the gap"
+      }
+    ],
+    "blockers": [
+      "Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment. This is a deployment setting not in the repository; with a non-empty token, the bounded check shows /compose returns 401 to callers without the secret.",
+      "Whether https://api.ondeassistir.tv/reel-encoder (or another externally reachable address) currently routes to the reel-encoder container, as reel-encoder/README.md describes.",
+      "Whether R2 (the S3 endpoint at r2.cloudflarestorage.com) stores keys containing '..' segments literally or normalises them. This decides whether apiFootballId can escape the social-media/reels/ prefix, as opposed to only overwriting other reels inside it."
+    ],
+    "validation_plan": {
+      "local": "Done: the bounded harness (agents/s03-sidecar-encoder/artifacts/out/check-1.txt) shows that with REEL_ENCODER_TOKEN unset, a header-less POST /reel-encoder/compose returns 200 and issues PutObject for 'social-media/reels/../../feeds/dummy-target.mp4' and for 'social-media/reels/multi/day-2026-09-05.mp4'. With the token set, the same request returns 401. Regression case: start server.js with REEL_ENCODER_TOKEN unset and assert the process exits or every non-health route returns 401/503. Also post apiFootballId='a/b' and assert a 400 with no PutObject.",
+      "deployment": "The owner checks, without sending any job, that the reel-encoder app's runtime environment in Coolify has a non-empty REEL_ENCODER_TOKEN equal to onde-server's. The owner also confirms in Coolify's proxy configuration whether the /reel-encoder path on api.ondeassistir.tv is still attached to the reel-encoder app, and checks the startup log for the '[reel-encoder] REEL_ENCODER_TOKEN is unset' warning."
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated",
+    "title": "Python image-generator sidecar binds 0.0.0.0:5001 with no auth, so any workload on the container network can bypass the Express admin gates and use its URL-fetch and local-file background loader",
+    "description": "services/image-generator.js describes the sidecar as running on a private loopback port, and only Express routes behind requireBasicAuth (/image) or the admin-gated /api/social call it. The Flask app itself, however, listens on 0.0.0.0. None of its routes check a credential. /preview and /preview-summary accept background_url, which the generator fetches with requests.get (any http/https URL, including internal or metadata addresses) or opens as a local filesystem path and renders into the returned JPEG. Any container that can reach the onde-server container on port 5001 bypasses every Express-side gate. That includes other apps on a shared Coolify Docker network, the internet-facing reel-encoder, or a Render private-network peer. Such a caller gets SSRF from the onde-server network position and can read image files from the container filesystem. It can also run unbounded Pillow work in the process that holds SUPABASE_SERVICE_KEY and all other inherited secrets.",
+    "claimed_root_cause": "app.run(host='0.0.0.0') at image-generator/app.py:386 widens a listener whose only intended client is Express over 127.0.0.1 (services/image-generator.js:22). The Flask routes have no authentication of their own.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "image-generator/app.py",
+        "line": 386,
+        "scope": "__main__",
+        "description": "Flask listens on 0.0.0.0 at IMAGE_GENERATOR_PORT (5001), on every container interface"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 104,
+        "scope": "preview",
+        "description": "POST /preview has no auth check and reads positions, match_data and background_url from the JSON body"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "background_url is passed as template_path to create_match_image"
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "scope": "_open_template",
+        "description": "requests.get(tpl) fetches any http(s) URL, and line 237 opens any local path with Image.open; the result is rendered into the returned base64 JPEG"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/app.py",
+        "line": 386,
+        "description": "app.run(host='0.0.0.0', port=port, debug=False)"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 22,
+        "description": "INTERNAL_URL is http://127.0.0.1:<port>; the module header says the sidecar runs on a private loopback port"
+      },
+      {
+        "file": "server.js",
+        "line": 177,
+        "description": "Express gates sidecar-backed routes with requireBasicAuth; a direct connection to :5001 skips this"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 93,
+        "description": "The sidecar inherits the full process.env, including SUPABASE_SERVICE_KEY and the other server secrets"
+      },
+      {
+        "file": "docs/coolify-deploy.md",
+        "line": 158,
+        "description": "The docs only say 'Do not expose it'; reachability on the Coolify Docker network is not controlled in code"
+      }
+    ],
+    "blockers": [
+      "Whether the production onde-server container shares a Docker network (for example Coolify's default 'coolify' network or a custom network alias) with any lower-trust container, such as the internet-facing reel-encoder or other apps on the Vultr host, that can connect to its port 5001.",
+      "Whether Ports Mappings on the Coolify app, or a Render private-network peer on the older Render deployment, publishes or reaches port 5001.",
+      "The sidecar cannot run in the approved sandbox (Flask/pytz missing), so the unauthenticated /preview behaviour is established from source only."
+    ],
+    "validation_plan": {
+      "local": "In an isolated fixture with Flask available, start app.py with dummy SUPABASE values, bind a second network namespace to the fixture bridge, and POST /preview with a dummy background_url pointing at a local fixture HTTP server and at a local fixture PNG path. Assert both are fetched or opened without credentials. Regression: with host='127.0.0.1', the second namespace cannot connect.",
+      "deployment": "The owner runs 'docker inspect' on the onde-server container and lists its networks and the other containers attached to them. The owner also checks the Coolify app's Ports Mappings and network-alias settings, and whether the Render service is reachable on port 5001 from Render private-network peers. Do not send requests to the production sidecar."
+    }
+  }
+]
