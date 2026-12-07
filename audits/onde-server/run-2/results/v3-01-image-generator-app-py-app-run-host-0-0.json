@@ -1,0 +1,98 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated",
+    "title": "Python image-generator sidecar listens on 0.0.0.0:5001 with no authentication, so any workload that can reach the container on port 5001 bypasses the Express admin gates and can use the background_url URL fetch and local-file loader",
+    "description": "services/image-generator.js says the Flask sidecar runs on a private loopback port and only talks to it over http://127.0.0.1:5001. Express gates the callers: /image behind requireBasicAuth, and /api/social behind requireOpsAdmin. The Flask app itself calls app.run(host='0.0.0.0'), so it listens on every container interface, and none of its routes check a credential. POST /preview reads background_url from the JSON body and passes it as template_path to create_match_image. POST /preview-summary passes it to render_preview. In both cases _open_template either fetches any http(s) URL with requests.get (timeout 15s, no host allowlist, and the response is cached for the life of the process) or opens any existing local path with Image.open. The decoded image is then rendered into the base64 JPEG the route returns. A peer that can open a TCP connection to the onde-server container on port 5001 therefore gets three things without any credential. It can make server-side requests from the onde-server network position and see the result when the target returns a decodable image. It can read image-format files from the container filesystem as rendered pixels. It can also run caller-sized Pillow work in a process that inherits the full Express environment, including SUPABASE_SERVICE_KEY. Possible peers include a container on a shared Coolify Docker network or a Render private-network service. Source alone cannot show whether any lower-trust workload can reach that port in either deployment. The Dockerfile only EXPOSEs 3000, and the Coolify docs tell operators not to expose 5001.",
+    "claimed_root_cause": "image-generator/app.py:386 runs app.run(host='0.0.0.0', ...). This widens a listener whose only intended client is Express over 127.0.0.1 (services/image-generator.js:22) to every container interface, and the Flask routes /preview and /preview-summary have no authentication of their own. All protection therefore rests on deployment network placement, which the code does not control.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "image-generator/app.py",
+        "line": 386,
+        "scope": "__main__",
+        "description": "Flask listens on host 0.0.0.0 at IMAGE_GENERATOR_PORT (5001), on every container interface. The process is started by spawnFlask() as 'python3 app.py', so this __main__ block runs."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 104,
+        "scope": "preview",
+        "description": "POST /preview is registered with no auth decorator or credential check. It reads positions, match_data and background_url from the JSON body (line 128)."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "background = body.get('background_url'), with no scheme, host or path validation."
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 190,
+        "scope": "preview",
+        "description": "The caller-controlled background is passed as template_path to generator.create_match_image, which calls _open_template(tpl) (soccer_image_generator.py:289)."
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "scope": "_open_template",
+        "description": "requests.get(tpl, timeout=15) fetches any http/https URL. Otherwise line 237 opens any existing local path with Image.open. The image is drawn into the JPEG that the route returns as base64."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/app.py",
+        "line": 386,
+        "description": "app.run(host='0.0.0.0', port=port, debug=False)"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 22,
+        "description": "INTERNAL_URL = http://127.0.0.1:<port>. The module header (line 4) says the sidecar runs 'on a private loopback port', so loopback is the only intended client path."
+      },
+      {
+        "file": "server.js",
+        "line": 177,
+        "description": "Express gates the sidecar-backed /image routes with requireBasicAuth, and line 173-174 gates /api/social with requireOpsAdmin. A direct TCP connection to :5001 skips both."
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 364,
+        "description": "POST /preview-summary also passes the caller's background_url to summary_generator.render_preview, which calls _open_template (matchday_summary.py:408) with no auth."
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 93,
+        "description": "childEnv = { ...process.env, ... }: the sidecar inherits the full Express environment, including SUPABASE_SERVICE_KEY and the other server secrets."
+      },
+      {
+        "file": "Dockerfile",
+        "line": 53,
+        "description": "Only EXPOSE 3000 is declared. 5001 is not published by the image, but EXPOSE does not restrict container-to-container traffic on a shared Docker network."
+      },
+      {
+        "file": "docs/coolify-deploy.md",
+        "line": 137,
+        "description": "The docs say IMAGE_GENERATOR_PORT is container-internal and tell operators 'Do not expose it; the Express app proxies to it over loopback'. This is an operator instruction, not a code control."
+      },
+      {
+        "file": "render.yaml",
+        "line": 81,
+        "description": "The older Render deployment also runs the sidecar with IMAGE_GENERATOR_PORT=5001 in the same process tree. Its reachability from Render private-network peers is a deployment fact."
+      }
+    ],
+    "blockers": [
+      "Whether the production Coolify onde-server container shares a Docker network with any lower-trust container that can open TCP connections to its port 5001. Examples are Coolify's default destination network or a custom network shared with the internet-facing reel-encoder or other apps on the Vultr host. Source cannot show this.",
+      "Whether the Coolify app's Ports Mappings or network-alias settings publish port 5001, and whether the older Render service (c9de73e) is reachable on 5001 from other services on Render's private network.",
+      "Local reproduction of the unauthenticated /preview fetch or open is not possible in the approved sandbox: Flask and pytz are not available there, and loopback is down so no socket test can run. The unauthenticated route and the 0.0.0.0 bind are therefore established from source only."
+    ],
+    "validation_plan": {
+      "local": "In an isolated fixture with Flask, Pillow and requests available, set dummy SUPABASE_URL and SUPABASE_SERVICE_KEY (or SOCIAL_TEMPLATE_CONFIG_DISABLED=true), start image-generator/app.py, and attach a second network namespace to the fixture bridge. From that namespace, POST /preview with a minimal positions and match_data and background_url set to (a) a fixture HTTP server serving a dummy PNG, and (b) a fixture-local PNG path such as /tmp/fixture/dummy.png. Assert both requests return 200 with an image that contains the fixture pixels and that the fixture server logged the fetch, with no credentials sent. Regression: change the bind to host='127.0.0.1' and assert the second namespace can no longer connect, while Express on loopback still can.",
+      "deployment": "Owner-observed only; do not send requests to the production sidecar. On the Coolify host, run 'docker inspect <onde-server container>' and list .NetworkSettings.Networks, then run 'docker network inspect <each network>' to list the other attached containers. Note whether the reel-encoder or any third-party app shares a network. Check the Coolify app's Ports Mappings and network-alias settings for 5001. For the Render deployment, confirm whether other services in the same workspace and region can reach onde-server on its private hostname at port 5001."
+    }
+  }
+}

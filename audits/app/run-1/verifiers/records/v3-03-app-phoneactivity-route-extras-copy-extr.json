@@ -1,0 +1,104 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+  "title": "Caller-supplied EXTRA_RECOVERY, forwarded by the exported MainActivity, opens the new-password sheet that skips the current-password check",
+  "description": "MainActivity is exported, has BROWSABLE VIEW filters for https://www.ondeassistir.tv, ondeassistir://callback and ondeassistir://open, and needs no permission. It calls PhoneActivity.route, which copies every caller extra into the explicit intent for the non-exported PhoneActivity. For an ondeassistir://open or website link, NativeAuthCallback.take returns null, so nothing is overwritten or removed. PhoneActivity.signInReturned treats tv.ondeassistir.onde.phone.extra.RECOVERY=true as proof that a password-reset link came back. It calls SessionManager.passwordRecoveryReturned, which turns recovery mode on whenever any session is stored. PhoneApp then shows NewPasswordSheet(changing=false). That sheet asks only for the new password twice and calls updatePassword, which sends PUT /auth/v1/user {password} with only the stored access token. Perfil's 'Alterar senha' takes a different path: changePassword signs in with the current password and checks the userId first, and it is offered only to accounts where hasPassword is true. Who can exploit this: another installed app can open the sheet without a user gesture, and a web page can open it through a Chrome intent:// URI after a tap. In either case the victim types the password, so neither gains the password by this alone. The real gain is for someone who briefly holds the unlocked, signed-in phone. They can open the sheet, for example by visiting their own page in the phone's browser and tapping an intent:// link. They can then set a password they know without knowing the current one and without access to the reset email, and use it to sign in to the account elsewhere. This holds unless GoTrue requires reauthentication for password updates. For an account that only uses social login, the hidden sheet may even add a password, depending on how GoTrue treats that session.",
+  "claimed_root_cause": "PhoneActivity.route (PhoneActivity.kt:332) copies untrusted caller extras into the internal PhoneActivity intent, and a non-callback link removes none of the app's internal control keys. signInReturned (PhoneActivity.kt:216-218) accepts EXTRA_RECOVERY as proof of a verified recovery link without checking that NativeAuthCallback produced it. passwordRecoveryReturned (UserSession.kt:221-223) turns recovery mode on for any existing session, rather than only for the session NativeAuthCallback just stored from a type=recovery fragment.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "app/src/main/AndroidManifest.xml",
+      "line": 165,
+      "scope": "MainActivity (exported=true, BROWSABLE)",
+      "description": "Exported link handler with no permission. Its VIEW filters cover https://www.ondeassistir.tv/*, ondeassistir://callback and ondeassistir://open. Any app (explicit or implicit intent) or a Chrome intent:// URI can supply extras. MainActivity.onCreate/onNewIntent pass the raw intent to PhoneActivity.route."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 332,
+      "scope": "PhoneActivity.route",
+      "description": "intent?.extras?.let(next::putExtras) copies every caller extra, including EXTRA_RECOVERY, into the explicit intent for the non-exported PhoneActivity. For ondeassistir://open/ NativeAuthCallback.take returns null (not a callback), and next is started with the copied extras (lines 347-357)."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 217,
+      "scope": "PhoneActivity.signInReturned",
+      "description": "Called from onCreate (line 120) and onNewIntent (line 179). hasExtra(EXTRA_RECOVERY) with getBooleanExtra == true calls graph.session.passwordRecoveryReturned() with no check of where the extra came from."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 223,
+      "scope": "SessionManager.passwordRecoveryReturned",
+      "description": "_recovering.value = _session.value != null: recovery mode turns on for whatever account is already signed in."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+      "line": 245,
+      "scope": "PhoneApp",
+      "description": "recovering == true shows NewPasswordSheet(onDismiss = endPasswordRecovery), with changing left at its default of false."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+      "line": 312,
+      "scope": "NewPasswordSheet.save",
+      "description": "With changing=false, save() checks only the length and the confirmation (lines 297-302) and calls graph.session.updatePassword(password). No current password is asked for or checked."
+    },
+    {
+      "kind": "sink",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+      "line": 85,
+      "scope": "AuthApi.updatePassword",
+      "description": "PUT $BASE/user with body {password}, authorized only by the stored access token (reached through SessionManager.updatePassword, UserSession.kt:240-242)."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 332,
+      "description": "Unfiltered copy of caller extras into the internal intent. Only a NativeAuthCallback outcome (lines 333-343) overwrites a subset of keys, and an open/website link removes nothing."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 216,
+      "description": "EXTRA_RECOVERY is trusted from the intent. Its only legitimate producer is route() lines 335-336, after NativeAuthCallback.take returns PasswordRecovery."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+      "line": 55,
+      "description": "A genuine recovery happens only when the callback fragment has type=recovery and a session, which is then stored (line 56). The injected path skips this entirely and reuses the existing session."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 253,
+      "description": "Strongest source-visible control: changePassword signs in with the current password and checks that the userId matches before updatePassword. The recovery path skips it."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt",
+      "line": 359,
+      "description": "Perfil offers 'Alterar senha' (changing=true) only when account.hasPassword is true. The injected recovery sheet has no such gate."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 241,
+      "description": "updatePassword needs only a valid stored session (valid()), then calls auth.updatePassword with that access token."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+      "line": 298,
+      "description": "The current-password requirement applies only when changing=true, and line 308 routes to changePassword only in that case."
+    }
+  ],
+  "blockers": [
+    "Deployment fact: whether the production GoTrue at login.ondeassistir.tv enforces reauthentication for password updates (GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION / the dashboard's 'Secure password change', which needs a nonce for sessions that are not recent). If it is enforced, PUT /user without a nonce is refused, and the impact shrinks to an unprompted UI sheet. This is not visible in the repository.",
+    "Deployment fact: whether sessions from Google/Facebook/Discord sign-in through onde-server are GoTrue sessions that PUT /user accepts, and whether GoTrue then adds an email/password login to an account that only uses social login. This decides whether the bypass also reaches accounts that Perfil deliberately hides 'Alterar senha' from.",
+    "Runtime fact: there is no device or emulator this run (no Android SDK; execution is prohibited), so it cannot be observed that the merged manifest keeps MainActivity exported with these filters, that the forwarded boolean extra reaches PhoneActivity, and that NewPasswordSheet appears."
+  ],
+  "validation_plan": {
+    "local": "On an emulator with a debug build, sign in with a dummy email/password account (A). Run: adb shell am start -a android.intent.action.VIEW -d 'ondeassistir://open/' --ez tv.ondeassistir.onde.phone.extra.RECOVERY true -n tv.ondeassistir.onde/.MainActivity. Expect the 'Criar nova senha' sheet with no current-password field. Enter a new dummy password and record the HTTP status of PUT /auth/v1/user (against a local GoTrue or a test project, never production). Then confirm that signing in as A with the new password works from a second dummy client. Repeat from a local test page in Chrome with intent://open/#Intent;scheme=ondeassistir;package=tv.ondeassistir.onde;B.tv.ondeassistir.onde.phone.extra.RECOVERY=true;end to confirm the browser path. Repeat with a dummy social-only account to see whether a password gets added. Regression test: after route() stops forwarding caller extras (or strips the internal EXTRA_* keys) and recovery is bound to a session NativeAuthCallback just stored, the same intents must not open the sheet, while a real type=recovery callback still does.",
+    "deployment": "The owner checks, without changing it, whether the production Supabase/GoTrue auth config has GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION (dashboard: Authentication > 'Secure password change') enabled. The owner also confirms whether onde-server's social sign-in issues GoTrue sessions that PUT /user accepts, and whether such a call adds a password to an account that only uses social login."
+  }
+}

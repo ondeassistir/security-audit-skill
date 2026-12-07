@@ -556,7 +556,8 @@
       "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
-      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt"
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt"
     ],
     "local_checks": [
       {
@@ -611,6 +612,23 @@
         "method": "source",
         "result": "The scheme limit is bypassed but the impact is low. CampaignPush.kt:50 limits External to http(s). An injected CAMPAIGN_TYPE plus CAMPAIGN_LINK reaches openExternal (PhoneActivity.kt:198-199), which sends ACTION_VIEW for any scheme (AndroidPhoneActions.kt:48-69). The implicit intent carries no grant flags, and the caller could send the same VIEW itself, so no new authority is gained. A file:// link would raise FileUriExposedException, which is not caught (self-crash). Campaign analytics can also be spoofed. An injected EXTRA_PATH is handled by the same LinkRouter/openPath as a deep link; a non-native path only opens a Custom Tab, which the caller could open itself.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-03-app-phoneactivity-route-extras-copy-extr",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt"
+        ],
+        "invariant": "Phase 3 independent verification of app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+        "method": "source",
+        "result": "needs_validation: Deployment fact: whether the production GoTrue at login.ondeassistir.tv enforces reauthentication for password updates (GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION / the dashboard's 'Secure password change', which needs a nonce for sessions that are not recent). If it is enforced, PUT /user without a nonce is refused, and the impact shrinks to an unprompted UI sheet. This is not visible in the repository.; Deployment fact: whether sessions from Google/Facebook/Discord sign-in through onde-server are GoTrue sessions that PUT /user accepts, and whether GoTrue then adds an email/password login to an account that only uses social login. This decides whether the bypass also reaches accounts that Perfil deliberately hides 'Alterar senha' from.; Runtime fact: there is no device or emulator this run (no Android SDK; execution is prohibited), so it cannot be observed that the merged manifest keeps MainActivity exported with these filters, that the forwarded boolean extra reaches PhoneActivity, and that NewPasswordSheet appears.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -623,7 +641,14 @@
         "An injected CAMPAIGN_TYPE plus CAMPAIGN_LINK makes openExternal (AndroidPhoneActions.kt:48-69) fire ACTION_VIEW for any scheme, bypassing CampaignPush.parse's http/https limit (CampaignPush.kt:50). There is no grant and the caller could do the same itself. A file:// link causes an uncaught FileUriExposedException (self-crash). Re-check the scheme in openExternal.",
         "An injected OWN_CODE consumes the single-use PKCE verifier (SessionStore.takeOwnVerifier), cancelling a user's in-flight Discord sign-in. This is a nuisance only, because PKCE binds the code server-side.",
         "EXTRA_SIGNED_IN=false plus EXTRA_SIGN_IN_ERROR lets a caller show a 'sign-in failed' snackbar containing attacker text when loginMode == 'on' (PhoneActivity.kt:247, 255-256). Campaign and sport analytics extras can be spoofed by any caller."
-      ]
+      ],
+      "phase3": {
+        "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password": {
+          "verifier": "v3-03-app-phoneactivity-route-extras-copy-extr",
+          "decision": "needs_validation",
+          "record_fingerprint": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password"
+        }
+      }
     }
   },
   {
@@ -1178,6 +1203,20 @@
         "method": "source",
         "result": "Mostly held. Sport pushes take a path that must start with '/' (into EXTRA_PATH) and an https-only image (SportAlerts.kt:79-90), and their intent carries no push extras (SportNotifications.kt:130-135). Legacy soccer pushes build a fixed-host URL, https://www.ondeassistir.tv/match_details?id=..., and the matchId can only change its query or fragment (MyFirebaseMessagingService.kt:317-321). Gaps: the soccer matchImageUrl reaches Coil with no scheme check (MyFirebaseMessagingService.kt:137, 500-509), and the sport image decode has no byte or pixel bound (SportNotifications.kt:139-154). Both are recorded as hardening. Forwarding to the watch (MyFirebaseMessagingService.kt:455-493) belongs to the Wear peer unit.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-06-campaignpush-extras-override-campaign-li",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt"
+        ],
+        "invariant": "Phase 3 independent verification of campaignpush-extras-override-campaign-link-openexternal",
+        "method": "source",
+        "result": "needs_validation: Who can put the key tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK into campaign or journey push data cannot be seen from this repository. onde-server's validateContent (services/campaigns.js:79, onde-server source at aeab46f, context only) rejects dotted keys on its API routes. So the decisive facts are: (1) the applied RLS and grants on notifications_campaigns.data and notification_journeys.data, which campaignPushData and journeyPushData spread without checking again; (2) whether the deployed onde-server matches aeab46f; (3) who holds the Firebase send credential. If only the operator can write those columns or send FCM directly, the author is the same principal who already controls every push field, and this is hardening.; No Android runtime or build in this run, so the result (tap, overridden EXTRA_LINK, ACTION_VIEW with a non-http scheme) was not observed on a device or in a unit test.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1191,7 +1230,14 @@
         "SportNotifications.download decodes an https image with BitmapFactory.decodeStream with no byte or pixel bound (SportNotifications.kt:139-154). Use the app's sized Coil loader as CampaignNotifications does.",
         "CampaignPush accepts http:// image URLs and External links (CampaignPush.kt:50, 76), and the app allows cleartext. A network attacker can swap the campaign image, or the page an http campaign link opens. Require https.",
         "The soccer push path logs the full data payload at Log.d (MyFirebaseMessagingService.kt:82). This is stripped in phone release builds, but debug and test builds expose push content in logcat."
-      ]
+      ],
+      "phase3": {
+        "campaignpush-extras-override-campaign-link-openexternal": {
+          "verifier": "v3-06-campaignpush-extras-override-campaign-li",
+          "decision": "needs_validation",
+          "record_fingerprint": "campaignpush-extras-override-campaign-link-openexternal"
+        }
+      }
     }
   },
   {

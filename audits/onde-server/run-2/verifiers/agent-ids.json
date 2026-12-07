@@ -7,5 +7,8 @@
   "v3-06-own-auth-signaccesstoken-is-anonymous-cl": "a6af76335cd802d2e",
   "v3-07-own-auth-signout-supabase-refresh-token": "a991a980da561b573",
   "v3-08-own-auth-sql-01-rerun-reverts-sign-in-ha": "ad2432c0237489b83",
-  "v3-09-reel-encoder-server-js-authorised-token": "ad9d28bd23d8ba1be"
+  "v3-09-reel-encoder-server-js-authorised-token": "ad9d28bd23d8ba1be",
+  "v3-10-routes-fcm-js-app-heartbeat-anonymous-us": "ae629aecaf4f64925",
+  "v3-11-routes-fcm-js-register-fcm-token-anonymo": "ab8548fffd18c2aad",
+  "v3-12-routes-public-proxies-anonymous-api-foot": "a2e3e040ad2043396"
 }

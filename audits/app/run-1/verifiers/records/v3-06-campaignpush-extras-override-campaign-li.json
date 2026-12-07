@@ -1,0 +1,91 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "campaignpush-extras-override-campaign-link-openexternal",
+  "title": "A campaign push's custom keys can overwrite the vetted EXTRA_LINK, so a tap can open any URI scheme through openExternal",
+  "description": "Campaign and journey pushes copy every unknown data key into the tap intent after the app has set its own vetted link or path. If a push's data includes the key tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK, that value replaces the link that passed the http/https check. On a tap, PhoneActivity sends it to openExternal, which fires ACTION_VIEW with any scheme, for example another app's custom deep-link scheme, market:, tel: or sms:. The same works with tv.ondeassistir.onde.phone.extra.PATH, but that only picks an in-app page. All of this is confirmed from the app source. Whether it crosses a trust boundary is not. One piece of context comes from onde-server source at aeab46f (not this repository): its campaign and journey content validator (services/campaigns.js validateContent) only accepts data keys that match ^[A-Za-z][A-Za-z0-9_]*$. That regex rejects the dotted extra names, so the server's own create, update, test and journey routes cannot deliver this key. Yet campaignPushData and journeyPushData (services/campaigns.js:200-224) spread the stored campaign.data and journey.data without checking them again. So the override is reachable only by (a) a principal who can write notifications_campaigns.data or notification_journeys.data directly, bypassing validateContent (applied RLS and grants unknown), or (b) a holder of the Firebase send credential, who already controls every push field. If only the operator can do either, this is defense-in-depth hardening of the app's client-side scheme gate, not a vulnerability. A stronger, separate root cause reaches the same sink: MainActivity forwards all caller extras through PhoneActivity.route (PhoneActivity.kt:332), so other apps on the device can already set EXTRA_LINK. That needs its own fingerprint and does not settle this one.",
+  "claimed_root_cause": "CampaignPush.parse keeps every non-KNOWN data key as an extra (CampaignPush.kt:85). CampaignNotifications.openIntent writes those extras (CampaignNotifications.kt:115) after the destination-specific EXTRA_PATH or EXTRA_LINK (lines 108-113). The keys are not namespaced and are not filtered against the app's own extra names, so the scheme gate in CampaignPush.destination (CampaignPush.kt:50) can be bypassed. openExternal (AndroidPhoneActions.kt:48-69) has no scheme check of its own.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+      "line": 86,
+      "scope": "MyFirebaseMessagingService.onMessageReceived",
+      "description": "FCM data with type=campaign or type=journey is parsed by CampaignPush.parse and shown by CampaignNotifications.show, before any other handling."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+      "line": 85,
+      "scope": "CampaignPush.parse",
+      "description": "extras = data.filterKeys { it !in KNOWN }. Any key outside the 14 known names is kept verbatim, including the app's internal extra names."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "line": 115,
+      "scope": "CampaignNotifications.openIntent",
+      "description": "push.extras are put after EXTRA_PATH or EXTRA_LINK (lines 108-113), so they overwrite the vetted link or path. Only EXTRA_TYPE, EXTRA_CAMPAIGN_ID, EXTRA_JOURNEY_ID, EXTRA_FIXTURE_ID and EXTRA_IS_TEST are set again afterwards (lines 117-121)."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "line": 88,
+      "scope": "CampaignNotifications.show",
+      "description": "The intent becomes the notification's immutable content PendingIntent for the non-exported PhoneActivity."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 198,
+      "scope": "PhoneActivity.notificationOpened",
+      "description": "On a tap (called from onCreate at line 121 and onNewIntent at line 180), when EXTRA_TYPE is present, EXTRA_LINK is read. A link that is not a site path goes to actions.openExternal(link) (line 199)."
+    },
+    {
+      "kind": "sink",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "line": 52,
+      "scope": "AndroidPhoneActions.openExternal",
+      "description": "Builds ACTION_VIEW on url.toUri() with any scheme (NEW_TASK and REQUIRE_NON_BROWSER on API 30+), then tries a Custom Tab, then a plain ACTION_VIEW."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+      "line": 50,
+      "description": "The intended gate: an External destination must start with https:// or http://. Any other scheme falls back to the fixture page or Home."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+      "line": 61,
+      "description": "The KNOWN set does not include the app's intent extra names, so those keys go into extras."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "line": 45,
+      "description": "EXTRA_LINK is the fixed string tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK, so a push author can name it."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "line": 111,
+      "description": "EXTRA_LINK is set from the vetted External destination, then overwritten at line 115."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 287,
+      "description": "EXTRA_PATH is tv.ondeassistir.onde.phone.extra.PATH. When overridden, pathFrom (line 321) only selects an in-app page."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "line": 49,
+      "description": "openExternal parses any string as a Uri and has no scheme allowlist."
+    }
+  ],
+  "blockers": [
+    "Who can put the key tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK into campaign or journey push data cannot be seen from this repository. onde-server's validateContent (services/campaigns.js:79, onde-server source at aeab46f, context only) rejects dotted keys on its API routes. So the decisive facts are: (1) the applied RLS and grants on notifications_campaigns.data and notification_journeys.data, which campaignPushData and journeyPushData spread without checking again; (2) whether the deployed onde-server matches aeab46f; (3) who holds the Firebase send credential. If only the operator can write those columns or send FCM directly, the author is the same principal who already controls every push field, and this is hardening.",
+    "No Android runtime or build in this run, so the result (tap, overridden EXTRA_LINK, ACTION_VIEW with a non-http scheme) was not observed on a device or in a unit test."
+  ],
+  "validation_plan": {
+    "local": "In a debug build, add a JVM or Robolectric unit test that calls CampaignPush.parse with {type: campaign, title: t, body: b, url: https://www.ondeassistir.tv/, tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK: dummytest://x}. Pass the result to CampaignNotifications.openIntent and assert getStringExtra(EXTRA_LINK). Before the fix it equals dummytest://x; after the fix it must stay the vetted URL. On an emulator, also show this notification and tap it with a local test app that registers dummytest:// for ACTION_VIEW. Check that the test app's activity starts. Use only dummy values; do not use real schemes such as tel:.",
+    "deployment": "Owner, read-only: (1) list the applied RLS policies and table grants on notifications_campaigns and notification_journeys. Check whether any role other than the service role (anon, authenticated, an admin-panel key) can update the data column. (2) Confirm the deployed onde-server enforces the validateContent key regex on every route that writes campaign or journey data, including the test-send route (routes/notifications-v2.js:616). (3) Confirm the Firebase Admin/FCM send credential and onde-server's API_SECRET_KEY and Basic credential are held only by the operator, and that none appear in public admin-panel JavaScript (onde-server N4/N5). Source fix either way: in openIntent, apply push.extras first, or drop any key starting with tv.ondeassistir.onde. or equal to an app extra name. Also put an http/https allowlist in notificationOpened before openExternal."
+  }
+}

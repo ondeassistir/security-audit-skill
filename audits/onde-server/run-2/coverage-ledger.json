@@ -69,6 +69,7 @@
       "reel-encoder/README.md",
       "reel-encoder/server.js",
       "reel-encoder/worker/index.js",
+      "render.yaml",
       "routes/images.js",
       "server.js",
       "services/image-generator.js",
@@ -130,6 +131,22 @@
         "method": "source",
         "result": "spawnFlask() gives the child the full process.env (services/image-generator.js:93), although the sidecar only reads SUPABASE_URL/SUPABASE_SERVICE_KEY and a few flags (remote_config.py:55-63). No sidecar route returns the environment, and errors return only str(e) from Pillow or requests, so I found no reader. .dockerignore excludes .env and .env.*, and git ls-files shows only .env.example files. Both images run as root, with no reachable operation that crosses into the host. These are hardening items only.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-01-image-generator-app-py-app-run-host-0-0",
+        "reviewed_paths": [
+          "Dockerfile",
+          "docs/coolify-deploy.md",
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "render.yaml",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 3 independent verification of image-generator/app.py:app.run:host-0.0.0.0-unauthenticated",
+        "method": "source",
+        "result": "needs_validation: Whether the production Coolify onde-server container shares a Docker network with any lower-trust container that can open TCP connections to its port 5001. Examples are Coolify's default destination network or a custom network shared with the internet-facing reel-encoder or other apps on the Vultr host. Source cannot show this.; Whether the Coolify app's Ports Mappings or network-alias settings publish port 5001, and whether the older Render service (c9de73e) is reachable on 5001 from other services on Render's private network.; Local reproduction of the unauthenticated /preview fetch or open is not possible in the approved sandbox: Flask and pytz are not available there, and loopback is down so no socket test can run. The unauthenticated route and the 0.0.0.0 bind are therefore established from source only.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -148,7 +165,14 @@
         "services/image-generator.js:93 passes the full process.env (Firebase, Anthropic, Cloudflare, R2, API keys) to the Python child, which only needs SUPABASE_URL, SUPABASE_SERVICE_KEY and a few flags. Pass an allowlisted environment instead.",
         "Dockerfile and reel-encoder/Dockerfile run as root (no USER directive). No reachable operation crosses into host authority, so this is defence in depth only.",
         "Dockerfile `COPY . .` ships sources/, scripts/, audits-adjacent docs and .env.example into the image. .dockerignore excludes .env and .env.*, and no tracked secret files were found."
-      ]
+      ],
+      "phase3": {
+        "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated": {
+          "verifier": "v3-01-image-generator-app-py-app-run-host-0-0",
+          "decision": "needs_validation",
+          "record_fingerprint": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated"
+        }
+      }
     }
   },
   {
