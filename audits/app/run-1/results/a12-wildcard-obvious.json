@@ -1,0 +1,239 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%23all::repo-wide::repo::ATTACK-CLASSES.md%23Wildcard",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeProviderSignIn.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/SignedInFollowUp.kt",
+        "app/src/main/java/tv/ondeassistir/onde/ConsentManager.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+        "app/src/main/java/tv/ondeassistir/onde/MuteMatchReceiver.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+        "app/src/main/AndroidManifest.xml",
+        "wear/src/main/AndroidManifest.xml",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt",
+        "app/build.gradle.kts",
+        "CLAUDE.md"
+      ],
+      "checks": [
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt"
+          ],
+          "invariant": "Legacy generic HTTP POST helper must not be reachable with attacker-chosen URLs or bodies",
+          "method": "source",
+          "result": "HttpPostRequest.post has no callers anywhere in app/src/main (grep for HttpPostRequest returns only its own definition); it is dead legacy code, so there is no reachable sink.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+            "app/build.gradle.kts"
+          ],
+          "invariant": "The user's bearer access token sent by device routes (heartbeat, FCM registration) goes only to the fixed onde-server origin over TLS",
+          "method": "source",
+          "result": "DeviceRoutes.post sends Authorization: Bearer only to URLs that callers build from OndeServerApi.BASE_URL. That value comes from BuildConfig.ONDE_SERVER_URL, which defaults to https://api.ondeassistir.tv and changes only through a build-time Gradle property. No caller passes a URL derived from runtime input. Retrying once on 401 with a renewed token does not open a cross-user path because the body's user_id comes from the same session.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeProviderSignIn.kt",
+            "app/build.gradle.kts"
+          ],
+          "invariant": "The test-build sign-in diagnostic dialog (commit 1a1a0ff6) and native provider sign-in do not expose diagnostics or bypasses in production builds",
+          "method": "source",
+          "result": "The diagnostic dialog appears only when NativeUiSwitch loginMode is \"on\". That mode comes from -PondeNativeLogin=true or a debug build; the release default is \"remote\". Neither the Google ID-token flow nor the Facebook SDK login has a client-side bypass. The provider token is only handed to onde-server, and the server checks audience and app. Those server checks are context only and not assumed.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/SignedInFollowUp.kt",
+            "app/src/main/java/tv/ondeassistir/onde/ConsentManager.kt"
+          ],
+          "invariant": "Leftover WebView-shell code (SignedInFollowUp, ConsentManager) does not keep a JS bridge or accept another principal's user id",
+          "method": "source",
+          "result": "No addJavascriptInterface, evaluateJavascript or WebView shell remains (grep). SignedInFollowUp.run receives userId and accessToken from the app's own session. ConsentManager reads and writes user_preferences for that same session user. This is same-principal access under server RLS, so no lower-trust input reaches it.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+            "app/src/main/java/tv/ondeassistir/onde/MuteMatchReceiver.kt",
+            "wear/src/main/AndroidManifest.xml"
+          ],
+          "invariant": "Components not owned by peers (HeartLiveStopReceiver, WidgetAlarmReceiver, MuteMatchReceiver, TvLauncherActivity, Wear tile service) are not exposed to other apps without protection",
+          "method": "source",
+          "result": "HeartLiveStopReceiver, WidgetAlarmReceiver and MuteMatchReceiver are exported=false. TvLauncherActivity and SplashScreenActivity are exported launcher entries that read no extras. The Wear MatchTileService needs the BIND_TILE_PROVIDER permission, and WatchMuteReceiver is exported=false. No unprotected component falls outside the peer-owned units.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+          ],
+          "invariant": "Website-link parsing (sitePath/resolve) cannot be turned into an off-site navigation by a look-alike host",
+          "method": "source",
+          "result": "sitePath only accepts an exact SITES prefix followed by end, '/' or '?'. resolve() strips SITE and rejects any remaining http(s) URL. A look-alike such as https://www.ondeassistir.tv.evil/... only produces a native path lookup that matches no route. Both functions output native route paths only, never an external URL.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt",
+            "CLAUDE.md"
+          ],
+          "invariant": "Git history has no reverted security fixes, removed auth checks or deleted secrets",
+          "method": "source",
+          "result": "Searched commit messages for revert, security, bypass, disable, skip, temporary and debug across all 287 commits. Only hardening commits turned up (705d34c9 WebView quoting, 91b67c86 release log hygiene); none was reverted. git log --diff-filter=D shows no deleted keystore, env, credential or key files.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "app%23all::repo-wide::repo::ATTACK-CLASSES.md%23Obvious%20things",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/google-services.json",
+        "app/src/main/res/values/strings.xml",
+        ".gitignore",
+        "app/.gitignore",
+        "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/EmailSignIn.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/FirebaseTelemetry.kt",
+        "app/proguard-rules.pro",
+        "app/build.gradle.kts",
+        "app/release/output-metadata.json",
+        "app/src/main/res/xml/data_extraction_rules.xml",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/notification/MatchNotificationListenerService.kt",
+        "app/src/main/java",
+        "wear/src/main/java",
+        "CLAUDE.md"
+      ],
+      "checks": [
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+            "app/google-services.json",
+            "app/src/main/res/values/strings.xml"
+          ],
+          "invariant": "No privileged secret (service_role key, private key, OAuth client secret, signing password) is embedded in source or the current tree",
+          "method": "source",
+          "result": "The current tree has no service_role key, private key, OAuth client secret or signing password. It does contain several values that are meant to ship in a mobile client: the Supabase key (decoded role=anon, ref npbufiuowwvhyoscwrff), the Firebase Android API key in google-services.json, the Google server_client_id, the Facebook app id and client token, and the AdMob app id. Signing passwords come from the untracked keystore.properties.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "CLAUDE.md",
+            "app/build.gradle.kts"
+          ],
+          "invariant": "No secret was committed and later removed (still in history)",
+          "method": "source",
+          "result": "Pickaxe searches over all commits for service_role, BEGIN PRIVATE, BEGIN RSA, storePassword=, sk_live, client_secret, GOCSPX, AKIA, ghp_ and xoxb- found nothing. Every JWT ever committed decodes to the same anon key. The only signing password in history is CLAUDE.md's test-APK recipe, which uses the standard Android debug keystore (password 'android'); Play releases are signed locally from the untracked keystore.properties.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            ".gitignore",
+            "app/.gitignore"
+          ],
+          "invariant": ".gitignore covers local secrets and config, and no .env/.pem/.key/.jks/credentials file is tracked",
+          "method": "source",
+          "result": "git ls-files lists no .env, .pem, .key, .jks, .keystore, .p12 or credentials files. .gitignore covers local.properties and keystore.properties (the latter listed five times). It does not list *.jks, *.keystore or .env patterns. google-services.json and the release AABs are committed on purpose; supply-chain review of the AABs belongs to a peer unit.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java",
+            "wear/src/main/java",
+            "app/build.gradle.kts",
+            "app/src/main/res/values/strings.xml",
+            "app/src/main/res/xml/data_extraction_rules.xml"
+          ],
+          "invariant": "Debug or dev mode cannot be turned on in production, and no TODO, FIXME or HACK comment marks a missing security control",
+          "method": "source",
+          "result": "No BuildConfig.DEBUG branch, setWebContentsDebuggingEnabled call, debug menu or StrictMode exists in main source. The test-only paths are selected by build-time Gradle properties, never by runtime input. Only two TODOs exist: a Google Form placeholder in strings.xml and the template's backup-rules TODO in data_extraction_rules.xml; backup scope is owned by a peer unit.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java",
+            "wear/src/main/java"
+          ],
+          "invariant": "No dynamic code execution or unsafe platform API (exec, class loaders, JS bridges, permissive TrustManager or HostnameVerifier, Intent.parseUri)",
+          "method": "source",
+          "result": "grep for Runtime.exec, ProcessBuilder, DexClassLoader, Class.forName, addJavascriptInterface, evaluateJavascript, TrustManager, HostnameVerifier, onReceivedSslError, Intent.parseUri, MODE_WORLD_* and external storage found no hits. The one exception is StreamVideo's loadUrl, which a peer unit owns.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt"
+          ],
+          "invariant": "Hard-coded endpoints use TLS",
+          "method": "source",
+          "result": "API, auth and Wear endpoints all use https. The only hard-coded cleartext URL is PRIVACY_URL = http://auth.ondeassistir.tv/fb/fb-privacy.html (AuthBrand.kt:22, ProfileScreen.kt:1085), a static privacy-policy page opened in the browser. It carries no credential. The other http:// literals are prefix comparisons in link parsing. Whether usesCleartextTraffic is acceptable is owned by a peer unit.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/proguard-rules.pro",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/EmailSignIn.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/FirebaseTelemetry.kt",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/notification/MatchNotificationListenerService.kt"
+          ],
+          "invariant": "Logs and crash telemetry kept in release do not carry tokens or credentials",
+          "method": "source",
+          "result": "Release builds strip Log.v, Log.d and Log.i. The Log.w/e calls that remain log error codes, image URLs and exception types, never tokens or passwords. Crashlytics custom keys hold only the screen name and UI-mode properties; no setUserId with email or token exists.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a12-wildcard-obvious",
+          "reviewed_paths": [
+            "app/src/main/java",
+            "app/build.gradle.kts"
+          ],
+          "invariant": "Server-only obvious items (CORS, cookies, debug/admin endpoints, production stack traces) do not apply to a client app",
+          "method": "source",
+          "result": "The app hosts no HTTP server, sets no cookies or CORS headers, and exposes no /debug, /admin or /health routes. Error text shown to users is translated through AuthErrors and ProviderToken reasons; no stack traces are shown. Open-redirect-style sinks (openExternal, campaign links) belong to peer units.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt is unused legacy code (an arbitrary-URL POST helper); delete it so a future caller cannot reintroduce an unchecked URL sink.",
+    "PRIVACY_URL uses http://auth.ondeassistir.tv/fb/fb-privacy.html (AuthBrand.kt:22, ProfileScreen.kt:1085); switch it to https so a network attacker cannot rewrite the privacy page linked from the sign-in screens.",
+    ".gitignore covers keystore.properties and local.properties but not *.jks, *.keystore or .env; add those patterns to protect future local signing material.",
+    "NativeProviderSignIn requests the Google ID token without a nonce and sends a classic Facebook access token. Replay resistance and audience/app binding therefore depend entirely on onde-server, which is audited separately. Consider GetGoogleIdOption.setNonce with a server-issued nonce.",
+    "The Supabase anon key appears in two places (VersionChecker.kt:32 and SupabaseRest.kt:35). It is public by design; consolidate it into one constant to avoid drift."
+  ],
+  "uncovered": []
+}
