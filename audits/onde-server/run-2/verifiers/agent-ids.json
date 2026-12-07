@@ -10,5 +10,11 @@
   "v3-09-reel-encoder-server-js-authorised-token": "ad9d28bd23d8ba1be",
   "v3-10-routes-fcm-js-app-heartbeat-anonymous-us": "ae629aecaf4f64925",
   "v3-11-routes-fcm-js-register-fcm-token-anonymo": "ab8548fffd18c2aad",
-  "v3-12-routes-public-proxies-anonymous-api-foot": "a2e3e040ad2043396"
+  "v3-12-routes-public-proxies-anonymous-api-foot": "a2e3e040ad2043396",
+  "v3-13-routes-standings-js-getcachedstandings-u": "a74c5a42d62edc85f",
+  "v3-14-routes-standings-js-memorycache-unbounde": "af82a8580aefe5c86",
+  "v3-15-routes-standings-js-publicrouter-get-roo": "a402bbae3e65086be",
+  "v3-16-routes-tennis-js-tournament-proxy-anonym": "aa62e11567ce6cc1e",
+  "v3-17-server-js-cors-lovable-wildcard-credenti": "af5f1383418acec2d",
+  "v3-18-services-youtube-js-match-videos-anonymo": "a344e5777167e569b"
 }

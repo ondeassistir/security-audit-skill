@@ -1,0 +1,37 @@
+[reel] ffmpeg binary: /usr/bin/ffmpeg
+🎬 Encoding reel v3-dummy-1 (3s)...
+  🎞  encoded 3s video [0.7s]
+  ☁️  uploaded to R2 [0.7s]
+🎬 Reel ready: https://r2.example.invalid/social-media/reels/v3-dummy-1.mp4?v=1796623363952 (0.1 MB)
+A emptyToken noHeader POST /reel-encoder/compose apiFootballId=v3-dummy-1 -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/v3-dummy-1.mp4?v=1796623363952","thumbnail_url":"https://r2.example.invalid/social-media/reels/v3-dummy-1.jpg?v=1796623363952","duration":3,
+   PutObject keys: ["social-media/reels/v3-dummy-1.mp4","social-media/reels/v3-dummy-1.jpg"]
+🎬 Encoding reel multi/v3-dummy-day (3s)...
+  🎞  encoded 3s video [0.6s]
+  ☁️  uploaded to R2 [0.6s]
+🎬 Reel ready: https://r2.example.invalid/social-media/reels/multi/v3-dummy-day.mp4?v=1796623364593 (0.1 MB)
+A emptyToken noHeader POST /compose apiFootballId=multi/v3-dummy-day -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/multi/v3-dummy-day.mp4?v=1796623364593","thumbnail_url":"https://r2.example.invalid/social-media/reels/multi/v3-dummy-day.jpg?v=179662336459
+   PutObject keys: ["social-media/reels/multi/v3-dummy-day.mp4","social-media/reels/multi/v3-dummy-day.jpg"]
+🎬 Encoding reel ../v3-dummy-escape (3s)...
+  🎞  encoded 3s video [0.6s]
+  ☁️  uploaded to R2 [0.6s]
+🎬 Reel ready: https://r2.example.invalid/social-media/reels/../v3-dummy-escape.mp4?v=1796623365227 (0.1 MB)
+A emptyToken noHeader POST /compose apiFootballId=../v3-dummy-escape -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/../v3-dummy-escape.mp4?v=1796623365227","thumbnail_url":"https://r2.example.invalid/social-media/reels/../v3-dummy-escape.jpg?v=179662336522
+   PutObject keys: ["social-media/reels/../v3-dummy-escape.mp4","social-media/reels/../v3-dummy-escape.jpg"]
+🎬 Encoding combined reel ../../v3-dummy (2 slides × 3s)...
+  🎞  encoded 5.5s from 2 card(s) [1.9s]
+  ☁️  uploaded to R2 [1.9s]
+🎬 Combined reel ready: https://r2.example.invalid/social-media/reels/multi/..-..-v3-dummy.mp4?v=1796623367144 (0.1 MB)
+A emptyToken noHeader POST /compose multi key=../../v3-dummy (calibration: sanitised path) -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/multi/..-..-v3-dummy.mp4?v=1796623367144","thumbnail_url":"https://r2.example.invalid/social-media/reels/multi/..-..-v3-dummy.jpg?v=17966233
+   PutObject keys: ["social-media/reels/multi/..-..-v3-dummy.mp4","social-media/reels/multi/..-..-v3-dummy.jpg"]
+A emptyToken noHeader GET /container-health -> 200 {"status":"ok","busy":false,"features":["single","multi","cover"]}
+   PutObject keys: []
+B tokenSet noHeader POST /compose -> 401 {"error":"unauthorized"}
+   PutObject keys: []
+B tokenSet wrongHeader POST /compose -> 401 {"error":"unauthorized"}
+   PutObject keys: []
+🎬 Encoding reel v3-dummy-2 (3s)...
+  🎞  encoded 3s video [0.6s]
+  ☁️  uploaded to R2 [0.6s]
+🎬 Reel ready: https://r2.example.invalid/social-media/reels/v3-dummy-2.mp4?v=1796623367780 (0.1 MB)
+B tokenSet correctHeader POST /compose -> 200 {"video_url":"https://r2.example.invalid/social-media/reels/v3-dummy-2.mp4?v=1796623367780","thumbnail_url":"https://r2.example.invalid/social-media/reels/v3-dummy-2.jpg?v=1796623367780","duration":3,
+   PutObject keys: ["social-media/reels/v3-dummy-2.mp4","social-media/reels/v3-dummy-2.jpg"]

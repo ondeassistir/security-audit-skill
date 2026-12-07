@@ -1,0 +1,9 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+logout status 204 null
+rpcs after logout ["rpc:onde_auth_session_revoke"]
+refresh status 200 has access_token true user 22222222-2222-2222-2222-222222222222
+rpcs on refresh ["rpc:onde_auth_session_refresh","rpc:onde_auth_session_from_supabase"]
+from_supabase p_token equals logout token: true

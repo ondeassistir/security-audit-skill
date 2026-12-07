@@ -1,0 +1,16 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+DEVICE_ROUTES_REQUIRE_AUTH=undefined
+Registered token for user 11111111-1111-4111-8111-111111111111
+T1 no Authorization, body user_id=victim -> 201 {"message":"Token registered successfully"}
+  calls: [{"kind":"supabase","table":"user_fcm_tokens","chain":[{"m":"upsert","args":[{"user_id":"11111111-1111-4111-8111-111111111111","fcm_token":"attacker-device-token-dummy","device_type":"android","created_at":"2026-12-07T16:11:36.704Z"},{"onConflict":"fcm_token"}]}]}]
+Registered token for user 11111111-1111-4111-8111-111111111111
+T2 lowercase bearer + attacker token, body user_id=victim -> 201 {"message":"Token registered successfully"}
+  calls: [{"kind":"supabase","table":"user_fcm_tokens","chain":[{"m":"upsert","args":[{"user_id":"11111111-1111-4111-8111-111111111111","fcm_token":"attacker-device-token-dummy","device_type":"android","created_at":"2026-12-07T16:11:36.705Z"},{"onConflict":"fcm_token"}]}]}]
+T3 Bearer attacker token, body user_id=victim (control) -> 403 {"error":"Forbidden","message":"user_id does not match the signed-in user"}
+  calls: []
+Registered token for user 22222222-2222-4222-8222-222222222222
+T4 Bearer attacker token, no user_id (control) -> 201 {"message":"Token registered successfully"}
+  calls: [{"kind":"supabase","table":"user_fcm_tokens","chain":[{"m":"upsert","args":[{"user_id":"22222222-2222-4222-8222-222222222222","fcm_token":"attacker-device-token-dummy","device_type":"android","created_at":"2026-12-07T16:11:36.705Z"},{"onConflict":"fcm_token"}]}]}]

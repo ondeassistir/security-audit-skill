@@ -1,0 +1,25 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+== H1 anonymous heartbeat naming victim + attacker token [DEVICE_ROUTES_REQUIRE_AUTH=(unset)]
+status 200 {"ok":true}
+db [{"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":"11111111-1111-1111-1111-111111111111","p_platform":"android","p_app_version":null,"p_fcm_token":"attacker-token-dummy"}]}]}]
+== H2 anonymous heartbeat naming victim, no token [DEVICE_ROUTES_REQUIRE_AUTH=(unset)]
+status 200 {"ok":true}
+db [{"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":"11111111-1111-1111-1111-111111111111","p_platform":null,"p_app_version":null,"p_fcm_token":null}]}]}]
+== H3 lowercase bearer naming victim [DEVICE_ROUTES_REQUIRE_AUTH=(unset)]
+status 200 {"ok":true}
+db [{"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":"11111111-1111-1111-1111-111111111111","p_platform":null,"p_app_version":null,"p_fcm_token":null}]}]}]
+== H4 victim id after attacker exhausts bucket [DEVICE_ROUTES_REQUIRE_AUTH=(unset)]
+status 429 {"error":"Too many heartbeats for this user"}
+db []
+== H5 flag on: anonymous naming victim [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 401 {"error":"Unauthorized","message":"Authentication token required"}
+db []
+== H6 flag on: lowercase bearer naming victim [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 401 {"error":"Unauthorized","message":"Authentication token required"}
+db []
+== H7 flag on: token-only signed-out heartbeat [DEVICE_ROUTES_REQUIRE_AUTH=true]
+status 200 {"ok":true}
+db [{"kind":"supabase","table":"rpc:notif_touch_activity","chain":[{"m":"rpc","args":[{"p_user_id":null,"p_platform":null,"p_app_version":null,"p_fcm_token":"some-token-dummy"}]}]}]

@@ -17,5 +17,6 @@
   "v3-16-routes-tennis-js-tournament-proxy-anonym": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
   "v3-17-server-js-cors-lovable-wildcard-credenti": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
   "v3-18-services-youtube-js-match-videos-anonymo": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
-  "v3-19-sql-wiki-migration-03-copy-tables-sh-pg": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+  "v3-19-sql-wiki-migration-03-copy-tables-sh-pg": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+  "v3-20-image-generator-app-py-preview-unbounded": "image-generator/app.py:preview:unbounded-canvas-size"
 }

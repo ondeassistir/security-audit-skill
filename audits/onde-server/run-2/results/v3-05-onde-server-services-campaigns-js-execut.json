@@ -1,0 +1,97 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+    "title": "Campaign scheduler sends any stored campaign or journey row to its audience without re-checking content or author (unchanged at aeab46f)",
+    "description": "workers/campaign-scheduler.js claims due notifications_campaigns rows through the RPC notif_claim_due_campaigns. The claim is limited to rows whose server_scope is this server's SERVER_LABEL or NULL. Each claimed row goes to executeCampaign, which sends the stored title, body, link_url, image_url and data to the row's audience through sendEachForMulticast, using the server's Firebase credentials. A legacy old-panel row with target_type 'all' and no audience column resolves to {mode:'all'}, which is every registered device. runJourneys does the same for every enabled notification_journeys row with a NULL or matching server_scope. runJourney builds the payload from the stored row without validateJourney. Content validation (validateContent: title at most 120 characters, https-only image, parseable link, safe data keys) runs only in buildCampaignRow and validateJourney. Only the /notifications/v2 router calls them, behind requireBasicAuth. The consumer checks no authorship (created_by) and no content. server.js:202 starts the scheduler regardless of DISABLE_WORKERS, so it also runs on the Coolify deployment unless NOTIFICATION_SCHEDULER_ENABLED=false. None of these files changed between e794c3a and aeab46f; only server.js changed, outside this path. I ran my own sandboxed check at aeab46f (agents/v3-05-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt), with the scheduler at its production default (enabled). One schedulerTick claimed a row shaped like the old admin panel's browser insert: target_type 'all', target_data {}, an arbitrary created_by, no audience and no server_scope. Its 130-character title, http:// image and javascript: link are all rejected by validateContent. The tick resolved the audience as {mode:'all'}, sent the unchanged content to both dummy tokens in one sendEachForMulticast call (data.url = data.link = 'javascript:alert(1)'), and patched the row to status 'sent'. The hunter's check (agents/s10-workers-migration/artifacts/out/check-1.txt) shows the same for an audience-'all' scheduled row and for runJourney. The repository ships the admin panel's original migration (sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql:44-59). It lets any auth.role() = 'authenticated' session INSERT, UPDATE and DELETE notifications_campaigns. own-auth signs every app user's access token with SUPABASE_JWT_SECRET and role 'authenticated' (services/own-auth.js:327). If those policies and the matching table grants still exist, any signed-in app user could insert a due row through PostgREST. The server would then push the attacker's text and links (javascript:, intent:) to every device. docs/notifications.md:6 says only that the v2 migration, which is not in this repository, made the tables unreachable with the anon key. It does not say whether the authenticated write policies were dropped. That deployment fact decides whether this is exploitable.",
+    "claimed_root_cause": "Push content and authorship are enforced at only one writer, the Basic-Auth admin route (buildCampaignRow/validateJourney). The privileged consumer (schedulerTick -> runDueCampaigns -> executeCampaign; runJourneys -> runJourney) treats every row in notifications_campaigns or notification_journeys as validated and written by an admin. Any principal that can write those tables directly through PostgREST gets unvalidated content delivered to the row's audience, up to every device, under the server's FCM identity.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "workers/campaign-scheduler.js",
+        "line": 89,
+        "scope": "runDueCampaigns",
+        "description": "supabase.rpc('notif_claim_due_campaigns', {p_claimed_by, p_scope: SERVER_LABEL, p_limit: 3}) claims due rows whose server_scope is SERVER_LABEL or NULL (comment at lines 11-13). Content and author are whatever any table writer stored."
+      },
+      {
+        "kind": "propagation",
+        "file": "workers/campaign-scheduler.js",
+        "line": 121,
+        "scope": "runDueCampaigns",
+        "description": "Each claimed row is passed unchanged to executeCampaign. The only check is lateness (lines 108-119); there is no content or created_by check."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/campaigns.js",
+        "line": 266,
+        "scope": "executeCampaign",
+        "description": "campaignAudience normalises the stored audience or maps legacy target_type 'all' to {mode:'all'}. campaignPushData (line 267) builds the data map from the stored title/body/link_url/image_url/data. validateContent is never called."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/push.js",
+        "line": 289,
+        "scope": "deliverToAudience",
+        "description": "Pages through every token of the audience via audiencePages (the notif_audience_page RPC or the user_fcm_tokens fallback) and sends each page."
+      },
+      {
+        "kind": "sink",
+        "file": "services/push.js",
+        "line": 182,
+        "scope": "sendMessageToTokens",
+        "description": "admin.messaging().sendEachForMulticast sends the stored content to every device in the batch with the server's Firebase credentials."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/campaigns.js",
+        "line": 104,
+        "description": "validateContent runs only inside buildCampaignRow; validateJourney (line 382) is the journey equivalent. Only routes/notifications-v2.js calls them (lines 492, 508, 654, 662), and that router sits behind router.use(requireBasicAuth) at line 58."
+      },
+      {
+        "file": "services/campaigns.js",
+        "line": 245,
+        "description": "executeCampaign trusts the stored row. Its only checks are the DEAD_MATCH and kickoff-passed checks for kickoff-relative campaigns (lines 250-263). It has no validateContent, created_by or server_scope check."
+      },
+      {
+        "file": "services/campaigns.js",
+        "line": 462,
+        "description": "runJourney builds journeyPushData from the stored journey row without validateJourney and delivers it at line 478. runJourneys selects every enabled journey with a NULL or matching server_scope (workers/campaign-scheduler.js:128-132)."
+      },
+      {
+        "file": "server.js",
+        "line": 202,
+        "description": "startCampaignScheduler() is called outside the DISABLE_WORKERS block (lines 192-198). The Coolify deployment (DISABLE_WORKERS=true) therefore runs it unless NOTIFICATION_SCHEDULER_ENABLED=false."
+      },
+      {
+        "file": "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+        "line": 44,
+        "description": "The bundled original policies let any auth.role() = 'authenticated' session INSERT (lines 44-47), UPDATE (50-53) and DELETE (56-59) notifications_campaigns. Whether they are still deployed is not visible in this repository."
+      },
+      {
+        "file": "services/own-auth.js",
+        "line": 327,
+        "description": "signAccessToken gives every signed-in app user an HS256 token with aud and role 'authenticated'. It is signed with the project JWT secret 'so RLS and PostgREST treat it as theirs', so any surviving 'authenticated' write policy is usable by ordinary app users."
+      },
+      {
+        "file": "docs/notifications.md",
+        "line": 6,
+        "description": "Strongest source-visible control, stated but not shown: 'The notification tables are no longer reachable with the public anon key' after the v2 migration, whose SQL is not in this repository. It does not say whether the 'authenticated' write policies were dropped."
+      },
+      {
+        "file": "services/campaigns.js",
+        "line": 51,
+        "description": "Even on the validated path, isUrlLike accepts any parseable scheme (javascript:, intent:), so link_url is not limited to https or the app's deep-link scheme."
+      }
+    ],
+    "blockers": [
+      "The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration allows 'authenticated' INSERT/UPDATE/DELETE on notifications_campaigns. Whether onde-futebol-admin's 20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked in the owner's database or that repository.",
+      "The body of notif_claim_due_campaigns is not in this repository: which statuses and scheduled_at condition it claims, and whether it claims rows with a NULL server_scope or a NULL audience. Only the comment at workers/campaign-scheduler.js:11-13 documents it."
+    ],
+    "validation_plan": {
+      "local": "Done in the parent sandbox at aeab46f. agents/v3-05-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt runs schedulerTick with the scheduler at its production default and a stubbed claim that returns one legacy old-panel row (target_type 'all', no audience or server_scope, arbitrary created_by, 130-character title, http image, javascript: link). The row went to both dummy tokens through sendEachForMulticast with the content unchanged and was patched 'sent'. agents/s10-workers-migration/artifacts/out/check-1.txt covers an audience-'all' row and runJourney. Regression after a fix: the same harnesses must show validateContent/validateJourney errors, the row marked failed and zero FCM calls.",
+      "deployment": "Owner, read-only, in the Supabase SQL editor: (1) select tablename, policyname, roles, cmd, qual, with_check from pg_policies where tablename in ('notifications_campaigns','notification_journeys'); (2) select table_name, grantee, privilege_type from information_schema.role_table_grants where grantee in ('anon','authenticated') and table_name in ('notifications_campaigns','notification_journeys'); (3) select pg_get_functiondef('public.notif_claim_due_campaigns'::regproc). Confirmed if a policy plus a table grant lets anon or authenticated INSERT or UPDATE either table (for example 'Authenticated users can create campaigns' still exists) and the claim function picks up due 'scheduled' rows with a NULL server_scope. Disproved if only service_role can write both tables. Do not insert or update rows in production."
+    }
+  }
+}

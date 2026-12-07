@@ -1,0 +1,13 @@
+Firebase Admin initialized
+validateContent: REJECTED -> Title is too long (max 120 characters)
+[scheduler] ▶ campaign 555 "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+[push] ▶ campaign #555 → all devices
+audience rpc p_audience = {"mode":"all"}
+audience rpc p_audience = {"mode":"all"}
+[push] ✔ campaign #555: 1/2 delivered, 0 failed, 0 dead tokens removed
+fcm call count: 1
+FCM: {"kind":"fcm","m":"sendEachForMulticast","args":[{"data":{"campaignId":"555","type":"campaign","title":"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX","body":"dummy body","imageUrl":"http://127.0.0.1/x.png","matchImageUrl":"http://127.0.0.1/x.png","url":"javascript:alert(1)","link":"javascript:alert(1)","notificationGroup":"campaign_555","notificationTag":"campaign_555","sentAt":"2026-12-07T16:11:27.739Z"},"android":{"priority":"high","ttl":86400000,"collapseKey":"campaign_555"},"apns":{"payload":{"aps":{"content-available":1,"sound":"default","thread-id":"campaign_555"}},"headers":{"apns-collapse-id":"campaign_555"}},"tokens":["dummy-tok-1","dummy-tok-2"]}]}
+campaign update: {"kind":"supabase","table":"notifications_campaigns","chain":[{"m":"update","args":[{"status":"failed","error_message":"Interrupted (server restarted while sending). Check the counts before sending again."}]},{"m":"eq","args":["status","sending"]},{"m":"eq","args":["claimed_by","verifier-server"]},{"m":"lt","args":["progress_at","2026-12-07T15:56:27.737Z"]},{"m":"select","args":["id"]}]}
+campaign update: {"kind":"supabase","table":"notifications_campaigns","chain":[{"m":"update","args":[{"status":"failed","error_message":"Left in \"sending\" by the old admin panel. Check the history before sending again."}]},{"m":"eq","args":["status","sending"]},{"m":"is","args":["claimed_by",null]},{"m":"lt","args":["updated_at","2026-12-07T15:56:27.737Z"]},{"m":"select","args":["id"]}]}
+campaign update: {"kind":"supabase","table":"notifications_campaigns","chain":[{"m":"update","args":[{"recipients_count":2,"success_count":1,"failure_count":0,"invalid_removed":0,"progress_at":"2026-12-07T16:11:27.741Z"}]},{"m":"eq","args":["id",555]}]}
+campaign update: {"kind":"supabase","table":"notifications_campaigns","chain":[{"m":"update","args":[{"status":"sent","error_message":null,"sent_at":"2026-12-07T16:11:27.741Z","progress_at":"2026-12-07T16:11:27.741Z","recipients_count":2,"success_count":1,"failure_count":0,"invalid_removed":0}]},{"m":"eq","args":["id",555]}]}

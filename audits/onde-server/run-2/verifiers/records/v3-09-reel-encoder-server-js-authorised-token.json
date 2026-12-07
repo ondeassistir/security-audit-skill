@@ -1,0 +1,119 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "reel-encoder/server.js:authorised:token-fail-open",
+  "title": "Reel encoder accepts unauthenticated /compose jobs and writes public R2 reel objects under caller-chosen keys when REEL_ENCODER_TOKEN is unset or empty",
+  "description": "The reel-encoder is a separate Coolify app: a Node http server on 0.0.0.0:8080 that holds the R2 write credentials. Its only access control on POST /compose and GET /container-health is authorised() (reel-encoder/server.js:229-231): `return !TOKEN || req.headers['x-reel-token'] === TOKEN`. TOKEN is process.env.REEL_ENCODER_TOKEN || '' (line 64), so an unset or empty variable lets every request through. At startup the server only logs a warning (line 269) and keeps serving. The source comment at line 255 says no other layer checks the token any more. The retired Cloudflare Worker it replaced rejected requests when the token was empty (worker/index.js:70,88). reel-encoder/README.md:70 gives the app the public path https://api.ondeassistir.tv/reel-encoder, and README.md:84 says nothing else guards the URL. onde-server sends X-Reel-Token only when its own variable is set (services/reel.js:442), so a deployment where both sides lack the token works without errors and hides the gap.\n\nIf the token is empty, any caller who can reach the encoder can submit a multipart job. Each job holds a request body of up to 64 MiB in memory and runs ffmpeg for a clip of up to 60s. Encodes run one at a time (the busy flag), so while an attacker's job runs, legitimate jobs get 429. The service then writes the caller's image, and the MP4 made from it, to the R2 bucket with the encoder's credentials; the result is served under R2_PUBLIC_BASE_URL. On the single-card path, handleCompose passes the raw apiFootballId to composeAndUpload (server.js:176,206). sanitiseReelKey is applied only to the temp-directory slug (line 179). composeAndUpload therefore builds social-media/reels/${apiFootballId}.mp4 and .jpg from the raw value (services/reel-compose.js:563-564). A caller can overwrite any match reel or thumbnail, or a combined reel under social-media/reels/multi/. They can also place literal '/' and '..' segments in the object key. The multi path sanitises its key correctly (reel-compose.js:663,686).\n\nI reproduced this independently with the unmodified handler and real /usr/bin/ffmpeg (agents/v3-09-reel-encoder-server-js-authorised-token/artifacts/out/check-1.txt). With REEL_ENCODER_TOKEN='' and no header, single-card jobs returned 200. They issued PutObject for social-media/reels/v3-dummy-1.{mp4,jpg}, social-media/reels/multi/v3-dummy-day.{mp4,jpg} and social-media/reels/../v3-dummy-escape.{mp4,jpg}. As calibration, the multi path turned key '../../v3-dummy' into social-media/reels/multi/..-..-v3-dummy. GET /container-health returned 200. With a token set, a missing or wrong header returned 401 with no PutObject, and the correct header returned 200. The source is unchanged since run 1. Whether production is exposed depends on two deployment facts the repository does not show: the encoder's runtime token, and whether the public route exists.",
+  "claimed_root_cause": "authorised() in reel-encoder/server.js:229-231 treats an empty REEL_ENCODER_TOKEN as 'no authentication required' instead of refusing to serve, and the startup path only warns (line 269). A second defect on the same path: composeAndUpload (services/reel-compose.js:563-564) builds the single-card R2 key from the unsanitised apiFootballId. handleCompose applies sanitiseReelKey (server.js:179) only to the temp-directory name.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "reel-encoder/server.js",
+      "line": 254,
+      "scope": "http.createServer handler",
+      "description": "A POST whose last path segment is /compose reaches the compose branch, for example /reel-encoder/compose through the documented Coolify path, or /compose after prefix stripping."
+    },
+    {
+      "kind": "propagation",
+      "file": "reel-encoder/server.js",
+      "line": 64,
+      "scope": "module init",
+      "description": "TOKEN = process.env.REEL_ENCODER_TOKEN || ''; an unset or empty variable becomes the empty string."
+    },
+    {
+      "kind": "propagation",
+      "file": "reel-encoder/server.js",
+      "line": 230,
+      "scope": "authorised",
+      "description": "`return !TOKEN || req.headers['x-reel-token'] === TOKEN;` returns true for every request when TOKEN is empty, so the check at line 257 never rejects."
+    },
+    {
+      "kind": "propagation",
+      "file": "reel-encoder/server.js",
+      "line": 179,
+      "scope": "handleCompose",
+      "description": "sanitiseReelKey(key || apiFootballId) names only the temp directory (line 185); the raw apiFootballId read at line 176 is kept for the upload."
+    },
+    {
+      "kind": "propagation",
+      "file": "reel-encoder/server.js",
+      "line": 206,
+      "scope": "handleCompose",
+      "description": "The caller's image, the optional voice and cover, and the raw apiFootballId are passed to composeAndUpload."
+    },
+    {
+      "kind": "propagation",
+      "file": "services/reel-compose.js",
+      "line": 563,
+      "scope": "composeAndUpload",
+      "description": "videoKey = `social-media/reels/${apiFootballId}.mp4`; thumbKey at line 564 is built the same way. Both use the raw caller value."
+    },
+    {
+      "kind": "sink",
+      "file": "services/reel-compose.js",
+      "line": 497,
+      "scope": "uploadToR2",
+      "description": "PutObjectCommand writes the caller-derived MP4 and JPG to the R2 bucket under the caller-chosen key with the encoder's credentials. The returned URL is under R2_PUBLIC_BASE_URL."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "reel-encoder/server.js",
+      "line": 230,
+      "description": "The token check fails open when REEL_ENCODER_TOKEN is empty."
+    },
+    {
+      "file": "reel-encoder/server.js",
+      "line": 255,
+      "description": "Source comment: nothing in front of the service checks the token any more (the Worker did), so this check is the only control."
+    },
+    {
+      "file": "reel-encoder/server.js",
+      "line": 269,
+      "description": "An unset token only logs a warning; the server still listens on 0.0.0.0 (line 267) and serves /compose."
+    },
+    {
+      "file": "reel-encoder/worker/index.js",
+      "line": 88,
+      "description": "The retired Worker failed closed when env.REEL_ENCODER_TOKEN was empty; line 70 does the same for /container-health."
+    },
+    {
+      "file": "reel-encoder/README.md",
+      "line": 70,
+      "description": "The documented Coolify domain is https://api.ondeassistir.tv/reel-encoder, a public path."
+    },
+    {
+      "file": "reel-encoder/README.md",
+      "line": 84,
+      "description": "REEL_ENCODER_TOKEN is documented as Required because 'nothing else guards this URL'. This is a deployment instruction, not an enforced control."
+    },
+    {
+      "file": "services/reel.js",
+      "line": 442,
+      "description": "onde-server sends X-Reel-Token only when its own REEL_ENCODER_TOKEN is set, so a deployment where both sides lack it works without errors."
+    },
+    {
+      "file": "services/reel-compose.js",
+      "line": 563,
+      "description": "The single-card R2 key interpolates the raw apiFootballId."
+    },
+    {
+      "file": "services/reel-compose.js",
+      "line": 593,
+      "description": "sanitiseReelKey collapses anything outside [A-Za-z0-9._-] to '-'. The multi path applies it (lines 663,686); the single-card key does not."
+    },
+    {
+      "file": "reel-encoder/server.js",
+      "line": 87,
+      "description": "readBody caps each request at 64 MiB. Combined with the one-at-a-time busy flag (line 68), unauthenticated jobs consume encoder memory and CPU and make legitimate jobs fail with 429 while they run."
+    }
+  ],
+  "blockers": [
+    "Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment. This is a deployment setting not in the repository. With a non-empty token, the local check shows /compose returns 401 to callers without the secret and issues no PutObject.",
+    "Whether https://api.ondeassistir.tv/reel-encoder, or another externally reachable address such as a published host port 8080, currently routes to the reel-encoder container. The README states this route, but no proxy configuration is committed.",
+    "Secondary: whether R2 stores keys that contain '..' segments literally, so that public URL clients normalise the path and resolve it to a different object, or whether R2 normalises the key. This decides only whether apiFootballId can affect objects outside social-media/reels/. Overwriting other match reels and social-media/reels/multi/ combined reels needs no such fact."
+  ],
+  "validation_plan": {
+    "local": "Done independently in the parent sandbox: agents/v3-09-reel-encoder-server-js-authorised-token/artifacts/out/check-1.txt, from harness scratch/verify-enc.mjs run with NODE_OPTIONS=--disable-wasm-trap-handler. The harness loads the unmodified reel-encoder/server.js, maps its ./services/reel-compose.js import to the repository file (the image's COPY layout), captures http.createServer and drives the real handler in memory. It uses real /usr/bin/ffmpeg and the parent S3 stand-in. Results with REEL_ENCODER_TOKEN='' and no header: apiFootballId=v3-dummy-1, multi/v3-dummy-day and ../v3-dummy-escape each returned 200, with PutObject social-media/reels/v3-dummy-1.{mp4,jpg}, social-media/reels/multi/v3-dummy-day.{mp4,jpg} and social-media/reels/../v3-dummy-escape.{mp4,jpg}. The multi path with key ../../v3-dummy was sanitised to social-media/reels/multi/..-..-v3-dummy. GET /container-health returned 200. Results with REEL_ENCODER_TOKEN=v3-dummy-token: a missing or wrong header returned 401 with no PutObject, and the correct header returned 200. Regression test after the fix: start server.js with the token unset and assert that the process refuses to start, or that /compose and /container-health return 401 or 503 with no PutObject. Also post apiFootballId='a/b' and '../x' and assert a 400 with no PutObject.",
+    "deployment": "The owner checks the following without sending any request to the encoder. (1) In Coolify, open the reel-encoder app's runtime environment and confirm REEL_ENCODER_TOKEN is present and non-empty, and that it equals onde-server's REEL_ENCODER_TOKEN. (2) Confirm the current container startup log does not contain '[reel-encoder] REEL_ENCODER_TOKEN is unset — requests are unauthenticated'. (3) In Coolify's domain and proxy settings, confirm whether api.ondeassistir.tv/reel-encoder is attached to this app and whether port 8080 is published on the host. If the token is empty and the route is reachable, the finding is confirmed for production. If the token is set, the fail-open remains a latent hardening defect. In either case the fix is: make authorised() fail closed (refuse to start, or return 503 on /compose and /container-health when TOKEN is empty), compare the token in constant time, and build the single-card key from sanitiseReelKey(apiFootballId), or require it to match ^[0-9]+$."
+  }
+}

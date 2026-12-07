@@ -1,0 +1,24 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+fixtures?id requests 10 statuses {"200":10} api-sports calls 50
+predictions requests 10 statuses {"200":10} api-sports calls 10
+fixtures/odds requests 10 statuses {"200":10} api-sports calls 10
+standings ttl=0 requests 10 statuses {"200":10} api-sports calls 10
+standings_cache upserts 10
+standings no ttl requests 10 statuses {"200":10} api-sports calls 0
+fixtures-rounds invented 900000 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900001 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900002 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900003 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900004 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900005 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900006 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900007 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900008 requests 1 statuses {"200":1} api-sports calls 1
+fixtures-rounds invented 900009 requests 1 statuses {"200":1} api-sports calls 1
+rounds_cache upserts 10
+fixtures-rounds ttl=0 repeat requests 5 statuses {"200":5} api-sports calls 0
+trophies 20 ids x31 requests 31 statuses {"200":30,"429":1} api-sports calls 600
+sample call {"kind":"fetch","url":"https://v3.football.api-sports.io/fixtures?id=1","method":"GET"}

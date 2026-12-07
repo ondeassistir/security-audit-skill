@@ -1,0 +1,85 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit",
+    "title": "Anonymous API-Football proxy routes still make uncached calls with the server key on every request, and only /trophies has a per-client limit",
+    "description": "Run-1 N13 is still open at aeab46f. These routes need no authentication, and each request calls API-Football with the server's API_FOOTBALL_KEY. None of them has a response cache or a per-client limit:\n- GET /fixtures?id= makes 5 upstream calls per request.\n- GET /fixtures?team=&last|next=, GET /fixtures/{rounds,events,lineups,players,statistics,predictions,odds}, GET /predictions?fixture= and GET /leagues?id= (for a league in the leagues table) make 1 call each.\n- The players leaderboards make a live call when no stored rows exist for the league and season.\n\nPublic GET /standings still honours ttl=0. That skips the memory cache and the standings_cache table, so every such request makes a fresh upstream call and upserts the shared standings_cache row for a league/season the caller chooses. /fixtures-rounds no longer honours ttl=0 and only accepts numeric league and season. Even so, each new numeric league/season pair costs one call and writes one persistent rounds_cache row. /trophies is now capped at 20 ids per request and 30 requests a minute per client address. That still allows 600 upstream calls a minute per address, with no cache.\n\nThis was reproduced locally through the real server.js routing, with fetch and axios stubbed and one client address:\n- 10 /fixtures?id=1 requests made 50 api-sports.io calls.\n- 10 /predictions requests made 10 calls, and 10 /fixtures/odds requests made 10.\n- 10 /standings?ttl=0 requests made 10 calls and 10 standings_cache upserts. Without ttl the same requests made 0 calls.\n- 10 invented numeric /fixtures-rounds leagues made 10 calls and 10 rounds_cache upserts.\n- 31 /trophies requests with 20 ids each gave 30 x 200, then a 429, after 600 calls.\n\nWhether this exhausts or overbills the API-Football plan depends on two things outside the repository. One is the plan's quota and overage policy; the plan is shared with the live-sync workers. The other is any edge rate limit or cache.",
+    "claimed_root_cause": "The public routers call fetch or axios directly with process.env.API_FOOTBALL_KEY, with no cache in front of them and no per-client limiter:\n- routes/fixtures.js:20-33 fetchFromApi, used at lines 59-63, 83 and 233-434\n- routes/predictions.js:35\n- routes/standings.js:94, forced by ttl === '0' at line 137, which skips the cache checks at lines 104-115\n- routes/fixtures-rounds.js:19\n- routes/leagues.js:153\n- routes/players.js:359\n\nserver.js:148-160 mounts these routers with no limiter. The only global middleware is cors and express.json (lines 61 and 94). The generic rateLimit in middleware/auth.js:223 is never mounted. ipRateLimit is used only on /trophies (routes/trophies.js:33), and that budget is multiplied by up to 20 upstream ids per request (MAX_IDS at line 32).",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 149,
+        "scope": "app.use('/fixtures', fixturesRouter)",
+        "description": "Mounted with no auth or rate-limit middleware. /predictions (148), /fixtures-rounds (152), /leagues (153), /standings (154), /players (156) and /trophies (160) are mounted the same way. The only global middleware is cors (61) and express.json (94)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/fixtures.js",
+        "line": 58,
+        "scope": "router.get('/') id branch",
+        "description": "Any anonymous ?id= request without ids runs five fetchFromApi calls in parallel (lines 59-63). Nothing is cached."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 137,
+        "scope": "publicRouter.get('/')",
+        "description": "forceFresh = ttl === '0' comes straight from the anonymous query string. getCachedStandings then skips the memory and standings_cache lookups, fetches at line 94 and upserts the shared row at line 121."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/fixtures.js",
+        "line": 28,
+        "scope": "fetchFromApi",
+        "description": "fetch to https://v3.football.api-sports.io with header x-apisports-key = process.env.API_FOOTBALL_KEY (API_HEADERS, line 17). Each call spends quota on the server's key."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/standings.js",
+        "line": 121,
+        "description": "Each forced fetch upserts the shared standings_cache row for the league and season the caller chose."
+      },
+      {
+        "file": "routes/trophies.js",
+        "line": 33,
+        "description": "ipRateLimit allows 30 requests a minute per clientIp. With MAX_IDS = 20 (line 32), that is 600 upstream calls a minute per client address."
+      },
+      {
+        "file": "routes/predictions.js",
+        "line": 35,
+        "description": "axios.get to API-Football /predictions with the server key on every anonymous request. Nothing is cached."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 19,
+        "description": "The fetch to API-Football runs for every numeric league/season pair not seen before, and the result is upserted into the persistent rounds_cache table. ttl=0 is no longer honoured on this route."
+      },
+      {
+        "file": "routes/leagues.js",
+        "line": 153,
+        "description": "For a league id that exists in the leagues table, fetch to API-Football /leagues?id= runs on every request. Nothing is cached."
+      },
+      {
+        "file": "routes/players.js",
+        "line": 359,
+        "description": "When no leaderboard rows exist for the caller's league and season, or the table query fails, the route makes a live API-Football call each time."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 223,
+        "description": "The generic rateLimit middleware is defined but not mounted anywhere. A grep finds ipRateLimit used only in routes/trophies.js."
+      }
+    ],
+    "blockers": [
+      "The API-Football plan's daily and per-minute request quota is not in the repository, and neither is what happens when it is exceeded: a hard 429 or billed overage. The Render live-sync worker shares this plan.",
+      "The repository does not show whether an edge layer in front of api.ondeassistir.tv rate-limits or caches these GET routes. Candidates are Coolify Traefik middlewares, a WAF, or Cloudflare. Per middleware/client-ip.js comments, the domain currently resolves straight to the origin."
+    ],
+    "validation_plan": {
+      "local": "Done, sandbox output in agents/v3-12-routes-public-proxies-anonymous-api-foot/artifacts/out/check-1.txt. The harness dispatches through the real server.js with fetch and axios stubbed and one X-Forwarded-For address, and gave these counts:\n- /fixtures?id=1: 10 requests, 50 api-sports.io calls.\n- /predictions?fixture=1: 10 requests, 10 calls.\n- /fixtures/odds?fixture=1: 10 requests, 10 calls.\n- /standings?league=39&season=2024&ttl=0: 10 requests, 10 calls and 10 standings_cache upserts.\n- The same request without ttl: 0 calls.\n- Invented numeric /fixtures-rounds leagues: 10 requests, 10 calls and 10 rounds_cache upserts.\n- /fixtures-rounds with ttl=0 on a cached key: 0 calls.\n- /trophies with 20 ids: 31 requests gave 30 x 200 and then a 429, after 600 calls.\n\nNothing more can be decided locally.",
+      "deployment": "Two read-only checks for the owner; no live probing is needed:\n1. On the API-Football dashboard, read the plan's daily and per-minute limits, the overage policy, and recent usage.\n2. In the Coolify Traefik labels and middlewares for onde-server-api, and any Cloudflare or WAF rules, check for a per-IP rate limit or cache rule on /fixtures, /predictions, /standings, /fixtures-rounds, /leagues, /players and /trophies.\n\nIf nothing there bounds anonymous volume, the fix is to:\n- mount ipRateLimit on these routers,\n- stop honouring ttl=0 on public /standings,\n- validate numeric league and season,\n- add short-TTL caches keyed on validated ids,\n- weight the /trophies limit by id count."
+    }
+  }
+}

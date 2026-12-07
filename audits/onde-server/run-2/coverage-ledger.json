@@ -147,6 +147,34 @@
         "method": "source",
         "result": "needs_validation: Whether the production Coolify onde-server container shares a Docker network with any lower-trust container that can open TCP connections to its port 5001. Examples are Coolify's default destination network or a custom network shared with the internet-facing reel-encoder or other apps on the Vultr host. Source cannot show this.; Whether the Coolify app's Ports Mappings or network-alias settings publish port 5001, and whether the older Render service (c9de73e) is reachable on 5001 from other services on Render's private network.; Local reproduction of the unauthenticated /preview fetch or open is not possible in the approved sandbox: Flask and pytz are not available there, and loopback is down so no socket test can run. The unauthenticated route and the 0.0.0.0 bind are therefore established from source only.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-09-reel-encoder-server-js-authorised-token",
+        "reviewed_paths": [
+          "reel-encoder/README.md",
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent verification of reel-encoder/server.js:authorised:token-fail-open",
+        "method": "source",
+        "result": "needs_validation: Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment. This is a deployment setting not in the repository. With a non-empty token, the local check shows /compose returns 401 to callers without the secret and issues no PutObject.; Whether https://api.ondeassistir.tv/reel-encoder, or another externally reachable address such as a published host port 8080, currently routes to the reel-encoder container. The README states this route, but no proxy configuration is committed.; Secondary: whether R2 stores keys that contain '..' segments literally, so that public URL clients normalise the path and resolve it to a different object, or whether R2 normalises the key. This decides only whether apiFootballId can affect objects outside social-media/reels/. Overwriting other match reels and social-media/reels/multi/ combined reels needs no such fact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-09-reel-encoder-server-js-authorised-token",
+        "reviewed_paths": [
+          "reel-encoder/README.md",
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for reel-encoder/server.js:authorised:token-fail-open",
+        "method": "local",
+        "result": "needs_validation: Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment. This is a deployment setting not in the repository. With a non-empty token, the local check shows /compose returns 401 to callers without the secret and issues no PutObject.; Whether https://api.ondeassistir.tv/reel-encoder, or another externally reachable address such as a published host port 8080, currently routes to the reel-encoder container. The README states this route, but no proxy configuration is committed.; Secondary: whether R2 stores keys that contain '..' segments literally, so that public URL clients normalise the path and resolve it to a different object, or whether R2 normalises the key. This decides only whether apiFootballId can affect objects outside social-media/reels/. Overwriting other match reels and social-media/reels/multi/ combined reels needs no such fact.",
+        "artifact": "agents/v3-09-reel-encoder-server-js-authorised-token/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -171,6 +199,11 @@
           "verifier": "v3-01-image-generator-app-py-app-run-host-0-0",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated"
+        },
+        "reel-encoder/server.js:authorised:token-fail-open": {
+          "verifier": "v3-09-reel-encoder-server-js-authorised-token",
+          "decision": "needs_validation",
+          "record_fingerprint": "reel-encoder/server.js:authorised:token-fail-open"
         }
       }
     }
@@ -233,11 +266,62 @@
     "prior_status": "prior_needs_validation",
     "attempts": [],
     "wave": 2,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "s12-sidecar-canvas",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "Dockerfile",
+      "image-generator/app.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/soccer_image_generator.py",
+      "middleware/ops-admin.js",
+      "render.yaml",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s12-sidecar-canvas",
+        "reviewed_paths": [
+          "server.js",
+          "routes/social.js",
+          "services/image-generator.js",
+          "middleware/ops-admin.js"
+        ],
+        "invariant": "Anonymous callers must not reach the sidecar's /preview-summary through Node, and Node should bound canvas_width/canvas_height before forwarding them",
+        "method": "local",
+        "result": "I ran the check in sandbox.sh with a stubbed spawn, so no Python process started, and a stubbed fetch. An anonymous POST /api/social/summary-preview with canvas_width=canvas_height=100000 got 401, because server.js:173-174 now runs requireOpsAdmin. That closes the anonymous Node path that run 1 reported. A dummy admin token (HS256 with a dummy secret, admin_users row stubbed) got 200. The body sent to http://127.0.0.1:5001/preview-summary still carried canvas_width=100000 and canvas_height=100000, so Node does not bound them anywhere (routes/social.js:833-858, then services/image-generator.js:315). /api/social/template-preview calls previewImage(), and its sidecar /preview body has no canvas keys. So the Node-side previewImage path (/api/social/template-preview, /image/preview) cannot set the canvas size.",
+        "artifact": "agents/s12-sidecar-canvas/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s12-sidecar-canvas",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "image-generator/matchday_summary.py"
+        ],
+        "invariant": "Before Pillow allocates, the sidecar should limit caller canvas dimensions to a maximum pixel count",
+        "method": "source",
+        "result": "No bound exists. app.py:142-144 (/preview) and app.py:353-354 (/preview-summary) pass int(canvas_width), int(canvas_height) to the renderer unchecked. matchday_summary.py:227-228 does the same for layout.canvas. The renderers then allocate full-size RGBA/RGB buffers: soccer_image_generator.py:309 (LANCZOS resize), :312/437/460 (gradient background), :315 (overlay) and :353 (final), and matchday_summary.py:366, 386 and 419. Image.new does not check MAX_IMAGE_PIXELS, and that limit is never set anyway. Negative values raise ValueError and give a 500. A non-numeric value at app.py:144/354 is outside the try block and also gives a 500. A MemoryError from a request that is impossible to satisfy is caught by the except Exception handler. The size that hurts is one that fits in virtual memory but exceeds the container's limit (for example 20000x20000 is about 1.6 GB per RGBA buffer, with several buffers alive at once). Flask's app.run defaults to threaded=True, so concurrent requests multiply that. The 60 s abort in Node (services/image-generator.js:175) does not cancel the Python work.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s12-sidecar-canvas",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "services/image-generator.js",
+          "Dockerfile",
+          "render.yaml"
+        ],
+        "invariant": "Who can reach the unbounded canvas, and how the shared sidecar recovers",
+        "method": "source",
+        "result": "Three paths reach it. (1) Admins only, through the Node route /api/social/summary-preview (requireOpsAdmin). (2) Anyone who can connect to port 5001: app.py:386 binds 0.0.0.0 with no auth. That reachability is the peer-owned root cause image-generator/app.py:app.run:host-0.0.0.0-unauthenticated. The Dockerfile only EXPOSEs 3000 (Dockerfile:53), so whether a lower-trust network can reach 5001 is a deployment fact. (3) /preview on the sidecar takes canvas dimensions directly. For recovery, services/image-generator.js:76-87,110-128 restarts a crashed sidecar at most 5 times in 60 s and then stops for good. After that, every /image/*, social generate and preview route returns 503 until Node restarts. The sidecar also shares the container's memory cgroup with Node, so an OOM kill may take out the Node process instead.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "image-generator/app.py:preview:unbounded-canvas-size"
+    ],
     "unresolved": [],
     "prior_fingerprints": [
       "image-generator/app.py:preview:unbounded-canvas-size"
@@ -245,7 +329,14 @@
     "prior_agent": null,
     "bookkeeping": {
       "origin": "post-wave-1 coverage critic",
-      "critic_reason": "Run-1 needs_validation image-generator/app.py:preview:unbounded-canvas-size is not checked by any run-2 unit. architecture.md section 7 says the sidecar caps are unchanged in source, and app.py:142-144 and 353-354 still do int(width), int(height) with no upper bound. The s01-social-gate unit (routes/social.js#router::...Anthropic/ElevenLabs/sidecar invocations) checked only that /api/social is admin-gated and deferred the canvas bound to peer units. The s02 buffering unit excluded it with the stale run-1 reason that it is 'already a candidate', but there is no run-2 candidate for it. Reachability is now via direct sidecar access (0.0.0.0:5001, no auth), env-conditional Basic on /image/preview, or admin. The lead needs a source/local revalidation and a disposition (carried, fixed, or reduced-reach)."
+      "critic_reason": "Run-1 needs_validation image-generator/app.py:preview:unbounded-canvas-size is not checked by any run-2 unit. architecture.md section 7 says the sidecar caps are unchanged in source, and app.py:142-144 and 353-354 still do int(width), int(height) with no upper bound. The s01-social-gate unit (routes/social.js#router::...Anthropic/ElevenLabs/sidecar invocations) checked only that /api/social is admin-gated and deferred the canvas bound to peer units. The s02 buffering unit excluded it with the stale run-1 reason that it is 'already a candidate', but there is no run-2 candidate for it. Reachability is now via direct sidecar access (0.0.0.0:5001, no auth), env-conditional Basic on /image/preview, or admin. The lead needs a source/local revalidation and a disposition (carried, fixed, or reduced-reach).",
+      "hardening": [
+        "The admin-only path still accepts unbounded canvas sizes (routes/social.js:832, through services/image-generator.js:315). A mistaken or scripted admin request can take down the shared sidecar. Clamp canvas_width/canvas_height (and layout.canvas) in Node and in app.py to a maximum pixel count, and reject non-integers and values of 0 or below with 400.",
+        "Other caller-chosen geometry on the same endpoints is also unbounded: positions.home_logo.size and away_logo.size (soccer_image_generator.py:581-593, with Image.new at lines 912 and 937) and layout font sizes (matchday_summary.py:431). These reach the sidecar through /api/social/template-preview (admin) and /image/preview (Bearer admin, or Basic when HTTP_USER and HTTP_PASS are set). Apply the same cap.",
+        "app.py:144 and app.py:354 call int() outside the try block, so non-numeric canvas values produce an unhandled 500. Validate them up front.",
+        "The Node 60 s AbortController (services/image-generator.js:175) does not cancel the Python render, so abandoned renders keep using sidecar CPU and memory after the client times out.",
+        "The sidecar restart policy (services/image-generator.js:76-87) stops restarting for good after 5 crashes in 60 s. Consider backing off and retrying again instead of giving up permanently."
+      ]
     }
   },
   {
@@ -545,10 +636,13 @@
     "status": "candidate",
     "agent_id": "s07-device-user-scope",
     "reviewed_paths": [
+      "docs/notifications.md",
       "middleware/auth.js",
       "routes/fcm.js",
+      "routes/notifications-v2.js",
       "routes/notifications.js",
       "server.js",
+      "services/audience.js",
       "services/own-auth.js"
     ],
     "local_checks": [
@@ -586,6 +680,68 @@
         "method": "local",
         "result": "Fixed at aeab46f. ownUserId (routes/notifications.js:355-361) returns 403 when a foreign user_id is supplied, and otherwise uses req.user.id (the token's sub claim, which verifyAccessToken requires). Locally, B1 and B2 with an attacker token naming the victim returned 403 with no DB call. B3 deleted only for the attacker's own id. B4 without a token returned 401. The match-subscribe routes (472-558) also use only req.user.id.",
         "artifact": "agents/s07-device-user-scope/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-10-routes-fcm-js-app-heartbeat-anonymous-us",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/fcm.js:app-heartbeat-anonymous-user-id",
+        "method": "source",
+        "result": "needs_validation: The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (app_user_activity last_seen_at/first_seen or a heartbeat marker), whether it ignores unknown ids, and whether a call with both p_user_id and p_fcm_token inserts, binds or moves that token's user_fcm_tokens.user_id.; How notif_audience_page and the inactive-journey selection read app_user_activity (require_heartbeat, inactiveForDays, activeWithinDays) is not source-visible here. The downstream push-targeting effect therefore cannot be traced end to end.; The deployed value of DEVICE_ROUTES_REQUIRE_AUTH on the Coolify and Render services has not been observed. With it set to 'true', the victim-naming path returns 401. Render also runs an older partial port (c9de73e) that may lack bindDeviceUser entirely.; The route side is reproduced locally in agents/v3-10-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt (H1-H7), pending parent promotion. The database effect cannot be observed without the external migration.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-10-routes-fcm-js-app-heartbeat-anonymous-us",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fcm.js:app-heartbeat-anonymous-user-id",
+        "method": "local",
+        "result": "needs_validation: The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (app_user_activity last_seen_at/first_seen or a heartbeat marker), whether it ignores unknown ids, and whether a call with both p_user_id and p_fcm_token inserts, binds or moves that token's user_fcm_tokens.user_id.; How notif_audience_page and the inactive-journey selection read app_user_activity (require_heartbeat, inactiveForDays, activeWithinDays) is not source-visible here. The downstream push-targeting effect therefore cannot be traced end to end.; The deployed value of DEVICE_ROUTES_REQUIRE_AUTH on the Coolify and Render services has not been observed. With it set to 'true', the victim-naming path returns 401. Render also runs an older partial port (c9de73e) that may lack bindDeviceUser entirely.; The route side is reproduced locally in agents/v3-10-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt (H1-H7), pending parent promotion. The database effect cannot be observed without the external migration.",
+        "artifact": "agents/v3-10-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-11-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "source",
+        "result": "confirmed: Flag unset (check-1.txt): T1 and T2 each returned 201 'Token registered successfully'. Each made a single supabase upsert on user_fcm_tokens with user_id=11111111-1111-4111-8111-111111111111 (the victim), fcm_token=attacker-device-token-dummy and onConflict fcm_token. T3 returned 403 with no DB call. T4 upserted under the attacker's own id. Flag=true (check-2.txt): T1 and T2 returned 401 with no DB call; T3 returned 403; T4 returned 201 under the attacker's id. The env flag is the only thing standing between an anonymous request and the victim-owned upsert. Downstream push delivery was not re-run here; the recipient selection by user_id is shown in source (services/audience.js:272-275) and was observed in run 1.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-11-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "local",
+        "result": "confirmed: Flag unset (check-1.txt): T1 and T2 each returned 201 'Token registered successfully'. Each made a single supabase upsert on user_fcm_tokens with user_id=11111111-1111-4111-8111-111111111111 (the victim), fcm_token=attacker-device-token-dummy and onConflict fcm_token. T3 returned 403 with no DB call. T4 upserted under the attacker's own id. Flag=true (check-2.txt): T1 and T2 returned 401 with no DB call; T3 returned 403; T4 returned 201 under the attacker's id. The env flag is the only thing standing between an anonymous request and the victim-owned upsert. Downstream push delivery was not re-run here; the recipient selection by user_id is shown in source (services/audience.js:272-275) and was observed in run 1.",
+        "artifact": "agents/v3-11-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-11-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "local",
+        "result": "confirmed: Flag unset (check-1.txt): T1 and T2 each returned 201 'Token registered successfully'. Each made a single supabase upsert on user_fcm_tokens with user_id=11111111-1111-4111-8111-111111111111 (the victim), fcm_token=attacker-device-token-dummy and onConflict fcm_token. T3 returned 403 with no DB call. T4 upserted under the attacker's own id. Flag=true (check-2.txt): T1 and T2 returned 401 with no DB call; T3 returned 403; T4 returned 201 under the attacker's id. The env flag is the only thing standing between an anonymous request and the victim-owned upsert. Downstream push delivery was not re-run here; the recipient selection by user_id is shown in source (services/audience.js:272-275) and was observed in run 1.",
+        "artifact": "agents/v3-11-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-2.txt"
       }
     ],
     "result_fingerprints": [
@@ -605,7 +761,19 @@
         "bindDeviceUser matches the case-sensitive 'Bearer ' prefix, so 'bearer <token>' is treated as tokenless (observed in check-1 A6). Match the scheme case-insensitively.",
         "Anonymous GET /stats (routes/fcm.js:348) discloses registered device counts by platform. These are aggregate figures only.",
         "Push audiences (services/audience.js fallback, workers/sport-notifications.js tokens/followers) do not exclude auth.users with deleted_at set. If the product promises account erasure, add a deleted_at filter or delete the derived rows when an account is deleted."
-      ]
+      ],
+      "phase3": {
+        "routes/fcm.js:app-heartbeat-anonymous-user-id": {
+          "verifier": "v3-10-routes-fcm-js-app-heartbeat-anonymous-us",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id"
+        },
+        "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": {
+          "verifier": "v3-11-routes-fcm-js-register-fcm-token-anonymo",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding"
+        }
+      }
     }
   },
   {
@@ -672,6 +840,7 @@
     "status": "candidate",
     "agent_id": "s05-paid-proxies-limiter",
     "reviewed_paths": [
+      "middleware/auth.js",
       "middleware/client-ip.js",
       "routes/fixtures-rounds.js",
       "routes/fixtures.js",
@@ -743,6 +912,42 @@
         "method": "source",
         "result": "GET /leagues?id= makes one API-Football call per request for any league that exists in the leagues table (routes/leagues.js:150-153). The players leaderboards fall back to a live call when no stored rows exist for a league/season (routes/players.js:359). Neither has a cache or limiter. Both are variants of the anonymous API-Football candidate.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-12-routes-public-proxies-anonymous-api-foot",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "routes/leagues.js",
+          "routes/players.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "routes/trophies.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "method": "source",
+        "result": "needs_validation: The API-Football plan's daily and per-minute request quota is not in the repository, and neither is what happens when it is exceeded: a hard 429 or billed overage. The Render live-sync worker shares this plan.; The repository does not show whether an edge layer in front of api.ondeassistir.tv rate-limits or caches these GET routes. Candidates are Coolify Traefik middlewares, a WAF, or Cloudflare. Per middleware/client-ip.js comments, the domain currently resolves straight to the origin.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-12-routes-public-proxies-anonymous-api-foot",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "routes/leagues.js",
+          "routes/players.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "routes/trophies.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "method": "local",
+        "result": "needs_validation: The API-Football plan's daily and per-minute request quota is not in the repository, and neither is what happens when it is exceeded: a hard 429 or billed overage. The Render live-sync worker shares this plan.; The repository does not show whether an edge layer in front of api.ondeassistir.tv rate-limits or caches these GET routes. Candidates are Coolify Traefik middlewares, a WAF, or Cloudflare. Per middleware/client-ip.js comments, the domain currently resolves straight to the origin.",
+        "artifact": "agents/v3-12-routes-public-proxies-anonymous-api-foot/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -764,7 +969,14 @@
         "ipRateLimit (middleware/client-ip.js:37-40) calls hits.clear() when 20,000 live keys exist, which resets every client's counter at once. A client with many source addresses (an IPv6 range) could use this to periodically reset all /trophies budgets. Evicting the oldest entries instead, or keying IPv6 by /64, would be safer.",
         "routes/own-auth.js:28-40 prunes its map only when it exceeds 10,000 entries and only removes expired entries, so within one window it grows with the number of distinct appended addresses. This is bounded by real source IPs under the documented topology.",
         "The Render deployment runs an older commit with none of these fixes (deployment-observations.md). Production traffic from the Android app and admin still reaches it, so the fixes verified here do not cover that live surface."
-      ]
+      ],
+      "phase3": {
+        "routes/public-proxies:anonymous-api-football-no-rate-limit": {
+          "verifier": "v3-12-routes-public-proxies-anonymous-api-foot",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit"
+        }
+      }
     }
   },
   {
@@ -1354,6 +1566,34 @@
         "method": "source",
         "result": "needs_validation: Deployment state is not visible in source. It is unknown which onde_auth_sign_in definition is live on each database the server uses, in particular on the self-hosted database after the planned move, and whether an operator has re-applied, or will re-apply, 01_own_auth.sql there after 03 and 02.; The exploit path also depends on a deployment fact: whether the target database holds, or can still get, accounts with email_confirmed_at null. That would happen if GoTrue email signup without confirmation is enabled, or if the dump contains existing unconfirmed accounts.; The local reproduction needs the SQL files to run against a disposable Postgres. The approved sandbox runner (tools/sandbox.sh) runs only Node harnesses. A Postgres 16 install exists on the host, but running target SQL outside the approved runner is forbidden, so this verifier made no local observation.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-07-own-auth-signout-supabase-refresh-token",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent verification of own-auth/signOut/supabase-refresh-token-not-revoked",
+        "method": "source",
+        "result": "needs_validation: Website sign-out behaviour (client code not in either local repository): does the ondeassistir.tv website ever send POST /auth/logout to onde-server with a Supabase Auth refresh token that has not been carried over? The local Android source (/home/user/audit-src/app at 0e3d1440, UserSession.kt:330-357 and OwnAuthSessionTest.kt:132-136) sends only onde-issued or already carried-over tokens to onde's /auth/logout and sends Supabase sessions to GoTrue /auth/v1/logout?scope=local. Whether that local checkout matches the shipped build is also not established.; Deployment fact: is GoTrue's /auth/v1/logout still served for the production database? If GoTrue is removed as docs/own-auth.md plans, the app's Supabase-session sign-out fails silently (UserSession.kt:348-355). That would be a related gap in the client, not this server root cause, and onde's /auth/logout would be the only server sign-out left for such tokens.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-07-own-auth-signout-supabase-refresh-token",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent local reproduction for own-auth/signOut/supabase-refresh-token-not-revoked",
+        "method": "local",
+        "result": "needs_validation: Website sign-out behaviour (client code not in either local repository): does the ondeassistir.tv website ever send POST /auth/logout to onde-server with a Supabase Auth refresh token that has not been carried over? The local Android source (/home/user/audit-src/app at 0e3d1440, UserSession.kt:330-357 and OwnAuthSessionTest.kt:132-136) sends only onde-issued or already carried-over tokens to onde's /auth/logout and sends Supabase sessions to GoTrue /auth/v1/logout?scope=local. Whether that local checkout matches the shipped build is also not established.; Deployment fact: is GoTrue's /auth/v1/logout still served for the production database? If GoTrue is removed as docs/own-auth.md plans, the app's Supabase-session sign-out fails silently (UserSession.kt:348-355). That would be a related gap in the client, not this server root cause, and onde's /auth/logout would be the only server sign-out left for such tokens.",
+        "artifact": "agents/v3-07-own-auth-signout-supabase-refresh-token/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1386,6 +1626,11 @@
           "verifier": "v3-08-own-auth-sql-01-rerun-reverts-sign-in-ha",
           "decision": "needs_validation",
           "record_fingerprint": "own-auth/sql-01/rerun-reverts-sign-in-hardening"
+        },
+        "own-auth/signOut/supabase-refresh-token-not-revoked": {
+          "verifier": "v3-07-own-auth-signout-supabase-refresh-token",
+          "decision": "needs_validation",
+          "record_fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked"
         }
       }
     }
@@ -3243,6 +3488,38 @@
         "method": "source",
         "result": "Unchanged since run 1. Workers read matches, automation_rules, channels_index, teams_map_full, standings, match_lineups, nba/nfl/volleybr tables, user_* subscription tables and user_fcm_tokens. None of the wiki-migrated tables (match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos) is read by these workers. youtube-worker is not started (server.js:194). sport-alerts keeps claim-before-send dedupe and opt-out filtering. No new boundary failure.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-05-onde-server-services-campaigns-js-execut",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "server.js",
+          "services/campaigns.js",
+          "services/own-auth.js",
+          "services/push.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "workers/campaign-scheduler.js"
+        ],
+        "invariant": "Phase 3 independent verification of onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+        "method": "source",
+        "result": "needs_validation: The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration allows 'authenticated' INSERT/UPDATE/DELETE on notifications_campaigns. Whether onde-futebol-admin's 20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked in the owner's database or that repository.; The body of notif_claim_due_campaigns is not in this repository: which statuses and scheduled_at condition it claims, and whether it claims rows with a NULL server_scope or a NULL audience. Only the comment at workers/campaign-scheduler.js:11-13 documents it.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-05-onde-server-services-campaigns-js-execut",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "server.js",
+          "services/campaigns.js",
+          "services/own-auth.js",
+          "services/push.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "workers/campaign-scheduler.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+        "method": "local",
+        "result": "needs_validation: The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration allows 'authenticated' INSERT/UPDATE/DELETE on notifications_campaigns. Whether onde-futebol-admin's 20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked in the owner's database or that repository.; The body of notif_claim_due_campaigns is not in this repository: which statuses and scheduled_at condition it claims, and whether it claims rows with a NULL server_scope or a NULL audience. Only the comment at workers/campaign-scheduler.js:11-13 documents it.",
+        "artifact": "agents/v3-05-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -3258,7 +3535,14 @@
         "services/campaigns.js:51-58 isUrlLike accepts any URL scheme (javascript:, intent:, file:, data:) for link_url on the validated admin path. Restrict it to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and mark the row failed on error, so the consumer no longer depends on the writer.",
         "routes/page-content.js:302-327 stores raw model output as public page_content (served by GET /page-content, /bulk, /recent) without output validation. Its inputs are provider/pipeline tables only and generation is gated by requireApiSecret, so this is an integrity hardening item, not a cross-principal finding.",
         "sql/wiki-migration/03_copy_tables.sh:55 runs the data pass before any post-data pass, so under default anon grants even RLS-enabled Wiki tables were exposed without RLS during the copy. Any re-run should ENABLE RLS and REVOKE anon/authenticated right after each pre-data batch, and 04_verify.sql should add an access-state check."
-      ]
+      ],
+      "phase3": {
+        "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation": {
+          "verifier": "v3-05-onde-server-services-campaigns-js-execut",
+          "decision": "needs_validation",
+          "record_fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+        }
+      }
     }
   }
 ]
