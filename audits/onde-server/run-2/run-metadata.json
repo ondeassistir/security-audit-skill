@@ -63,7 +63,7 @@
     "FINDINGS-DETAIL.md": "parent",
     "NEEDS-VALIDATION.md": "parent"
   },
-  "run_status": "in_progress",
+  "run_status": "complete",
   "local_execution_facility": {
     "runner": "tools/sandbox.sh",
     "stubs": "tools/stubs/",

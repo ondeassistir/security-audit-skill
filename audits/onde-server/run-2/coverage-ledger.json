@@ -3422,6 +3422,18 @@
         "method": "source",
         "result": "needs_validation: Deployment configuration: whether HTTP_USER and HTTP_PASS are both set on any running instance (Coolify or the older Render port). The owner reports they were removed; this audit has not observed it.; Deployed usage: whether any admin has ever entered the Basic credential in a browser's native auth prompt for the API origin, so that it is cached as an HTTP auth entry. Credentials sent only as an Authorization header from admin JavaScript are not cached and are not ambient.; Third-party platform and browser behavior: whether an arbitrary third party can publish a page under *.lovable.app or *.lovableproject.com, and whether current browsers attach cached HTTP Basic auth entries to fetch(..., {credentials:'include'}) cross-origin. No browser is available in the sandbox, and the cors stand-in is a no-op, so the real response headers cannot be observed locally.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-18-server-js-cors-lovable-wildcard-credenti",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/notifications-v2.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material line correction only. I checked every other trace and evidence line in the current source at aeab46f, and they are accurate: server.js:80/81 hold the lovable patterns, server.js:90 sets credentials:true, server.js:166 mounts the router, notifications-v2.js:58 applies requireBasicAuth, auth.js:120/124/139 hold the Basic check, the Basic challenge and the env check, and notifications-v2.js:324/356 are the user routes. The promoted check-1.txt matches the cited ALLOWED/BLOCKED results and the Basic 200/401 behavior. The blockers are decisive and cannot be settled locally (deployed env, real browser behavior with cached HTTP auth, third-party publishing on lovable domains). Both validation-plan fields are exact. The only error is the third evidence entry: it cited routes/notifications-v2.js:380 (the `const names = await teamNames(...)` line), but the `token: t.fcm_token` mapping is on line 384. The verdict, root cause, trace, impact and plan are unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3443,6 +3455,13 @@
           "verifier": "v3-17-server-js-cors-lovable-wildcard-credenti",
           "decision": "needs_validation",
           "record_fingerprint": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic"
+        }
+      },
+      "phase5": {
+        "server.js:cors:lovable-wildcard-credentialed-with-cached-basic": {
+          "verifier": "v5-18-server-js-cors-lovable-wildcard-credenti",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }

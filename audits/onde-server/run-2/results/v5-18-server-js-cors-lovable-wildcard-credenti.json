@@ -1,0 +1,81 @@
+{
+  "decision": "replace",
+  "reason": "Non-material line correction only. I checked every other trace and evidence line in the current source at aeab46f, and they are accurate: server.js:80/81 hold the lovable patterns, server.js:90 sets credentials:true, server.js:166 mounts the router, notifications-v2.js:58 applies requireBasicAuth, auth.js:120/124/139 hold the Basic check, the Basic challenge and the env check, and notifications-v2.js:324/356 are the user routes. The promoted check-1.txt matches the cited ALLOWED/BLOCKED results and the Basic 200/401 behavior. The blockers are decisive and cannot be settled locally (deployed env, real browser behavior with cached HTTP auth, third-party publishing on lovable domains). Both validation-plan fields are exact. The only error is the third evidence entry: it cited routes/notifications-v2.js:380 (the `const names = await teamNames(...)` line), but the `token: t.fcm_token` mapping is on line 384. The verdict, root cause, trace, impact and plan are unchanged.",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
+    "title": "Credentialed CORS trusts every *.lovable.app / *.lovableproject.com origin, so a browser-cached admin Basic credential could be used cross-origin",
+    "description": "The global CORS origin callback (server.js:61-91) allows any origin matching ^https://([\\w-]+\\.)*lovable\\.app$ or ^https://([\\w-]+\\.)*lovableproject\\.com$. It also sets credentials: true, so those origins get a reflected Access-Control-Allow-Origin and Access-Control-Allow-Credentials: true. These are shared hosting domains, and if anyone can publish there, any publisher's page is a trusted credentialed origin. The anchored patterns resist suffix tricks: lovable.app.evil.test was blocked. In-scope source sets no cookies and uses no cookie auth, so Bearer tokens kept in admin JavaScript are not ambient. The only ambient credential is HTTP Basic cached by the browser. requireBasicAuth sends 'WWW-Authenticate: Bearer, Basic realm=\"Restricted\"' on every 401, and while HTTP_USER and HTTP_PASS are both set it accepts a valid Basic header. If an admin entered that credential in the browser's native prompt (for example by opening an admin API URL directly), the browser may attach it to fetch(..., {credentials:'include'}) from an allowed lovable origin. That page could then read GET /notifications/v2/users (user emails, device counts, platforms) and GET /notifications/v2/users/:id (FCM tokens, preferences, activity). After a preflight that the cors middleware would accept, it could also send POSTs such as campaign creation or sends. Without cached Basic in a browser, or with HTTP_USER/HTTP_PASS unset, no ambient credential exists and the wildcard is hardening only.",
+    "claimed_root_cause": "server.js:80-81 grants credentialed CORS (server.js:90) to third-party wildcard hosting domains. middleware/auth.js:124 advertises Basic on every admin 401, and auth.js:120/139 accept Basic when HTTP_USER/HTTP_PASS are set. Browsers cache Basic credentials entered in their prompt and may attach them to credentialed cross-origin requests.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 80,
+        "scope": "cors origin callback allowedPatterns",
+        "description": "A cross-origin request from any https://<label>.lovable.app origin (line 81 does the same for lovableproject.com) matches, and the callback allows it."
+      },
+      {
+        "kind": "propagation",
+        "file": "server.js",
+        "line": 90,
+        "scope": "cors options",
+        "description": "credentials: true, so the reflected origin also gets Access-Control-Allow-Credentials: true, which lets the page read credentialed responses."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/notifications-v2.js",
+        "line": 58,
+        "scope": "router.use(requireBasicAuth)",
+        "description": "All /notifications/v2 routes (mounted at server.js:166) are gated only by requireBasicAuth."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 120,
+        "scope": "requireBasicAuth",
+        "description": "A Basic header that the browser attached automatically passes when hasValidBasicAuth holds, which requires HTTP_USER and HTTP_PASS to be set (auth.js:139)."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 124,
+        "scope": "requireBasicAuth 401",
+        "description": "Every 401 carries 'WWW-Authenticate: Bearer, Basic realm=\"Restricted\"', which can make a browser on a direct visit prompt for Basic credentials and cache them for the API origin."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/notifications-v2.js",
+        "line": 324,
+        "scope": "GET /notifications/v2/users",
+        "description": "Returns user emails, device counts, platforms and followed teams. With credentialed CORS the response is readable by the allowed cross-origin page. GET /users/:id (line 356) also returns raw FCM tokens."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "server.js",
+        "line": 81,
+        "description": "The lovableproject.com wildcard sits beside lovable.app (line 80), and credentials: true is at line 90. The prior local check agents/s09-admin-tier-cors/artifacts/out/check-1.txt ran the verbatim callback. It ALLOWED https://attacker-demo.lovable.app and https://x.y.lovableproject.com, and BLOCKED https://lovable.app.evil.test, https://evil.example and null."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 139,
+        "description": "hasValidBasicAuth returns false unless both HTTP_USER and HTTP_PASS are set, so the cached-Basic route exists only in that configuration. check-1.txt shows Basic reads /notifications/v2/users with dummy env set and gets 401 with it unset, and that the 401 carries the Basic challenge."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 384,
+        "description": "GET /users/:id maps user_fcm_tokens rows to devices[].token = t.fcm_token, so raw push tokens are disclosed to whoever passes requireBasicAuth."
+      }
+    ],
+    "blockers": [
+      "Deployment configuration: whether HTTP_USER and HTTP_PASS are both set on any running instance (Coolify or the older Render port). The owner reports they were removed; this audit has not observed it.",
+      "Deployed usage: whether any admin has ever entered the Basic credential in a browser's native auth prompt for the API origin, so that it is cached as an HTTP auth entry. Credentials sent only as an Authorization header from admin JavaScript are not cached and are not ambient.",
+      "Third-party platform and browser behavior: whether an arbitrary third party can publish a page under *.lovable.app or *.lovableproject.com, and whether current browsers attach cached HTTP Basic auth entries to fetch(..., {credentials:'include'}) cross-origin. No browser is available in the sandbox, and the cors stand-in is a no-op, so the real response headers cannot be observed locally."
+    ],
+    "validation_plan": {
+      "local": "On an isolated machine with a real browser and the real cors package: run a dummy copy of server.js with dummy HTTP_USER/HTTP_PASS and a stubbed Supabase that returns a dummy user row. Open http://api.test/notifications/v2/users directly and enter the dummy credentials in the browser prompt. Map attacker-demo.lovable.app to a second local server over TLS with a local CA (hosts file). From that page run fetch('https://api.test/notifications/v2/users',{credentials:'include'}).then(r=>r.text()) and record whether a Basic Authorization header was sent and whether the body is readable. Repeat with no prompt-entered credential (expect 401), and with the lovable patterns removed or HTTP_USER/HTTP_PASS unset (expect CORS failure or 401). Fix: drop the lovable wildcards from the credentialed allow-list (or list exact first-party preview origins via CORS_EXTRA_ORIGINS), remove the Basic branch and stop sending the Basic challenge in requireBasicAuth.",
+      "deployment": "The owner confirms, without sending live traffic, that HTTP_USER and HTTP_PASS are unset on every instance, including Render. If either is set, the owner also confirms whether any admin has authenticated through the browser's Basic prompt, rotates the credential, and confirms whether any lovable-hosted preview actually needs credentialed access to this API."
+    }
+  }
+}

@@ -58,20 +58,9 @@ def code_md(r):
 
 # One-line table summaries, each restating the record's own observed_result (no new claims).
 SUMMARY = {
- "server.js:app.use:/cloudflare:missing-requireBasicAuth": "Anonymous list, upload and delete of Cloudflare Images returned 200, and the server bearer token was sent upstream. The same calls on /admin/cloudflare returned 401.",
- "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account": "The attacker's unverified Discord account with the victim's email captured the victim's later Google sign-in. Both got the same user id and sub, and the email stayed unconfirmed.",
- "routes/social.js:anthropic-generation:anonymous-unmetered-spend": "Anonymous caption calls returned 200 and each triggered an Anthropic call. One request accepted 2000 match ids, and nothing returned 401 or 429.",
- "routes/social.js:router:unauthenticated-mount-api-social": "Anonymous generate-summary wrote social-media/summary/<date>/ objects to R2. Anonymous generate-reel sent keyed ElevenLabs and encoder requests. Basic-Auth /image returned 401.",
- "routes/trophies.js:unbounded-players-coachs-fanout": "One anonymous GET with N ids, duplicates or empty elements made exactly N keyed API-Football calls (1500 ids gave 1500 calls; 8000 one-character ids fit in one URL).",
- "services/reel.js:generateVoiceOver:unbounded-text-raw-voiceId": "A 51k-character script was sent with the operator key. voice_id '../../v1/sound-generation#' redirected the keyed POST to /v1/sound-generation, and the request returned 200.",
- "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock": "A 16 MiB slide was written in full. Throughout a trickled body, other operators' reel requests got 429 until the body ended.",
- "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch": "Anonymous GETs reached 10.0.0.7:2375 and 127.0.0.1:5001. The upstream status was echoed back, and the fetched bytes were forwarded verbatim to the encoder as the slide under a caller-chosen slug.",
- "services/youtube.js:match-videos-refresh-search-fanout": "One anonymous refresh=true request made 28 YouTube search calls (default region), 80 (all regions) or 400 (all regions, no results; 40,000 quota units). A new region string bypassed the cache.",
- "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": "An anonymous call bound an attacker token to user B, so B's next push also went to the attacker's device. Another user's token row was moved from A to B.",
- "routes/filmes.js:cacheKey:unescaped-query-key-collision": "A crafted query produced the same cache key as an honest request. The honest request was then served the attacker-shaped cached response (wrong filter or empty search) for the cache TTL.",
- "routes/fixtures-rounds.js:rounds-cache-key-ignores-current": "After an anonymous current=true request, plain full-list readers received 1 round instead of 38 from the shared DB row, then from memory.",
- "routes/notifications.js:team-subscription-user-id-from-request": "With user A's token and user_id=B, the caller read, added and deleted B's team follows. Requests with no token or a tampered token returned 401.",
- "server.js+routes/fixtures-rounds.js:admin-cache-routers:missing-auth": "Anonymous requests listed the standings and rounds caches and ran service-role deletes on them (200). Basic-Auth /admin/cloudflare returned 401.",
+ "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": "With DEVICE_ROUTES_REQUIRE_AUTH unset, anonymous calls returned 201 and upserted the attacker's push token under the victim's user_id. With the flag set to true, the same calls returned 401 with no database call.",
+ "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh": "With a warm cache, each anonymous ttl=0 request made one API-Football fetch and overwrote standings_cache. The admin refresh route returned 401 to the same caller.",
+ "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout": "One anonymous cache miss made 140 YouTube search calls (BR) or 380 (all 7 regions). Concurrent identical misses were not merged. After quotaExceeded, an empty result was cached for 24 hours.",
 }
 missing = [r["fingerprint"] for r in F if r["verdict"] == "confirmed" and r["fingerprint"] not in SUMMARY]
 assert not missing, missing
@@ -80,33 +69,28 @@ from collections import Counter
 st = Counter(u["status"] for u in L)
 sev = Counter(r["severity"]["overall_severity"] for r in conf)
 al = M["agent_log"]
-spent = M["agents_spent"]
+spent = sum(al.values())
 
 # ---------------- REPORT.md ----------------
 R = []
-R.append("# onde-server security audit — run 1\n")
+R1 = {r["fingerprint"]: r for r in json.load(open(f"{RUN}/../run-1/findings.json"))}
+F2 = {r["fingerprint"]: r for r in F}
+R.append("# onde-server security audit — run 2 (re-audit)\n")
 R.append("## 1. Run scope and method\n")
-R.append(f"""- **Target:** `ondeassistir/onde-server`, branch `{M['source_ref']['branch']}`, commit `{M['source_ref']['commit'][:12]}` (clean tree).
-- **Profile:** `{M['profile']}` (full audit, six phases). **Prior runs:** none. No earlier ledger or findings existed, so nothing was carried over, and this run does not claim to exhaust the target.
+R.append(f"""- **Target:** `ondeassistir/onde-server`, branch `{M['source_ref']['branch']}`, commit `{M['source_ref']['commit'][:12]}` (clean tree). {M['source_ref']['note']}
+- **Profile:** `{M['profile']}` (full audit, six phases). **Prior run:** `audits/onde-server/run-1` at `e794c3a`. That run's ledger and all 29 of its confirmed and needs_validation records were carried in as prior leads. Every one of them was re-checked against the new source by a run-2 unit; section 7 shows the result for each.
 - **In scope:** {', '.join('`'+p+'`' for p in M['scope_paths'])}.
 - **Out of scope (recorded as `out_of_scope` ledger units, not as covered):** {'; '.join(M['out_of_scope_paths'])}.
-- **Execution boundary:** source review plus bounded local checks only. Target code ran only inside a parent-owned OS sandbox (`tools/sandbox.sh`), which had no network, read-only mounts, uid 65534, prlimit and timeout, and used stand-ins for third-party SDKs. No deployed endpoint, Coolify/Vultr control plane, Supabase project or third-party API was contacted. The Python sidecar could not run in the sandbox, so its behavior is source-traced only. Deployment facts that the repository does not show are listed as `needs_validation` with owner-observed checks.
-- **Budget:** the user set no budget. The parent set one of 64 agent invocations, then raised it to {M['budget']} after wave 1, because 24 candidates needed separate Phase 3 and Phase 5 verifiers. The raise is recorded in `run-metadata.json` → `budget_revisions`. **Spent:** {spent} of {M['budget']}. That is {al['reconnaissance']} reconnaissance, {al['wave1_hunters']}+{al['wave2_hunters']}+{al['wave3_hunters']} hunters over three waves, 3 post-wave critics plus 1 distinct final-clean critic, {al['phase3_verifiers']} Phase 3 candidate verifiers (two malformed results discarded and re-run fresh), and {al['phase5_verifiers']} Phase 5 record verifiers (including one fresh re-verifier for a material replacement).
-- **Run status:** `{M['run_status']}`{(' — ' + M.get('incomplete_reason','')) if M['run_status']=='incomplete' else ''}.
+- **Execution boundary:** source review plus bounded local checks only. Target code ran only inside the parent-owned OS sandbox (`tools/sandbox.sh`): no network, read-only mounts, uid 65534, prlimit and timeout, with stand-ins for third-party SDKs. No deployed endpoint, Coolify or Render control plane, Supabase project or paid API was contacted. The Python sidecar and the SQL migrations could not run in the sandbox, so their behavior is source-traced only. Deployment facts that the repository does not show are listed as `needs_validation`, with owner-observed checks.
+- **Budget:** {M['budget']} agent invocations. **Spent:** {spent}. That is {al['reconnaissance']} reconnaissance, {al['wave1_hunters']}+{al['wave2_hunters']} hunters over two waves, 2 post-wave critics plus 1 distinct final-clean critic, {al['phase3_verifiers']} Phase 3 candidate verifiers and {al['phase5_verifiers']} Phase 5 record verifiers.
+- **Run status:** `{M['run_status']}`.
 """)
 R.append("## 2. Security posture summary\n")
-R.append(POSTURE := """The main weakness is **missing authorization at the mount layer**. Several operator-only Express routers are mounted with no middleware, so any internet client can reach them:
-- `/cloudflare` (Cloudflare Images list, upload and delete)
-- `/api/social` (R2 writes, the reel encoder, and Anthropic and ElevenLabs spend)
-- the standings and rounds cache admin routes
+R.append(POSTURE := """**The run-1 fixes hold.** All 14 confirmed findings from run 1 were re-checked against `aeab46f`, and 13 of them are closed. The open admin mounts (`/cloudflare`, `/api/social`, the standings and rounds cache admin routes) now require admin authority. The reel slide fetch is limited to the operator's own R2 prefix with size and time caps. Voice-over text and voice ids are bounded. Trophies fan-out is capped. Team subscriptions use the verified user. Own-auth's email link now requires a confirmed owner. The 14th, anonymous push-token binding, is still confirmed, because the new binding is switched off unless `DEVICE_ROUTES_REQUIRE_AUTH=true`. Turning that flag on closes it, and it also closes the related heartbeat lead.
 
-The Basic-Auth and `requireOpsAdmin` gates already exist and protect sibling routes such as `/admin/cloudflare`, `/image` and `/ops`. The findings come from inconsistent use of those gates, not from missing machinery.
+**What is left is mainly paid-upstream spend on public read paths.** Closing `refresh=true` on `/match-videos` did not close the fan-out. Any anonymous cache miss still runs 140 to 380 YouTube searches, and there are 127 region sets per match to miss on. `GET /standings?ttl=0` gives anonymous callers the forced refresh that was made admin-only at `/admin/standings/refresh`. The API-Football and RapidAPI proxies still have no rate limit (needs validation).
 
-The second theme is **unbounded, unauthenticated spend and fan-out on paid upstreams**. This affects YouTube search, Anthropic, ElevenLabs, API-Football and RapidAPI, plus server-side fetches of caller-chosen URLs (SSRF to internal addresses, and slow or large bodies that hold the reel lock).
-
-User-scoped write endpoints take `user_id` from the request body instead of from the verified token: FCM token registration and team subscriptions.
-
-Own-auth's email-link sign-in attaches to unconfirmed accounts. Most other own-auth and data-lifecycle questions depend on database state or provider settings that the repository does not show, and are handed over as owner checks.
+**Most other open items hinge on deployment facts.** These include whether the image sidecar's port 5001 is reachable, whether the old `notifications_campaigns` write policies still exist, whether `HTTP_USER`/`HTTP_PASS` are still set, and whether a re-run of SQL 01 would undo the sign-in hardening. Each comes with a read-only owner check in NEEDS-VALIDATION.md.
 """)
 R.append("## 3. Confirmed findings\n")
 R.append(f"{len(conf)} confirmed ({', '.join(f'{sev[k]} {k}' for k in sorted(sev, key=SEV.get))}). Severity reflects only the impact demonstrated locally.\n")
@@ -151,23 +135,38 @@ for u in L:
     R.append("")
 R.append("""**Positive source patterns seen during validation**
 
-- The admin-tier controls work where they are applied. Locally, the following returned 401 to anonymous and wrong-credential requests before any side effect: `requireBasicAuth` on `/admin/cloudflare` and `/image`, and `requireOpsAdmin` (JWT plus an `admin_users` row) on `/ops`.
-- `services/campaigns.js` `validateContent` and `validateJourney` enforce length, https image and safe data-key rules on the admin campaign route.
-- `reel-encoder/server.js` caps request bodies at 64 MiB. `sanitiseReelKey` stops R2 key prefix escape.
-- `sql/own-auth/01_own_auth.sql` pairs `ENABLE ROW LEVEL SECURITY` with `revoke all … from anon, authenticated` for service-role-only tables. This is the pattern the other migrations should follow.
+- The run-1 admin gates are applied at the mount layer. Locally, `/cloudflare`, `/api/social` (except the two template-background GETs) and the admin cache routers returned 401 to anonymous callers before any side effect.
+- `bindDeviceUser` rejects a valid Bearer token that names another user (403). The team-subscription routes take the user from the verified token.
+- `/auth` rate limiting keys on the socket address, not on `cf-connecting-ip` or a caller-chosen `X-Forwarded-For`.
+- `sql/own-auth/03_sign_in_hardening.sql` and `02` refuse deleted accounts and link emails only to confirmed owners.
 """)
 R.append("## 6. Coverage summary\n")
-R.append(f"""Ledger: **{len(L)} units**, of which **{st['candidate']} candidate** (produced at least one independently decided record), **{st['covered']} covered** (checked, no candidate), **{st.get('blocked',0)} blocked**, **{st.get('deferred',0)} deferred**, **{st['out_of_scope']} out of scope**. The units came from {sum(1 for u in L if 'origin' not in u.get('bookkeeping',{}))} reconnaissance-seeded units plus {sum(1 for u in L if 'origin' in u.get('bookkeeping',{}))} critic-added units, worked over three hunting waves (11 + 4 + 1 hunters).
+R.append(f"""Ledger: **{len(L)} units**: **{st['candidate']} candidate** (produced at least one independently decided record), **{st['covered']} covered** (checked, no candidate), **{st.get('blocked',0)} blocked**, **{st.get('deferred',0)} deferred**, **{st['out_of_scope']} out of scope**. Reconnaissance seeded 26 units and the post-wave-1 critic added 1 (the sidecar canvas size). They were worked over two hunting waves ({al['wave1_hunters']} + {al['wave2_hunters']} hunters).
 
-- The post-wave-1 critic added 4 units and the post-wave-2 critic added 1. The post-wave-3 critic and the **distinct final-clean critic both returned a clean pass**: no missing units, no reassignments, `stop: true`. The final-clean prompt and result are in `critic/`.
-- Every one of the {len(F)} candidate fingerprints had a fresh Phase 3 verifier and a fresh Phase 5 record verifier. Final records: {len(conf)} confirmed, {len(nv)} needs_validation, {len(rej)} rejected.
-- Out of scope: {'; '.join(u['coverage_id'].split('::')[0] + ' — ' + (u.get('unresolved') or [''])[0].rstrip('.') for u in L if u['status']=='out_of_scope')}. The legacy `sources/` copies are still copied into the Docker image (`COPY . .`), but `server.js` does not import them.
-- Known limits: the Python sidecar code could not be executed. Production configuration was not observed: Coolify, Supabase RLS, grants and functions, Cloudflare and R2 token scopes, edge rate limits, and upstream quotas. Each blocker is named in NEEDS-VALIDATION.md.
+- The post-wave-2 critic and the **distinct final-clean critic both returned a clean pass**: no missing units, no reassignments, `stop: true`. Both listed every run-1 lead as resolved by a run-2 unit. Prompts and results are in `critic/`.
+- All {len(F)} candidate fingerprints had a fresh Phase 3 verifier and a fresh Phase 5 record verifier. Phase 5 verified 14 records unchanged and made 6 non-material wording or line corrections. Final records: {len(conf)} confirmed, {len(nv)} needs_validation, {len(rej)} rejected.
+- Known limits: the Python sidecar and the SQL could not run. Not observed: the deployed configuration (Coolify and Render env, Supabase RLS, grants and functions, Docker networking, edge rate limits, upstream quotas). Render runs an older partial port (`c9de73e`) that was not audited on its own. Each blocker is named in NEEDS-VALIDATION.md.
 """)
+R.append("## 7. Changes since run 1\n")
+R.append("Each run-1 confirmed or needs_validation record, and where it stands at `aeab46f`. \"Fixed in source\" means a run-2 unit re-checked it, from source or with a local check, and found the fix in place. It does not prove the fix is deployed.\n")
+R.append("| Run-1 record | Run-1 verdict | Run-2 status |\n|---|---|---|")
+SUPERSEDED = {"services/youtube.js:match-videos-refresh-search-fanout": "Fixed (refresh=true is now admin-only), but the same fan-out is still reachable on any anonymous cache miss: see the new confirmed YouTube finding."}
+for fp, r in sorted(R1.items(), key=lambda kv: (kv[1]["verdict"] != "confirmed", SEV.get((kv[1].get("severity") or {}).get("overall_severity"), 9), kv[0])):
+    v1 = r["verdict"] + (f" ({r['severity']['overall_severity']})" if r["verdict"] == "confirmed" else "")
+    if fp in SUPERSEDED:
+        v2 = SUPERSEDED[fp]
+    elif fp in F2:
+        v2 = "Still " + F2[fp]["verdict"].replace("_", " ") + (f" ({F2[fp]['severity']['overall_severity']})" if F2[fp]["verdict"] == "confirmed" else "")
+    else:
+        v2 = "Fixed in source"
+    R.append(f"| {esc(r['title'])} | {v1} | {esc(v2)} |")
+new = [fp for fp in F2 if fp not in R1]
+nc = sum(1 for fp in new if F2[fp]["verdict"] == "confirmed")
+R.append(f"\n**New in run 2:** {len(new)} records, {nc} of them confirmed. All are listed in sections 3 and 4.\n")
 open(f"{RUN}/REPORT.md", "w").write("\n".join(R) + "\n")
 
 # ---------------- FINDINGS-DETAIL.md ----------------
-D = ["# onde-server run 1 — confirmed finding details\n",
+D = ["# onde-server run 2 — confirmed finding details\n",
      "This file covers each confirmed record of medium severity or higher, copied from `findings.json`. All reproductions are bounded local sandbox runs that used dummy credentials, dummy principals and stubbed upstreams. None of them is guidance for live testing.\n"]
 for r in conf:
     if r["severity"]["overall_severity"] not in ("medium", "high", "critical"):
@@ -186,7 +185,7 @@ for r in conf:
 open(f"{RUN}/FINDINGS-DETAIL.md", "w").write("\n".join(D) + "\n")
 
 # ---------------- NEEDS-VALIDATION.md ----------------
-N = ["# onde-server run 1 — leads needing validation\n",
+N = ["# onde-server run 2 — leads needing validation\n",
      "Each entry below is source-grounded, but the fact that would decide it lies outside the repository or could not run in the audit sandbox. The entries have **no severity** and are **not confirmed vulnerabilities**. Deployment checks are read-only observations for the owner. None of them asks for audit traffic against production.\n"]
 for i, r in enumerate(nv, 1):
     vp = r["validation_plan"]
