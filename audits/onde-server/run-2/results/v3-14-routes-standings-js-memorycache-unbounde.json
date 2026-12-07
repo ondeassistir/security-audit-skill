@@ -1,0 +1,80 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+    "title": "Public /standings keeps every caller-chosen league/season string in a process cache that is never evicted",
+    "description": "Anonymous GET /standings (server.js:154, no auth or limiter on the mount) takes req.query.league and req.query.season with only a presence check (routes/standings.js:131-134). It passes them unchanged to getCachedStandings, which builds the key `${league}_${season}` (line 101). When the API-Football fetch returns a 2xx, the route stores memoryCache[key] = { payload, ts } (line 120) in a module-level plain object (line 16). That object has no size limit, no eviction and no sweep. The 6-hour TTL (line 105) is checked only when a key is read again, so an expired entry stays in memory until the same key is requested, and only then is it overwritten. The only removal paths are the admin-gated DELETE /admin/standings/purge and /purge/all (lines 197-210). Each entry holds the caller-sized key (bounded only by the HTTP request-line and header limits in front of Node, about 16 KB by default in Node) plus the upstream JSON body.\n\nLocal reproduction in the parent sandbox, with an in-process dispatch and a stubbed upstream (agents/v3-14-routes-standings-js-memorycache-unbounde/artifacts/out/check-1.txt):\n- Upstream 429: 2000 distinct 4 KB league values retained 0.16 MiB. Nothing is cached because the non-2xx throws at line 95 before line 120.\n- Upstream 200: 2000 distinct 4 KB values retained 8.23 MiB after GC (about 4.3 KB per request). Repeating one key made 0 upstream calls.\n- After moving the clock 7 hours past the TTL, 2000 more keys raised retained heap to 16.33 MiB, so the expired entries were not released. An expired key, when requested again, was fetched again.\n- 2000 short keys (league=39, varying season) retained 0.62 MiB.\n\nThis matches the hunter's s05 check-5 result. The sibling cache in routes/fixtures-rounds.js validates league/season as numbers (line 84) and clears itself at MEMORY_CACHE_MAX = 2000 (lines 27, 71-76). This route has neither control.\n\nWhether this matters in practice depends on facts outside the repository. Every new cached entry costs one paid API-Football call, and an entry is retained only when API-Football answers 2xx. So growth toward the deployment's memory limit is bounded by the API-Football plan's per-minute and per-day quota, and by whether it returns 2xx for invalid, long or extra-parameter league values. Note that league is put into the upstream URL unencoded at line 93, so a value such as `39&x=<random>` can make the key unique while the upstream request stays otherwise valid. The deployment memory limit (reported as 1536 MiB shared with the Python sidecar) is not in the repository. If the process were pushed to OOM, the restart would drop every in-process cache and the image-generator sidecar in the same container.",
+    "claimed_root_cause": "routes/standings.js:120 writes memoryCache[`${league}_${season}`] for any 2xx upstream answer, and the key comes from raw query strings. No format check exists (lines 131-138 only test presence). memoryCache (line 16) is a plain object with no maximum size, no eviction and no periodic sweep. The 6-hour TTL (line 105) only decides whether an entry is reused, never whether it is removed.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 154,
+        "scope": "app.use('/standings', standingsRouter)",
+        "description": "Public mount for anonymous callers, with no auth or rate-limit middleware (compare line 155, where the admin router is mounted with requireBasicAuth)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 138,
+        "scope": "publicRouter.get('/')",
+        "description": "Raw req.query league and season, checked only for presence at line 132, are passed to getCachedStandings."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 101,
+        "scope": "getCachedStandings",
+        "description": "The cache key is built by string interpolation of the unvalidated league and season values."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/standings.js",
+        "line": 120,
+        "scope": "getCachedStandings",
+        "description": "memoryCache[key] = { payload, ts } runs for every 2xx upstream answer. There is no size bound and nothing ever removes the entry."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/standings.js",
+        "line": 16,
+        "description": "const memoryCache = {} is a module-level object with no size cap."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 105,
+        "description": "The TTL is checked only on read. An expired entry is skipped but not deleted."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 95,
+        "description": "A non-2xx upstream status throws before line 120, so only 2xx answers are retained (shown locally: 429 left 0.16 MiB after 2000 requests)."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 93,
+        "description": "league and season go into the API-Football URL unencoded, so extra query parameters can make a key unique while the upstream request stays otherwise valid. Whether upstream answers 2xx to such a request is not visible in the repository."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 207,
+        "description": "The only removal path for the whole cache is the admin purge (/admin/standings/purge/all, mounted behind requireBasicAuth at server.js:155)."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 72,
+        "description": "The sibling rounds cache clears itself at MEMORY_CACHE_MAX (2000, line 27) and rejects non-numeric league/season values (line 84). Neither control exists in standings.js."
+      }
+    ],
+    "blockers": [
+      "Outside the repository: whether API-Football's /standings returns an HTTP 2xx (which is cached) or a non-2xx (which is not cached) for arbitrary, non-numeric, very long or extra-parameter league/season values, and for numeric but nonexistent ids. Unknown for the same reason: how many calls per minute and per day the deployed API-Football plan allows before it stops answering 2xx. Together these set the only real limit on how many unique entries an anonymous caller can add.",
+      "Outside the repository: the deployed container memory limit (reported as 1536 MiB, shared with the Python sidecar), the request-line and header size limit of the Coolify reverse proxy in front of Node (which caps the size of each key), and the RSS growth actually seen in onde-server-api. These decide whether retained growth can reach OOM and restart the process, or remains ordinary memory use."
+    ],
+    "validation_plan": {
+      "local": "Done in the parent sandbox with a stubbed upstream: agents/v3-14-routes-standings-js-memorycache-unbounde/artifacts/out/check-1.txt (harness scratch/v14.mjs). Upstream 429: 2000 distinct 4 KB keys retained 0.16 MiB. Upstream 200: +8.23 MiB (about 4.3 KB per request) and no upstream call when a key is repeated. After the clock was moved 7 hours past the TTL, 2000 more keys gave +16.33 MiB in total, so expired entries were not released. Short numeric-style keys: 0.62 MiB per 2000. No further local step can settle the upstream status behavior or the deployment limits.",
+      "deployment": "Non-destructive, owner-run, in a non-production context with the owner's own key. Call API-Football /standings once each with league=<non-numeric string>, league=<4 KB string>, league=39&x=1 (URL-encoded as the server would send it) and league=999999, all with season=2025. Record the HTTP status (2xx versus non-2xx) and the plan's documented per-minute and per-day limits, plus the status returned when a limit is exceeded. Read the Coolify proxy's maximum request-line/header size and the container memory limit from Coolify settings. Watch RSS of onde-server-api in Coolify metrics over normal traffic to establish the baseline. Do not run load tests against production."
+    }
+  }
+}

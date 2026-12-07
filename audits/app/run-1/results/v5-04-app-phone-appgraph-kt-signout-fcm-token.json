@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound"
+}

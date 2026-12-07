@@ -1,0 +1,128 @@
+{
+  "verdict": "confirmed",
+  "fingerprint": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+  "title": "Anonymous /match-videos/:id cache misses run 140 to 380 YouTube search.list calls per request, with no limit and no request coalescing",
+  "description": "The run-1 fix put refresh=true behind Basic Auth and reduced the region parameter to a sorted, de-duplicated subset of 7 known regions. The paid YouTube fan-out still runs for any anonymous request whose (matchId, region set) cache key has no row younger than 24 hours. Each match has 127 possible region sets, and any id found in fixtures (for the given league and year) or in match_details qualifies. fetchMatchVideos loops over 4 video types and up to 5 query variants. For each query, searchVideos makes one search.list call per approved channel in the chosen regions, after de-duplication (7 for BR, 19 for all regions). The code counts each call as 100 quota units. Nothing on the path sets a total call budget, requires authentication, limits each client, or merges concurrent misses into one fetch. When searches return nothing, the request stops at no point. In an independent bounded local run through the real Express app, these anonymous requests made the following search.list calls: default BR, 140 (14,000 units by the code's count); all 7 regions through the /videos mount, 380 (38,000 units); two concurrent identical DE,FR requests, 80 in total (40 each) with 2 cache upserts. A request served from a fresh cache row made 0 calls. When the upstream returns quotaExceeded, searchVideos only breaks out of the per-channel loop and returns an empty list. The outer query loop keeps going (20 failing calls for IT), and the route then caches the all-empty result under that key for 24 hours. YouTube's documented default project quota is 10,000 units a day, so one anonymous request can exceed it by the code's own count. Matches fetched while the quota is exhausted keep serving empty video lists until their cache rows expire.",
+  "root_cause": "routes/videos.js:92-103 serves the cache only when a row younger than 24 hours exists (services/youtube.js:515-537). On any miss, for any anonymous caller, the handler goes on to processMatchVideos (routes/videos.js:151/160) and youtubeService.fetchMatchVideos (line 207). services/youtube.js:332-369 loops over 4 types x 5 queries and stops early only when results exist. searchVideos (lines 208-229) makes one axios search call per approved channel, with no total budget. The route has no auth, ipRateLimit or in-flight de-duplication (routes/videos.js:48; server.js:162-163). The cache key varies over 127 region subsets per match. After a quotaExceeded error, empty results are still cached (routes/videos.js:217, services/youtube.js:246-248, 497-505).",
+  "intended_behavior": "Anonymous callers should read cached results only, or at most trigger a small, fixed search budget per match per period. Concurrent misses should share one in-flight fetch. First fetches and refreshes should come from a background job or an authenticated path. An empty result caused by a quota error should not be cached for 24 hours.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 163,
+      "scope": "app.use('/', videosRouter)",
+      "description": "The videos router is mounted at the root, and at /videos on line 162. Neither mount has auth or rate-limit middleware, and server.js applies no global limiter."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/videos.js",
+      "line": 92,
+      "scope": "router.get('/match-videos/:matchId')",
+      "description": "Only an authenticated refresh=true skips the cache. Every other request reads the cache, and a miss for the canonical (matchId, region set) key falls through to a live fetch for anonymous callers."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/videos.js",
+      "line": 207,
+      "scope": "processMatchVideos",
+      "description": "Calls youtubeService.fetchMatchVideos with the caller-chosen region set, which can be up to 19 distinct approved channels."
+    },
+    {
+      "kind": "propagation",
+      "file": "services/youtube.js",
+      "line": 341,
+      "scope": "fetchMatchVideos",
+      "description": "Runs up to 5 query variants for each of the 4 video types (line 332). It stops early only when results exist (lines 359-366)."
+    },
+    {
+      "kind": "sink",
+      "file": "services/youtube.js",
+      "line": 228,
+      "scope": "searchVideos",
+      "description": "Makes one search.list call per channel with the server's YOUTUBE_API_KEY. The code counts 100 units for each (line 229)."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "routes/videos.js",
+      "line": 92,
+      "description": "Basic Auth only decides whether refresh=true can skip the cache. A cache miss is served to anonymous callers by a live fetch."
+    },
+    {
+      "file": "routes/videos.js",
+      "line": 11,
+      "description": "canonicalRegions limits the region parameter to subsets of 7 regions. That still allows 127 distinct cache keys per match."
+    },
+    {
+      "file": "services/youtube.js",
+      "line": 208,
+      "description": "The per-channel loop makes a separate search.list call for each approved channel."
+    },
+    {
+      "file": "services/youtube.js",
+      "line": 364,
+      "description": "The query loop stops after 3 queries only when results exist. With no results, all 5 queries run for every type."
+    },
+    {
+      "file": "services/youtube.js",
+      "line": 246,
+      "description": "quotaExceeded only breaks the channel loop, so searchVideos returns an empty list and the outer query loop continues. routes/videos.js:217 then caches the all-empty result, and getCachedVideos (services/youtube.js:533) serves it for 24 hours."
+    }
+  ],
+  "conditions": [
+    {
+      "kind": "authentication_level",
+      "description": "None. Any anonymous client that sends a GET request."
+    },
+    {
+      "kind": "data_state",
+      "description": "The matchId must exist in fixtures (for that league and kickoff year) or in match_details, and the chosen (matchId, region set) key must have no cache row younger than 24 hours. Fixture ids are public through the app's listings, and 127 region subsets per match supply fresh keys."
+    },
+    {
+      "kind": "third_party_dependency",
+      "description": "The real YouTube Data API project quota decides how many requests it takes to exhaust it. The documented default is 10,000 units a day, and one all-region miss uses 38,000 units by the code's count."
+    }
+  ],
+  "execution": {
+    "attacker_perspective": "Unauthenticated client sending ordinary GET requests with no Authorization header.",
+    "payloads": [
+      "GET /match-videos/2000002?league=71&season=2026",
+      "GET /videos/match-videos/2000002?league=71&season=2026&region=us,br,de,fr,it,es,uk",
+      "2 concurrent x GET /match-videos/2000002?league=71&season=2026&region=DE,FR",
+      "GET /match-videos/2000002?league=71&season=2026&region=IT (upstream returns 403 quotaExceeded)"
+    ],
+    "instructions": [
+      "Run the harness in the parent sandbox (no network, read-only target, stubbed axios and Supabase). It shapes Supabase so that fixture 2000002 exists and match_youtube_videos has no row for the requested region key. The axios stub returns empty search items, and YouTubeService.sleep resolves immediately.",
+      "Dispatch the payloads through the real Express app with no Authorization header. Count the recorded axios calls to googleapis.com/youtube/v3/search and the match_youtube_videos upserts. As calibration, repeat the BR request with a fresh cache row. Then make the search stub throw a 403 quotaExceeded error and capture the upserted value (agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt)."
+    ],
+    "observed_result": "Anonymous BR miss: 200, cached=false, 140 search calls. Anonymous all-7-region miss through /videos: 200, 380 search calls. Two concurrent identical DE,FR requests: 80 search calls and 2 cache upserts. Fresh cache row: cached=true, 0 calls. Upstream quotaExceeded on IT: 200, 20 failing search calls, and one upsert caching {highlights:[],goals:[],interview:[],analysis:[]} under region IT. Every call carried the server API key (agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt)."
+  },
+  "remediation": {
+    "strategy": "Make the anonymous path cache-only, or bound it. Apply ipRateLimit to /match-videos. Keep a per-process in-flight map keyed by (matchId, canonical regions) so concurrent misses share one fetch. Give fetchMatchVideos a hard per-request search-call budget and a per-match cooldown. When a quota error occurs, stop the whole fetch and do not cache the empty result. Move first fetches to the background worker for matches the app lists.",
+    "code_changes": [
+      {
+        "file_name": "routes/videos.js",
+        "fixed_code": "import { ipRateLimit } from '../middleware/client-ip.js';\nconst videosLimit = ipRateLimit({ limit: 10, windowMs: 60_000 });\nconst inFlight = new Map();\nrouter.get('/match-videos/:matchId', videosLimit, async (req, res) => { /* existing validation and cache read */ });\n// in processMatchVideos, on a miss:\nconst key = `${matchId}|${Array.isArray(regions) ? regions.join(',') : regions}`;\nif (!inFlight.has(key)) inFlight.set(key, youtubeService.fetchMatchVideos(searchData, regions, { maxSearchCalls: 8 }).finally(() => inFlight.delete(key)));\nconst videos = await inFlight.get(key);\nif (!videos.quotaExceeded) await youtubeService.cacheMatchVideos(parseInt(matchId), videos, regions);"
+      },
+      {
+        "file_name": "services/youtube.js",
+        "fixed_code": "// in fetchMatchVideos: count calls against options.maxSearchCalls and stop when it is reached;\n// in searchVideos: on quotaExceeded/dailyLimitExceeded, throw a QuotaError so that fetchMatchVideos\n// aborts all remaining types and queries and marks the result quotaExceeded (not cached)."
+      }
+    ]
+  },
+  "severity": {
+    "likelihood": {
+      "score": "high",
+      "reason": "Anonymous, needs only a public fixture id, and one request is enough. 127 region subsets per match and concurrent identical requests produce fresh misses at will."
+    },
+    "impact": {
+      "score": "medium",
+      "reason": "One request can use more than the default daily YouTube quota for the shared project key. The match-video feature then degrades for all users, and empty results stay cached for 24 hours for each key fetched during the outage. There is no data exposure or code execution."
+    },
+    "overall_severity": "medium"
+  },
+  "confidence": {
+    "score": "medium",
+    "reason": "The call counts and the caching of empty results were reproduced independently through the real route and service code with stubbed upstreams. The real project quota and any edge-level controls are not visible, but the code's own accounting puts one request above the default daily quota."
+  }
+}

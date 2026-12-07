@@ -1,0 +1,10 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+A: 2000 distinct 4KB league values, upstream 429: status500=2000, retained heap delta=0.16 MiB
+B: 2000 distinct 4KB league values, upstream 200: status200=2000, retained heap delta vs A=8.23 MiB (~4316 B/req)
+B-repeat: upstream fetches for repeated key = 0
+C: clock +7h (past 6h TTL), 2000 more distinct keys: retained heap delta vs A=16.33 MiB (expired B entries still held => ~2x B)
+C-expired-repeat: upstream fetches for expired key = 1
+D: 2000 short keys league=39&season=<distinct>: retained heap delta=0.62 MiB

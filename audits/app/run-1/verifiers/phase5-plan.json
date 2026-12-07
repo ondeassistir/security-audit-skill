@@ -1,0 +1,8 @@
+{
+  "v5-01-app-core-session-authapi-authorizeurl-im": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery",
+  "v5-02-app-nativeauthcallback-take-unbound-impl": "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption",
+  "v5-03-app-phoneactivity-route-extras-copy-extr": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+  "v5-04-app-phone-appgraph-kt-signout-fcm-token": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+  "v5-05-app-phone-core-session-usersession-kt-se": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+  "v5-06-campaignpush-extras-override-campaign-li": "campaignpush-extras-override-campaign-link-openexternal"
+}

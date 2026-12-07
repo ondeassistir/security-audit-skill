@@ -1,0 +1,464 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+
+🔍 Fetching videos for match 2000002
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta SC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta SC
+🔒 WHITELIST MODE: BR
+✅ 7 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta highlights"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta highlights"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta goals"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta goals"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta interview"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta interview"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta analysis"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta analysis"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+1 anon BR miss: status 200 cached false search calls 140
+
+🔍 Fetching videos for match 2000002
+   Regions: BR, DE, ES, FR, IT, UK, US
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta SC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta SC
+🔒 WHITELIST MODE: BR, DE, ES, FR, IT, UK, US
+✅ 19 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta highlights"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta highlights"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta goals"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta goals"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta interview"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta interview"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta analysis"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta analysis"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+2 anon all-7 miss via /videos mount: status 200 regions ["BR","DE","ES","FR","IT","UK","US"] search calls 380
+
+🔍 Fetching videos for match 2000002
+   Regions: DE, FR
+   Strict mode: false
+
+🔍 Fetching videos for match 2000002
+   Regions: DE, FR
+   Strict mode: false
+📊 Query result: { found: true }
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta SC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta SC
+🔒 WHITELIST MODE: DE, FR
+✅ 2 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 2 approved channels
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta SC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta SC
+🔒 WHITELIST MODE: DE, FR
+✅ 2 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta highlights"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha vs Beta highlights"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta highlights"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha x Beta highlights"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 2 approved channels
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta goals"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha vs Beta goals"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta goals"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha x Beta goals"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 2 approved channels
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta interview"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha vs Beta interview"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta interview"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha x Beta interview"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 2 approved channels
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta analysis"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha vs Beta analysis"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta analysis"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha x Beta analysis"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+   ⚠️  analysis: No videos found
+3 two concurrent identical DE,FR: statuses 200,200 search calls 80 upserts 2
+
+🔍 Fetching videos for match 2000002
+   Regions: BR
+   Strict mode: false
+4 fresh cache row BR: status 200 cached true search calls 0
+
+🔍 Fetching videos for match 2000002
+   Regions: IT
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Alpha FC', awayTeam: 'Beta SC', league: 'Test League' }
+
+🎬 Fetching videos for: Alpha FC vs Beta SC
+🔒 WHITELIST MODE: IT
+✅ 2 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Alpha Beta highlights"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta highlights"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta highlights"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Alpha Beta goals"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta goals"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta goals"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Alpha Beta interview"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta interview"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta interview"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Alpha Beta analysis"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha vs Beta analysis"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha x Beta analysis"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta Test League"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Alpha Beta"
+      📺 Searching 2 approved channels
+         ✗ Error searching UCpcTrCXblq78GZrTUTLWeBw: HTTP 403 - quotaExceeded
+   ⚠️  YouTube API quota exhausted. Stopping search.
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+5 quotaExceeded upstream IT: status 200 search calls 20 upserts 1 cached value {"highlights":[],"goals":[],"interview":[],"analysis":[]} region IT
+keys sent [ 'dummy-yt-key' ]

@@ -1,0 +1,582 @@
+[
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery",
+    "title": "Supabase browser sign-in and password-reset links return bearer access and refresh tokens to the unclaimed ondeassistir:// custom scheme without PKCE",
+    "description": "The app opens Supabase GoTrue's /authorize page in a Custom Tab with redirect_to=ondeassistir://callback. It does this for Discord whenever native_own_auth_v2 is off, and for Google/Facebook whenever native sign-in is unavailable, refused by the device, or onde-server is unreachable. Both Remote Config switches default to false. The URL has no code_challenge or code_challenge_method, so GoTrue uses the implicit flow and redirects to ondeassistir://callback#access_token=...&refresh_token=.... The 'Esqueci minha senha' request (auth.recover) uses the same custom-scheme redirect, so recovery sessions (type=recovery) are delivered the same way. The custom scheme is not owned by this app, and no verifier ties the returned tokens to the app instance that started the flow. A different installed app that declares a VIEW/BROWSABLE filter for ondeassistir://callback might receive the redirect, either by direct resolution or because the user picks it in a disambiguation chooser. If so, it gets a renewable Supabase session (an access token plus a refresh token) for the victim's account: their favorites, lists, reviews and settings under RLS. A recovery link also lets it set a new password. The app's own Discord path through onde-server uses S256 PKCE on the same scheme, and Pkce.kt says this is so that an intercepted code from another app registered for the same link is useless. The Supabase path has no such protection. Whether interception happens on real devices depends on Android intent resolution with a competing app installed, and on whether the deployed GoTrue allowlist accepts the redirect. Neither can be observed from source.",
+    "claimed_root_cause": "AuthApi.authorizeUrl (AuthApi.kt:158-159) and SessionManager.requestPasswordReset (UserSession.kt:215-217, via AuthApi.recover at AuthApi.kt:68-69) build GoTrue requests with redirect_to set to the custom scheme ondeassistir://callback (AuthApi.kt:149). They send no PKCE code_challenge, so GoTrue returns the session as bearer tokens in the redirect fragment, and any app able to receive that URI can use them. The fix is the PKCE flow (code_challenge plus code_challenge_method=s256 on /authorize and /recover, then /token?grant_type=pkce with an app-held verifier) or a verified https App Link redirect.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/ProviderSignIn.kt",
+        "line": 33,
+        "scope": "signInWithProvider.browser",
+        "description": "A provider button in the sign-in sheet calls browser() -> actions.openAuthPage(session.beginOAuth(key)). It does this always for Discord (not in NATIVE_PROVIDERS, line 45), and for Google/Facebook when the native token is Unavailable or onde-server throws OwnAuthUnavailable (fallBack)."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 295,
+        "scope": "SessionManager.beginOAuth",
+        "description": "The PKCE own-code branch (line 289) applies only to provider 'discord' when ownAuth is wired and ownSignIn() (NativeUiSwitch.ownAuthV2Enabled) is true. Otherwise it returns AuthApi.authorizeUrl(provider)."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 159,
+        "scope": "AuthApi.authorizeUrl",
+        "description": "Builds $BASE/authorize?provider=...&redirect_to=ondeassistir%3A%2F%2Fcallback with no code_challenge or code_challenge_method, which selects GoTrue's implicit flow (session in the fragment)."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "line": 163,
+        "scope": "AndroidPhoneActions.openAuthPage",
+        "description": "Launches the URL in a Custom Tab (falling back to ACTION_VIEW). The final redirect to the custom scheme is handed to Android intent resolution, not to a specific package."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/AndroidManifest.xml",
+        "line": 187,
+        "scope": "MainActivity intent-filter ondeassistir://callback",
+        "description": "A plain (non-verifiable) custom-scheme VIEW/BROWSABLE filter. Any other installed app can declare the same filter, and the redirect URI carries access_token and refresh_token in its fragment."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 158,
+        "description": "authorizeUrl. The KDoc just above (lines 154-157) says 'signInWithOAuth, implicit flow: Supabase sends the browser back to CALLBACK with the session in the fragment'. The URL carries no PKCE parameters, and a grep of AuthApi.kt finds no flow_type, code_challenge or pkce."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 149,
+        "description": "CALLBACK = \"ondeassistir://callback\": a custom scheme, not the verified https App Link (www.ondeassistir.tv) that the manifest also declares."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 68,
+        "description": "recover(email, redirectTo) posts /recover with only redirect_to (no code_challenge), so the reset email link also returns an implicit-flow session."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 217,
+        "description": "requestPasswordReset passes AuthApi.CALLBACK as the recovery redirect, so type=recovery sessions travel the same custom-scheme route."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+        "line": 100,
+        "description": "fromCallbackFragment needs and keeps both access_token and refresh_token from the fragment, so the delivered credential is a renewable session, not a short-lived token."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/Pkce.kt",
+        "line": 10,
+        "description": "The contrasting control on the same scheme: Discord's own-code path uses S256 PKCE so that 'another app that registered the same ondeassistir:// link cannot use an intercepted code'. The Supabase path has no equivalent."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+        "line": 102,
+        "description": "The Remote Config defaults are native_social_login=false and native_own_auth_v2=false (and the local reads default to false at lines 60 and 75). Unless the console enables them, Google, Facebook and Discord all use the implicit Supabase browser path."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 420,
+        "description": "OWN_BROWSER_PROVIDERS = setOf(\"discord\"): only Discord can ever take the PKCE path. A Google/Facebook browser fallback always uses the implicit flow."
+      }
+    ],
+    "blockers": [
+      "No Android device or emulator is available, and local execution is prohibited this run. Whether a second installed app that declares VIEW/BROWSABLE ondeassistir://callback receives the redirect from the Custom Tab cannot be observed from source. It might get it silently, or only when the user picks it in a disambiguation chooser, depending on Android version and browser.",
+      "The deployed Supabase GoTrue configuration is not in this repository: whether ondeassistir://callback is on the Auth redirect URL allowlist, and whether the recovery email template links to the implicit verify URL ({{ .ConfirmationURL }}) rather than a token-hash or PKCE form. The flow type for /authorize itself is decided by the client request, and the request here carries no code_challenge.",
+      "The Remote Config values actually live in production for native_social_login and native_own_auth_v2 are a deployment fact. They decide how often the implicit path is used in practice (always for password reset, regardless)."
+    ],
+    "validation_plan": {
+      "local": "On a test device or emulator with a debug build of commit 0e3d1440 and a dummy Supabase test account, install a minimal second test app. Its exported activity declares action VIEW, categories DEFAULT and BROWSABLE, and data scheme=ondeassistir host=callback, and it only logs the received URI (no network). With native_own_auth_v2 forced off, start the Discord browser sign-in from the sheet and complete it with a test Discord account. Record on Android 12+ and on an older API: whether the redirect goes to the test app, to MainActivity, or to a chooser, and whether the logged fragment contains access_token and refresh_token. Repeat with Google, forcing the native path Unavailable, and with a password-reset email for the dummy account opened on the device, checking for type=recovery. Do not use any token beyond confirming that it is present. Revoke the test sessions afterwards.",
+      "deployment": "The owner confirms in the Supabase dashboard (Authentication > URL Configuration) that ondeassistir://callback is an allowed redirect URL, and checks the recovery email template to see whether it delivers the session in a fragment. The owner also reads the current Remote Config values of native_social_login and native_own_auth_v2 to establish how many sign-ins use the implicit browser path."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption",
+    "title": "Any app or web page can sign the device into another account through ondeassistir://callback (login CSRF / session fixation)",
+    "description": "MainActivity is exported and has a BROWSABLE VIEW filter for ondeassistir://callback. Any installed app, or any web page through a link or intent, can open that route. PhoneActivity.route passes the URI to NativeAuthCallback.take. If the fragment has a non-empty access_token and refresh_token, take() saves them as the app-wide session in OndeAppPrefs. It checks no state, nonce or PKCE, and nothing records that the app started a sign-in. For type=recovery it writes the session before any check. Otherwise it writes the session at line 61 and only then uses the startedHere flag, which picks the UI outcome but does not gate the write. An attacker signs in to their own Supabase account and puts their own tokens into a callback link. When the victim opens the link, the victim's session is replaced. On the next onResume, graph.refreshSession reloads the store. The session collector sees a new userId and runs SignedInFollowUp.run for it: it sets the shell's Supabase user token, stores the userId, applies consent and registers the device FCM token through onde-server using the injected session. The victim's later favorites, follows, pins, reviews and settings go to the attacker's account, where the attacker can read them. With &type=recovery, route() also adds EXTRA_RECOVERY. PhoneActivity then calls passwordRecoveryReturned, which opens the 'Criar nova senha' sheet for the injected account. The attacker gives up their own refresh token in this attack. The victim's tokens are not disclosed. The account switch is visible in the UI, so a victim who notices it can sign out.",
+    "claimed_root_cause": "NativeAuthCallback.take (NativeAuthCallback.kt:52-61) saves StoredSession.fromCallbackFragment to SessionStore whenever the fragment has both tokens. For type=recovery it writes at lines 55-57 with no check. Otherwise it writes at line 61 whether or not takeOAuthStarted returned true; startedHere (line 60) only selects the returned Outcome (line 62). The Supabase browser sign-in uses the implicit flow (AuthApi.authorizeUrl, AuthApi.kt:158-159, no state or code_challenge), so the callback carries nothing the app could check. StoredSession.from only decodes sub and exp without verification (UserSession.kt:427-434). Nothing ties the callback to a sign-in or password reset that this app started.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/AndroidManifest.xml",
+        "line": 183,
+        "scope": "MainActivity intent-filter (exported=true, line 166)",
+        "description": "VIEW + DEFAULT + BROWSABLE filter for scheme ondeassistir, host callback, with no permission. Any app or web page can deliver a caller-chosen URI, fragment included."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+        "line": 18,
+        "scope": "MainActivity.onCreate (also onNewIntent, line 24)",
+        "description": "The caller's intent goes to PhoneActivity.route unchanged."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 333,
+        "scope": "PhoneActivity.route",
+        "description": "NativeAuthCallback.take(from, intent?.data) runs on the caller's URI before any other check."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 53,
+        "scope": "NativeAuthCallback.take",
+        "description": "StoredSession.fromCallbackFragment builds a session from the fragment's access_token/refresh_token. Its only checks are that both are present and that the JWT's sub and exp decode."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 61,
+        "scope": "NativeAuthCallback.take",
+        "description": "store.write(session) replaces the app-wide session whether or not this app started a sign-in; startedHere is used only afterwards, at line 62. The type=recovery branch writes even earlier, at line 56, with no check at all."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 55,
+        "description": "With type=recovery and a parsable session, the session is written and PasswordRecovery is returned, with no started check or binding."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 60,
+        "description": "takeOAuthStarted is checked here, but its result does not gate the store.write on line 61."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 158,
+        "description": "authorizeUrl builds /authorize?provider=..&redirect_to=ondeassistir://callback with no state or code_challenge (implicit flow, per the comment at lines 155-156)."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+        "line": 100,
+        "description": "fromCallbackFragment needs only non-empty access_token and refresh_token, then calls from(), which only decodes the JWT claims."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 427,
+        "description": "decodeJwtClaims reads sub and exp without verifying the token. A genuine token from the attacker's own account is accepted by design."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+        "line": 23,
+        "description": "write() overwrites supabase_session and the access token and clears the pending web sign-out, replacing the victim's session."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 94,
+        "description": "When the session's userId changes, followUp.run(userId, accessToken) runs (line 97). SignedInFollowUp.run sets the shell's Supabase user token, stores the userId, applies consent and registers the FCM token (SignedInFollowUp.kt:26-34) for the injected account."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "line": 365,
+        "description": "refreshSession, called from PhoneActivity.onResume (line 169), reloads the stored session and refreshes pins, subscriptions and followed teams and players for the injected account."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 216,
+        "description": "When EXTRA_RECOVERY is true, graph.session.passwordRecoveryReturned() is called."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 221,
+        "description": "passwordRecoveryReturned reloads the store and sets recovering for whatever session the callback stored, which opens the new-password sheet."
+      }
+    ],
+    "blockers": [
+      "Local execution is not available in this run: no Android SDK, emulator, Gradle or Robolectric, and fetching them is prohibited. So the session adoption and the follow-up writes could not be observed on a device, and the confirmed branch needs a bounded local observed result.",
+      "Two facts are server-side or deployment facts that are not visible in this repository: whether onde-server /register-fcm-token binds the device token to the JWT subject of the injected session, and which rows Supabase RLS lets the injected account write. These decide the extent of the push-reach and data-redirection impact."
+    ],
+    "validation_plan": {
+      "local": "On an emulator with a debug build and a dummy Supabase project, sign in as dummy user A. Without starting any sign-in, run: adb shell am start -a android.intent.action.VIEW -d 'ondeassistir://callback#access_token=<dummy user B access token>&refresh_token=<B refresh token>&expires_in=3600'. Alternatively, open that link from a test app or a local HTML page. Check four things: OndeAppPrefs supabase_session holds B's sub; the UI shows B signed in; the userId pref is B's; and a favorite added afterwards is stored under B's user_id. Repeat with &type=recovery appended and check that the new-password sheet opens for B. Stop there and do not submit a password. Regression: after the fix, both invocations must leave A's session unchanged and show no recovery sheet.",
+      "deployment": "Owner checks: confirm whether onde-server /register-fcm-token stores the device token under the JWT subject of the request, and check RLS on favorites, follows, reviews and preferences for user_id = auth.uid(). Suggested fix: move the Supabase browser sign-in to PKCE (flow_type=pkce with a stored code_verifier exchanged at /token?grant_type=pkce), or at minimum write the callback session only when takeOAuthStarted is true. Handle password recovery through the code-entry path (verifyRecoveryCode) or a PKCE recovery that the app started, and ask the user to confirm before replacing an existing signed-in session with a different sub."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+    "title": "Caller-supplied EXTRA_RECOVERY, forwarded by the exported MainActivity, opens the new-password sheet that skips the current-password check",
+    "description": "MainActivity is exported, has BROWSABLE VIEW filters for https://www.ondeassistir.tv, ondeassistir://callback and ondeassistir://open, and needs no permission. It calls PhoneActivity.route, which copies every caller extra into the explicit intent for the non-exported PhoneActivity. For an ondeassistir://open or website link, NativeAuthCallback.take returns null, so nothing is overwritten or removed. PhoneActivity.signInReturned treats tv.ondeassistir.onde.phone.extra.RECOVERY=true as proof that a password-reset link came back. It calls SessionManager.passwordRecoveryReturned, which turns recovery mode on whenever any session is stored. PhoneApp then shows NewPasswordSheet(changing=false). That sheet asks only for the new password twice and calls updatePassword, which sends PUT /auth/v1/user {password} with only the stored access token. Perfil's 'Alterar senha' takes a different path: changePassword signs in with the current password and checks the userId first, and it is offered only to accounts where hasPassword is true. Who can exploit this: another installed app can open the sheet without a user gesture, and a web page can open it through a Chrome intent:// URI after a tap. In either case the victim types the password, so neither gains the password by this alone. The real gain is for someone who briefly holds the unlocked, signed-in phone. They can open the sheet, for example by visiting their own page in the phone's browser and tapping an intent:// link. They can then set a password they know without knowing the current one and without access to the reset email, and use it to sign in to the account elsewhere. This holds unless GoTrue requires reauthentication for password updates. For an account that only uses social login, the hidden sheet may even add a password, depending on how GoTrue treats that session.",
+    "claimed_root_cause": "PhoneActivity.route (PhoneActivity.kt:332) copies untrusted caller extras into the internal PhoneActivity intent, and a non-callback link removes none of the app's internal control keys. signInReturned (PhoneActivity.kt:216-218) accepts EXTRA_RECOVERY as proof of a verified recovery link without checking that NativeAuthCallback produced it. passwordRecoveryReturned (UserSession.kt:221-223) turns recovery mode on for any existing session, rather than only for the session NativeAuthCallback just stored from a type=recovery fragment.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/AndroidManifest.xml",
+        "line": 165,
+        "scope": "MainActivity (exported=true, BROWSABLE)",
+        "description": "Exported link handler with no permission. Its VIEW filters cover https://www.ondeassistir.tv/*, ondeassistir://callback and ondeassistir://open. Any app (explicit or implicit intent) or a Chrome intent:// URI can supply extras. MainActivity.onCreate/onNewIntent pass the raw intent to PhoneActivity.route."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 332,
+        "scope": "PhoneActivity.route",
+        "description": "intent?.extras?.let(next::putExtras) copies every caller extra, including EXTRA_RECOVERY, into the explicit intent for the non-exported PhoneActivity. For ondeassistir://open/ NativeAuthCallback.take returns null (not a callback), and next is started with the copied extras (lines 347-357)."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 217,
+        "scope": "PhoneActivity.signInReturned",
+        "description": "Called from onCreate (line 120) and onNewIntent (line 179). hasExtra(EXTRA_RECOVERY) with getBooleanExtra == true calls graph.session.passwordRecoveryReturned() with no check of where the extra came from."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 223,
+        "scope": "SessionManager.passwordRecoveryReturned",
+        "description": "_recovering.value = _session.value != null: recovery mode turns on for whatever account is already signed in."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+        "line": 245,
+        "scope": "PhoneApp",
+        "description": "recovering == true shows NewPasswordSheet(onDismiss = endPasswordRecovery), with changing left at its default of false."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+        "line": 312,
+        "scope": "NewPasswordSheet.save",
+        "description": "With changing=false, save() checks only the length and the confirmation (lines 297-302) and calls graph.session.updatePassword(password). No current password is asked for or checked."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 85,
+        "scope": "AuthApi.updatePassword",
+        "description": "PUT $BASE/user with body {password}, authorized only by the stored access token (reached through SessionManager.updatePassword, UserSession.kt:240-242)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 332,
+        "description": "Unfiltered copy of caller extras into the internal intent. Only a NativeAuthCallback outcome (lines 333-343) overwrites a subset of keys, and an open/website link removes nothing."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 216,
+        "description": "EXTRA_RECOVERY is trusted from the intent. Its only legitimate producer is route() lines 335-336, after NativeAuthCallback.take returns PasswordRecovery."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 55,
+        "description": "A genuine recovery happens only when the callback fragment has type=recovery and a session, which is then stored (line 56). The injected path skips this entirely and reuses the existing session."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 253,
+        "description": "Strongest source-visible control: changePassword signs in with the current password and checks that the userId matches before updatePassword. The recovery path skips it."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt",
+        "line": 359,
+        "description": "Perfil offers 'Alterar senha' (changing=true) only when account.hasPassword is true. The injected recovery sheet has no such gate."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 241,
+        "description": "updatePassword needs only a valid stored session (valid()), then calls auth.updatePassword with that access token."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+        "line": 298,
+        "description": "The current-password requirement applies only when changing=true, and line 308 routes to changePassword only in that case."
+      }
+    ],
+    "blockers": [
+      "Deployment fact: whether the production GoTrue at login.ondeassistir.tv enforces reauthentication for password updates (GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION / the dashboard's 'Secure password change', which needs a nonce for sessions that are not recent). If it is enforced, PUT /user without a nonce is refused, and the impact shrinks to an unprompted UI sheet. This is not visible in the repository.",
+      "Deployment fact: whether sessions from Google/Facebook/Discord sign-in through onde-server are GoTrue sessions that PUT /user accepts, and whether GoTrue then adds an email/password login to an account that only uses social login. This decides whether the bypass also reaches accounts that Perfil deliberately hides 'Alterar senha' from.",
+      "Runtime fact: there is no device or emulator this run (no Android SDK; execution is prohibited), so it cannot be observed that the merged manifest keeps MainActivity exported with these filters, that the forwarded boolean extra reaches PhoneActivity, and that NewPasswordSheet appears."
+    ],
+    "validation_plan": {
+      "local": "On an emulator with a debug build, sign in with a dummy email/password account (A). Run: adb shell am start -a android.intent.action.VIEW -d 'ondeassistir://open/' --ez tv.ondeassistir.onde.phone.extra.RECOVERY true -n tv.ondeassistir.onde/.MainActivity. Expect the 'Criar nova senha' sheet with no current-password field. Enter a new dummy password and record the HTTP status of PUT /auth/v1/user (against a local GoTrue or a test project, never production). Then confirm that signing in as A with the new password works from a second dummy client. Repeat from a local test page in Chrome with intent://open/#Intent;scheme=ondeassistir;package=tv.ondeassistir.onde;B.tv.ondeassistir.onde.phone.extra.RECOVERY=true;end to confirm the browser path. Repeat with a dummy social-only account to see whether a password gets added. Regression test: after route() stops forwarding caller extras (or strips the internal EXTRA_* keys) and recovery is bound to a session NativeAuthCallback just stored, the same intents must not open the sheet, while a real type=recovery callback still does.",
+      "deployment": "The owner checks, without changing it, whether the production Supabase/GoTrue auth config has GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION (dashboard: Authentication > 'Secure password change') enabled. The owner also confirms whether onde-server's social sign-in issues GoTrue sessions that PUT /user accepts, and whether such a call adds a password to an account that only uses social login."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+    "title": "Sign-out leaves the device's FCM token bound to the signed-out user",
+    "description": "When a user signs out (Perfil → Sair), the app clears only local session state and in-memory rows. It does not call FirebaseMessaging.deleteToken, and it sends onde-server no unregister or unbind request. Nothing in app/src/main does either. While the user was signed in, PushTokens.register sent POST /register-fcm-token {user_id, fcm_token, device_type, language}, which bound this device's token to that user. After sign-out, PushTokens.register sends nothing because DeviceRoutes.post returns null when the body is null. The heartbeat sends only fcm_token, device_type and app_version. On the device, MyFirebaseMessagingService.onMessageReceived shows campaign, sport and soccer pushes without checking whether anyone is signed in. The repository's own docs say sport pushes pick their audience from user_sport_favorites rows by user_id and are sent to the tokens from /register-fcm-token. If onde-server works that way and does not clear the binding on an anonymous heartbeat, the previous user's personal pushes keep arriving on the signed-out device and are visible to whoever uses it next. Examples are bells for followed teams or drivers, sport alerts and per-user campaigns. They show followed teams or fixtures and campaign content, which is low-sensitivity data. The binding changes only if another account later signs in with notifications allowed, because the server upserts on fcm_token according to the hunter. That upsert is not visible in this repository.",
+    "claimed_root_cause": "AppGraph.signOut and SessionManager.signOut (UserSession.kt:330-355) clear only local state: the session store, in-memory rows and the analytics logout. No lifecycle step undoes the push-token binding that PushTokens.register created. The app never deletes the Firebase token and never asks onde-server to remove the user_fcm_tokens user binding. The FCM receive path has no client-side check that the user is still signed in.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileViewModel.kt",
+        "line": 171,
+        "scope": "ProfileViewModel.signOut",
+        "description": "The user taps Sair (ProfileScreen.kt:615), which calls graph.signOut()."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "line": 351,
+        "scope": "AppGraph.signOut",
+        "description": "Calls session.signOut(), then refreshes the user's in-memory rows with null. There is no push-token step."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 330,
+        "scope": "SessionManager.signOut",
+        "description": "Clears the store, sets the session to null, emits AccountEvent.SignedOut and revokes the auth session (own-auth /logout, or GoTrue logout when the access token is still unexpired). Nothing touches the FCM token or user_fcm_tokens."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+        "line": 30,
+        "scope": "PushTokens.register",
+        "description": "While the user was signed in, this bound the token to user_id through POST /register-fcm-token. After sign-out, the body lambda returns null for a null userId, so nothing is sent."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+        "line": 29,
+        "scope": "DeviceRoutes.post",
+        "description": "A null body returns null before any request is made, so no rebind or unbind is sent."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+        "line": 56,
+        "scope": "AppHeartbeat.onForeground",
+        "description": "After sign-out, the heartbeat reports only fcm_token, device_type and app_version, with no bearer token. Whether the server drops the user binding on this anonymous heartbeat is not visible in this repository."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+        "line": 76,
+        "scope": "MyFirebaseMessagingService.onMessageReceived",
+        "description": "Shows campaign (line 86), sport (line 98) and soccer pushes without checking session state. Any push still sent to the device token because of the old user binding is displayed on the signed-out device."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "line": 352,
+        "description": "`session.signOut()` is followed only by null refreshes of pins, subscriptions, follows, preferred team, sports favorites, heart teams and the filmes library and lists. No FirebaseMessaging.deleteToken or unregister call exists anywhere in app/src/main: a grep for deleteToken, unregister-token and user_fcm_tokens finds none."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 332,
+        "description": "store.clear() and the auth logout are the only server and storage effects of SessionManager.signOut. There is no push-token cleanup."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+        "line": 36,
+        "description": "The registration body carries user_id with fcm_token, device_type and language, which creates the binding from this user to this device."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+        "line": 38,
+        "description": "user_id is added only when it is non-blank, so a signed-out heartbeat carries only the fcm_token."
+      },
+      {
+        "file": "docs/sports-notifications.md",
+        "line": 158,
+        "description": "The repository's design doc says sport pushes pick their audience from user_sport_favorites by user_id and are sent to the tokens from /register-fcm-token. This is a doc statement of server design, not server source."
+      },
+      {
+        "file": "docs/campaign-notifications.md",
+        "line": 43,
+        "description": "Documents that when signed out, token registration sends nothing and the heartbeat goes with no token or user_id. No unbind on sign-out is documented."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+        "line": 86,
+        "description": "CampaignPush, SportPush and soccer notifications are shown without any session or user check. The only gates are filmesOnly mode and per-kind alert preferences."
+      }
+    ],
+    "blockers": [
+      "onde-server source and deployed behaviour are outside this repository. It cannot be observed here whether match bells, sport notifications and per-user campaigns are targeted by user_fcm_tokens.user_id, and whether an anonymous /app/heartbeat with only fcm_token clears or overwrites the user_id binding for that token.",
+      "No device, emulator or test FCM project is available to observe whether the previous user's pushes arrive after sign-out. Local execution is prohibited in this run."
+    ],
+    "validation_plan": {
+      "local": "Source-check onde-server's routes/fcm.js (the /register-fcm-token upsert key and any /unregister-token route), the /app/heartbeat handler (whether a body without user_id updates or nulls user_fcm_tokens.user_id for that fcm_token), and the send paths for soccer bells, sport_notification_events and per-user campaigns or journeys. Confirm that they select tokens by user_id and do not re-check session or last-heartbeat ownership.",
+      "deployment": "Owner-observed and non-destructive, with a dummy account and a test device. Sign in, allow notifications and follow a test team (or target the dummy user with a test campaign, isTest=true). Confirm the user_fcm_tokens row for the device token carries the dummy user_id. Sign out, bring the app to the foreground so the anonymous heartbeat is sent, then re-inspect that row. Send a user-targeted test campaign or trigger the followed team's bell and record whether it is shown on the signed-out device. Delete the test row afterwards."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+    "title": "Sign-out does not revoke the Supabase refresh token when the stored access token has already expired",
+    "description": "\"Sair\" (SessionManager.signOut) clears the local session first. For a Supabase Auth session, it then calls POST /auth/v1/logout?scope=local only when the stored access token has not yet expired. If the access token has expired while a refresh token is still held, it returns silently. It does not refresh first and does not revoke the refresh token any other way. toUser treats this state as signed in. The webSignOutPending flag is only stored (SessionStore.kt:39-41) and is never read anywhere in app/src/main, so no other code path revokes the token. A refresh token copied before sign-out (for example from the plaintext OndeAppPrefs through allowBackup or device transfer, or a logged or cleartext leak) can therefore keep minting access tokens to the user's RLS-scoped rows after the user believes the device session has ended. How the hunter's framing changes: the state is narrower than 'usually after about an hour in the background'. PhoneActivity.onResume calls graph.refreshSession, which runs session.valid() and renewIfDue. A 30-second RENEW_TICK_MS loop also calls renewIfDue while the activity is resumed. So with a working connection the token is normally renewed before the user can reach Sair. When native_own_auth_v2 is on, a successful onde-server carry-over also marks the session ownAuth, which takes the onde-server sign-out branch. An onde-server outage on its own does not cause a skip, because exchange falls back to Supabase Auth refresh (UserSession.kt:163-179). The skip happens in three cases. First, the last renewal against Supabase Auth failed without ending the session: an IOException or timeout, or a Supabase 5xx/429, neither of which is sessionIsOver. Second, Sair was tapped before the resume-triggered renewal finished. Third, device clock skew made a live token look expired while renewal was failing. Related observation, not part of this root cause: signOut does not take renewLock, and exchange writes the renewed session unconditionally (UserSession.kt:183). A renewal that is in flight when Sair is tapped can therefore write a session back after store.clear() and also reset webSignOutPending. This should be tracked separately. Whether the unrevoked refresh token stays usable server-side, and for how long, depends on the deployed GoTrue session settings.",
+    "claimed_root_cause": "SessionManager.signOut guards the only Supabase revocation call with `stored?.accessToken?.takeIf { stored.expiresAt.isAfter(now()) } ?: return` (UserSession.kt:347). When the access token has expired but a refresh token is present, it neither exchanges the refresh token for a fresh access token (to then call /logout) nor revokes the session another way. It returns without any server-side effect. GoTrue's /logout needs a valid access-token JWT, so skipping the call means the refresh token is never retired. The onde-server branch (lines 336-345) does not have this gap because it posts the refresh token directly.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "line": 351,
+        "scope": "AppGraph.signOut",
+        "description": "The signed-in user taps Sair (ProfileScreen.kt:615 to ProfileViewModel.signOut:171 to graph.signOut), which calls session.signOut() at line 352."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 332,
+        "scope": "SessionManager.signOut",
+        "description": "The stored session is read at line 331, then store.clear() removes supabase_session and supabase_access_token before any server call. The local copy is gone whatever the server outcome."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 347,
+        "scope": "SessionManager.signOut",
+        "description": "For a non-ownAuth (Supabase Auth) session whose expiresAt is not after now, this returns early. auth.signOut is not called, there is no refresh-then-logout, and the held refresh token is ignored."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 101,
+        "scope": "AuthApi.signOut",
+        "description": "POST /auth/v1/logout?scope=local with the access token as Bearer is the app's only call that makes Supabase retire this device's refresh token. In the expired-access state it is never reached."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 347,
+        "description": "`val token = stored?.accessToken?.takeIf { stored.expiresAt.isAfter(now()) } ?: return`. An expired access token skips revocation, and refreshToken is never consulted on this branch."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 405,
+        "description": "toUser returns null only when the token is unusable AND refreshToken == null. An expired access token with a live refresh token is a signed-in state, so Sair is reachable in it."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 337,
+        "description": "Contrast: the onde-server (ownAuth) branch always posts the refresh token to its /logout regardless of access-token expiry, so revoking without a live access token is clearly intended there."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 151,
+        "description": "Strongest mitigating control, and its limit: renew() keeps an expired session when a refresh fails with an IOException (offline or server away). On an AuthException that is not sessionIsOver (5xx or 429, AuthApi.kt:34-35), lines 147-150 also leave it in place. This is how the expired-access plus live-refresh state persists into a sign-out."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 166,
+        "description": "For a non-ownAuth session, an onde-server carry-over that is unavailable or refused returns null, and exchange falls back to auth.refresh at Supabase Auth (line 179). So an onde-server outage alone does not leave the token expired. A successful carry-over marks the session ownAuth (line 180), which later takes the onde-server sign-out branch. This narrows but does not close the gap."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 169,
+        "description": "Mitigating control: onResume calls graph.refreshSession(), which calls session.valid() and renewIfDue (AppGraph.kt:365-368), and lines 108-111 call renewIfDue every RENEW_TICK_MS = 30_000 (line 310) while resumed. With a working network the token is normally renewed before Sair, which narrows (but does not close) the window to failed or in-flight renewals and clock skew."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+        "line": 39,
+        "description": "webSignOutPending is only set and cleared in SessionStore and UserSession. Nothing in app/src/main reads it, so there is no alternate path (WebView or otherwise) that revokes the Supabase session after a native sign-out."
+      }
+    ],
+    "blockers": [
+      "Whether the deployed GoTrue at login.ondeassistir.tv keeps an unrevoked refresh token usable after the client discards it, and for how long, is not in the repository. This depends on the sessions time-box, inactivity timeout, and refresh-token rotation and reuse-interval settings, and it decides whether any concrete post-sign-out access exists.",
+      "Local execution is unavailable this run (no Android SDK, Gradle or Robolectric caches, and fetching them is prohibited), so the JVM unit test that would observe signOut's call sequence cannot be run.",
+      "No device or emulator is available to observe the real request sequence, or how often the expired-access state is reached at Sair given the onResume renewal and the 30-second renewal tick."
+    ],
+    "validation_plan": {
+      "local": "Add a JVM unit test of SessionManager with a fake AuthApi (or a Ktor MockEngine HttpClient recording requests) and a fixed clock. Write a non-ownAuth StoredSession whose expiresAt is 10 minutes in the past and whose refreshToken is the dummy string \"rt-dummy\". Call signOut(), then assert the recorded requests: per source, neither POST /auth/v1/logout nor POST /auth/v1/token?grant_type=refresh_token is issued, and the store is cleared. As a control, repeat with expiresAt 10 minutes in the future and assert that exactly one POST /logout?scope=local is sent with Bearer equal to the stored access token. A second control with ownAuth=true and an expired token should show OwnAuthApi.signOut(\"rt-dummy\") being called. Use only dummy tokens and no network.",
+      "deployment": "Owner-observed, with a dedicated dummy account on a non-production or owner-approved Supabase project. (1) Sign in by email in a debug build and record the stored refresh token from OndeAppPrefs. (2) Put the app in the expired-access state without a renewal succeeding, for example by blocking login.ondeassistir.tv at a local proxy until the access token's exp has passed, or by using the debug build to set expiresAt in the past. (3) Restore connectivity and tap Sair before the next 30-second tick, and confirm in the proxy log that no /logout request is sent. (4) From a separate client, POST /auth/v1/token?grant_type=refresh_token with the recorded refresh token. A 200 with a new session confirms the post-sign-out session remains usable. (5) Review the GoTrue settings for sessions timebox, inactivity_timeout, refresh-token rotation and reuse interval to bound how long such a token stays live. Revoke the dummy account's sessions afterward."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "campaignpush-extras-override-campaign-link-openexternal",
+    "title": "A campaign push's custom keys can overwrite the vetted EXTRA_LINK, so a tap can open any URI scheme through openExternal",
+    "description": "Campaign and journey pushes copy every unknown data key into the tap intent after the app has set its own vetted link or path. If a push's data includes the key tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK, that value replaces the link that passed the http/https check. On a tap, PhoneActivity sends it to openExternal, which fires ACTION_VIEW with any scheme, for example another app's custom deep-link scheme, market:, tel: or sms:. The same works with tv.ondeassistir.onde.phone.extra.PATH, but that only picks an in-app page. All of this is confirmed from the app source. Whether it crosses a trust boundary is not. One piece of context comes from onde-server source at aeab46f (not this repository): its campaign and journey content validator (services/campaigns.js validateContent) only accepts data keys that match ^[A-Za-z][A-Za-z0-9_]*$. That regex rejects the dotted extra names, so the server's own create, update, test and journey routes cannot deliver this key. Yet campaignPushData and journeyPushData (services/campaigns.js:200-224) spread the stored campaign.data and journey.data without checking them again. So the override is reachable only by (a) a principal who can write notifications_campaigns.data or notification_journeys.data directly, bypassing validateContent (applied RLS and grants unknown), or (b) a holder of the Firebase send credential, who already controls every push field. If only the operator can do either, this is defense-in-depth hardening of the app's client-side scheme gate, not a vulnerability. A stronger, separate root cause reaches the same sink: MainActivity forwards all caller extras through PhoneActivity.route (PhoneActivity.kt:332), so other apps on the device can already set EXTRA_LINK. That needs its own fingerprint and does not settle this one.",
+    "claimed_root_cause": "CampaignPush.parse keeps every non-KNOWN data key as an extra (CampaignPush.kt:85). CampaignNotifications.openIntent writes those extras (CampaignNotifications.kt:115) after the destination-specific EXTRA_PATH or EXTRA_LINK (lines 108-113). The keys are not namespaced and are not filtered against the app's own extra names, so the scheme gate in CampaignPush.destination (CampaignPush.kt:50) can be bypassed. openExternal (AndroidPhoneActions.kt:48-69) has no scheme check of its own.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+        "line": 86,
+        "scope": "MyFirebaseMessagingService.onMessageReceived",
+        "description": "FCM data with type=campaign or type=journey is parsed by CampaignPush.parse and shown by CampaignNotifications.show, before any other handling."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+        "line": 85,
+        "scope": "CampaignPush.parse",
+        "description": "extras = data.filterKeys { it !in KNOWN }. Any key outside the 14 known names is kept verbatim, including the app's internal extra names."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+        "line": 115,
+        "scope": "CampaignNotifications.openIntent",
+        "description": "push.extras are put after EXTRA_PATH or EXTRA_LINK (lines 108-113), so they overwrite the vetted link or path. Only EXTRA_TYPE, EXTRA_CAMPAIGN_ID, EXTRA_JOURNEY_ID, EXTRA_FIXTURE_ID and EXTRA_IS_TEST are set again afterwards (lines 117-121)."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+        "line": 88,
+        "scope": "CampaignNotifications.show",
+        "description": "The intent becomes the notification's immutable content PendingIntent for the non-exported PhoneActivity."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 198,
+        "scope": "PhoneActivity.notificationOpened",
+        "description": "On a tap (called from onCreate at line 121 and onNewIntent at line 180), when EXTRA_TYPE is present, EXTRA_LINK is read. A link that is not a site path goes to actions.openExternal(link) (line 199)."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "line": 52,
+        "scope": "AndroidPhoneActions.openExternal",
+        "description": "Builds ACTION_VIEW on url.toUri() with any scheme (NEW_TASK and REQUIRE_NON_BROWSER on API 30+), then tries a Custom Tab, then a plain ACTION_VIEW."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+        "line": 50,
+        "description": "The intended gate: an External destination must start with https:// or http://. Any other scheme falls back to the fixture page or Home."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+        "line": 61,
+        "description": "The KNOWN set does not include the app's intent extra names, so those keys go into extras."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+        "line": 45,
+        "description": "EXTRA_LINK is the fixed string tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK, so a push author can name it."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+        "line": 111,
+        "description": "EXTRA_LINK is set from the vetted External destination, then overwritten at line 115."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 287,
+        "description": "EXTRA_PATH is tv.ondeassistir.onde.phone.extra.PATH. When overridden, pathFrom (line 321) only selects an in-app page."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "line": 49,
+        "description": "openExternal parses any string as a Uri and has no scheme allowlist."
+      }
+    ],
+    "blockers": [
+      "Who can put the key tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK into campaign or journey push data cannot be seen from this repository. onde-server's validateContent (services/campaigns.js:79, onde-server source at aeab46f, context only) rejects dotted keys on its API routes. So the decisive facts are: (1) the applied RLS and grants on notifications_campaigns.data and notification_journeys.data, which campaignPushData and journeyPushData spread without checking again; (2) whether the deployed onde-server matches aeab46f; (3) who holds the Firebase send credential. If only the operator can write those columns or send FCM directly, the author is the same principal who already controls every push field, and this is hardening.",
+      "No Android runtime or build in this run, so the result (tap, overridden EXTRA_LINK, ACTION_VIEW with a non-http scheme) was not observed on a device or in a unit test."
+    ],
+    "validation_plan": {
+      "local": "In a debug build, add a JVM or Robolectric unit test that calls CampaignPush.parse with {type: campaign, title: t, body: b, url: https://www.ondeassistir.tv/, tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK: dummytest://x}. Pass the result to CampaignNotifications.openIntent and assert getStringExtra(EXTRA_LINK). Before the fix it equals dummytest://x; after the fix it must stay the vetted URL. On an emulator, also show this notification and tap it with a local test app that registers dummytest:// for ACTION_VIEW. Check that the test app's activity starts. Use only dummy values; do not use real schemes such as tel:.",
+      "deployment": "Owner, read-only: (1) list the applied RLS policies and table grants on notifications_campaigns and notification_journeys. Check whether any role other than the service role (anon, authenticated, an admin-panel key) can update the data column. (2) Confirm the deployed onde-server enforces the validateContent key regex on every route that writes campaign or journey data, including the test-send route (routes/notifications-v2.js:616). (3) Confirm the Firebase Admin/FCM send credential and onde-server's API_SECRET_KEY and Basic credential are held only by the operator, and that none appear in public admin-panel JavaScript (onde-server N4/N5). Source fix either way: in openIntent, apply push.extras first, or drop any key starting with tv.ondeassistir.onde. or equal to an app extra name. Also put an http/https allowlist in notificationOpened before openExternal."
+    }
+  }
+]

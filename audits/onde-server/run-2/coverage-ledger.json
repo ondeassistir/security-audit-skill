@@ -317,6 +317,22 @@
         "method": "source",
         "result": "Three paths reach it. (1) Admins only, through the Node route /api/social/summary-preview (requireOpsAdmin). (2) Anyone who can connect to port 5001: app.py:386 binds 0.0.0.0 with no auth. That reachability is the peer-owned root cause image-generator/app.py:app.run:host-0.0.0.0-unauthenticated. The Dockerfile only EXPOSEs 3000 (Dockerfile:53), so whether a lower-trust network can reach 5001 is a deployment fact. (3) /preview on the sidecar takes canvas dimensions directly. For recovery, services/image-generator.js:76-87,110-128 restarts a crashed sidecar at most 5 times in 60 s and then stops for good. After that, every /image/*, social generate and preview route returns 503 until Node restarts. The sidecar also shares the container's memory cgroup with Node, so an OOM kill may take out the Node process instead.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-20-image-generator-app-py-preview-unbounded",
+        "reviewed_paths": [
+          "Dockerfile",
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/soccer_image_generator.py",
+          "routes/social.js",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 3 independent verification of image-generator/app.py:preview:unbounded-canvas-size",
+        "method": "source",
+        "result": "needs_validation: Memory and CPU growth of render_preview / create_match_image at increasing canvas sizes was not observed. The approved sandbox runner executes only Node and lacks Flask and pytz, and running the Python target code outside the runner is prohibited.; Through Node the path is admin-only (observed). A lower-trust principal reaches the bug only by connecting directly to TCP 5001. That depends on deployment facts outside the repository: the Coolify/Docker network mode, published ports, and which other containers, tenants or hosts share a network with the onde-server container.; The shared impact depends on the onde-server container's memory limit (the Dockerfile sets none), on which process the kernel OOM killer picks (the Python child or Node), and on Coolify's container restart policy.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -336,7 +352,14 @@
         "app.py:144 and app.py:354 call int() outside the try block, so non-numeric canvas values produce an unhandled 500. Validate them up front.",
         "The Node 60 s AbortController (services/image-generator.js:175) does not cancel the Python render, so abandoned renders keep using sidecar CPU and memory after the client times out.",
         "The sidecar restart policy (services/image-generator.js:76-87) stops restarting for good after 5 crashes in 60 s. Consider backing off and retrying again instead of giving up permanently."
-      ]
+      ],
+      "phase3": {
+        "image-generator/app.py:preview:unbounded-canvas-size": {
+          "verifier": "v3-20-image-generator-app-py-preview-unbounded",
+          "decision": "needs_validation",
+          "record_fingerprint": "image-generator/app.py:preview:unbounded-canvas-size"
+        }
+      }
     }
   },
   {
@@ -948,6 +971,54 @@
         "method": "local",
         "result": "needs_validation: The API-Football plan's daily and per-minute request quota is not in the repository, and neither is what happens when it is exceeded: a hard 429 or billed overage. The Render live-sync worker shares this plan.; The repository does not show whether an edge layer in front of api.ondeassistir.tv rate-limits or caches these GET routes. Candidates are Coolify Traefik middlewares, a WAF, or Cloudflare. Per middleware/client-ip.js comments, the domain currently resolves straight to the origin.",
         "artifact": "agents/v3-12-routes-public-proxies-anonymous-api-foot/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-14-routes-standings-js-memorycache-unbounde",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+        "method": "source",
+        "result": "needs_validation: Outside the repository: whether API-Football's /standings returns an HTTP 2xx (which is cached) or a non-2xx (which is not cached) for arbitrary, non-numeric, very long or extra-parameter league/season values, and for numeric but nonexistent ids. Unknown for the same reason: how many calls per minute and per day the deployed API-Football plan allows before it stops answering 2xx. Together these set the only real limit on how many unique entries an anonymous caller can add.; Outside the repository: the deployed container memory limit (reported as 1536 MiB, shared with the Python sidecar), the request-line and header size limit of the Coolify reverse proxy in front of Node (which caps the size of each key), and the RSS growth actually seen in onde-server-api. These decide whether retained growth can reach OOM and restart the process, or remains ordinary memory use.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-14-routes-standings-js-memorycache-unbounde",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+        "method": "local",
+        "result": "needs_validation: Outside the repository: whether API-Football's /standings returns an HTTP 2xx (which is cached) or a non-2xx (which is not cached) for arbitrary, non-numeric, very long or extra-parameter league/season values, and for numeric but nonexistent ids. Unknown for the same reason: how many calls per minute and per day the deployed API-Football plan allows before it stops answering 2xx. Together these set the only real limit on how many unique entries an anonymous caller can add.; Outside the repository: the deployed container memory limit (reported as 1536 MiB, shared with the Python sidecar), the request-line and header size limit of the Coolify reverse proxy in front of Node (which caps the size of each key), and the RSS growth actually seen in onde-server-api. These decide whether retained growth can reach OOM and restart the process, or remains ordinary memory use.",
+        "artifact": "agents/v3-14-routes-standings-js-memorycache-unbounde/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-18-services-youtube-js-match-videos-anonymo",
+        "reviewed_paths": [
+          "routes/videos.js",
+          "server.js",
+          "services/youtube.js"
+        ],
+        "invariant": "Phase 3 independent verification of services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+        "method": "source",
+        "result": "confirmed: Anonymous BR miss: 200, cached=false, 140 search calls. Anonymous all-7-region miss through /videos: 200, 380 search calls. Two concurrent identical DE,FR requests: 80 search calls and 2 cache upserts. Fresh cache row: cached=true, 0 calls. Upstream quotaExceeded on IT: 200, 20 failing search calls, and one upsert caching {highlights:[],goals:[],interview:[],analysis:[]} under region IT. Every call carried the server API key (agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt).",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-18-services-youtube-js-match-videos-anonymo",
+        "reviewed_paths": [
+          "routes/videos.js",
+          "server.js",
+          "services/youtube.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+        "method": "local",
+        "result": "confirmed: Anonymous BR miss: 200, cached=false, 140 search calls. Anonymous all-7-region miss through /videos: 200, 380 search calls. Two concurrent identical DE,FR requests: 80 search calls and 2 cache upserts. Fresh cache row: cached=true, 0 calls. Upstream quotaExceeded on IT: 200, 20 failing search calls, and one upsert caching {highlights:[],goals:[],interview:[],analysis:[]} under region IT. Every call carried the server API key (agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt).",
+        "artifact": "agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -975,6 +1046,16 @@
           "verifier": "v3-12-routes-public-proxies-anonymous-api-foot",
           "decision": "needs_validation",
           "record_fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit"
+        },
+        "routes/standings.js:memoryCache-unbounded-unvalidated-keys": {
+          "verifier": "v3-14-routes-standings-js-memorycache-unbounde",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/standings.js:memoryCache-unbounded-unvalidated-keys"
+        },
+        "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout": {
+          "verifier": "v3-18-services-youtube-js-match-videos-anonymo",
+          "decision": "confirmed",
+          "record_fingerprint": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout"
         }
       }
     }
@@ -3419,6 +3500,7 @@
       "services/own-auth.js",
       "services/youtube.js",
       "sql/fixtures-single-table/README.md",
+      "sql/own-auth/01_own_auth.sql",
       "sql/wiki-migration/03_copy_tables.sh",
       "sql/wiki-migration/04_verify.sql",
       "sql/wiki-migration/05_cleanup.sql",
@@ -3453,6 +3535,26 @@
         "method": "source",
         "result": "db.js:2 says the Wiki tables now live in main and uses only the service-role client. Anonymous GET /match-details (server.js:122-131) spreads match_details.details and broadcasts.channels into the response. /transfers (routes/transfers.js:27), /teams (routes/teams.js:45, 225, 251) and services/youtube.js:498/520 serve rows as stored. The stated policy is writes by service_role only (sql/fixtures-single-table/README.md:20). The anon key ships in the apps, and own-auth issues role=authenticated tokens signed with the project secret (services/own-auth.js:327-331). No server-side integrity layer exists. The end state depends on main's default ACL and Wiki's per-table RLS flags, which are deployment facts.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-19-sql-wiki-migration-03-copy-tables-sh-pg",
+        "reviewed_paths": [
+          "db.js",
+          "routes/transfers.js",
+          "server.js",
+          "services/own-auth.js",
+          "services/youtube.js",
+          "sql/fixtures-single-table/README.md",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/wiki-migration/03_copy_tables.sh",
+          "sql/wiki-migration/04_verify.sql",
+          "sql/wiki-migration/05_cleanup.sql",
+          "sql/wiki-migration/README.md"
+        ],
+        "invariant": "Phase 3 independent verification of sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+        "method": "source",
+        "result": "needs_validation: Main project's pg_default_acl for the restoring role in schema public is a deployment fact not visible in the repository. Supabase's usual default grants ALL on tables to anon, authenticated and service_role.; The relrowsecurity flag and policies of each Wiki table at dump time are not visible in source. If every copied table had RLS enabled with no permissive anon/authenticated write policy, the end state is safe.; Which of match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos and the fixtures_league_* tables were actually MIGRATE (vs MERGE/SKIP) is decided at run time by wiki_mig.compare_report and to_regclass, and is not visible in source.; Any later RLS or grant fixes applied through the Supabase dashboard or migrations outside this repository cannot be seen here.; The approved sandbox (tools/sandbox.sh) runs only Node harnesses, so no approved isolated Postgres instance exists. A local pg_dump/pg_restore run would in any case confirm only generic default-ACL behaviour, not the decisive deployment state.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3468,7 +3570,14 @@
         "services/campaigns.js:51-58 isUrlLike accepts any URL scheme (javascript:, intent:, file:, data:) for link_url on the validated admin path. Restrict it to https: and the app's ondeassistir: scheme, and have executeCampaign/runJourney call validateContent (or a shared validateStoredRow) and mark the row failed on error, so the consumer no longer depends on the writer.",
         "routes/page-content.js:302-327 stores raw model output as public page_content (served by GET /page-content, /bulk, /recent) without output validation. Its inputs are provider/pipeline tables only and generation is gated by requireApiSecret, so this is an integrity hardening item, not a cross-principal finding.",
         "sql/wiki-migration/03_copy_tables.sh:55 runs the data pass before any post-data pass, so under default anon grants even RLS-enabled Wiki tables were exposed without RLS during the copy. Any re-run should ENABLE RLS and REVOKE anon/authenticated right after each pre-data batch, and 04_verify.sql should add an access-state check."
-      ]
+      ],
+      "phase3": {
+        "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants": {
+          "verifier": "v3-19-sql-wiki-migration-03-copy-tables-sh-pg",
+          "decision": "needs_validation",
+          "record_fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+        }
+      }
     }
   },
   {

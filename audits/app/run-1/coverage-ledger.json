@@ -629,6 +629,23 @@
         "method": "source",
         "result": "needs_validation: Deployment fact: whether the production GoTrue at login.ondeassistir.tv enforces reauthentication for password updates (GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION / the dashboard's 'Secure password change', which needs a nonce for sessions that are not recent). If it is enforced, PUT /user without a nonce is refused, and the impact shrinks to an unprompted UI sheet. This is not visible in the repository.; Deployment fact: whether sessions from Google/Facebook/Discord sign-in through onde-server are GoTrue sessions that PUT /user accepts, and whether GoTrue then adds an email/password login to an account that only uses social login. This decides whether the bypass also reaches accounts that Perfil deliberately hides 'Alterar senha' from.; Runtime fact: there is no device or emulator this run (no Android SDK; execution is prohibited), so it cannot be observed that the merged manifest keeps MainActivity exported with these filters, that the forwarded boolean extra reaches PhoneActivity, and that NewPasswordSheet appears.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-03-app-phoneactivity-route-extras-copy-extr",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt"
+        ],
+        "invariant": "Phase 5 independent record verification of app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -647,6 +664,13 @@
           "verifier": "v3-03-app-phoneactivity-route-extras-copy-extr",
           "decision": "needs_validation",
           "record_fingerprint": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password"
+        }
+      },
+      "phase5": {
+        "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password": {
+          "verifier": "v5-03-app-phoneactivity-route-extras-copy-extr",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -792,6 +816,24 @@
         "method": "source",
         "result": "needs_validation: Local execution is not available in this run: no Android SDK, emulator, Gradle or Robolectric, and fetching them is prohibited. So the session adoption and the follow-up writes could not be observed on a device, and the confirmed branch needs a bounded local observed result.; Two facts are server-side or deployment facts that are not visible in this repository: whether onde-server /register-fcm-token binds the device token to the JWT subject of the injected session, and which rows Supabase RLS lets the injected account write. These decide the extent of the push-reach and data-redirection impact.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-02-app-nativeauthcallback-take-unbound-impl",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt"
+        ],
+        "invariant": "Phase 5 independent record verification of app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -809,6 +851,13 @@
           "verifier": "v3-02-app-nativeauthcallback-take-unbound-impl",
           "decision": "needs_validation",
           "record_fingerprint": "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption"
+        }
+      },
+      "phase5": {
+        "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption": {
+          "verifier": "v5-02-app-nativeauthcallback-take-unbound-impl",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1217,6 +1266,20 @@
         "method": "source",
         "result": "needs_validation: Who can put the key tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK into campaign or journey push data cannot be seen from this repository. onde-server's validateContent (services/campaigns.js:79, onde-server source at aeab46f, context only) rejects dotted keys on its API routes. So the decisive facts are: (1) the applied RLS and grants on notifications_campaigns.data and notification_journeys.data, which campaignPushData and journeyPushData spread without checking again; (2) whether the deployed onde-server matches aeab46f; (3) who holds the Firebase send credential. If only the operator can write those columns or send FCM directly, the author is the same principal who already controls every push field, and this is hardening.; No Android runtime or build in this run, so the result (tap, overridden EXTRA_LINK, ACTION_VIEW with a non-http scheme) was not observed on a device or in a unit test.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-06-campaignpush-extras-override-campaign-li",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt"
+        ],
+        "invariant": "Phase 5 independent record verification of campaignpush-extras-override-campaign-link-openexternal",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1236,6 +1299,13 @@
           "verifier": "v3-06-campaignpush-extras-override-campaign-li",
           "decision": "needs_validation",
           "record_fingerprint": "campaignpush-extras-override-campaign-link-openexternal"
+        }
+      },
+      "phase5": {
+        "campaignpush-extras-override-campaign-link-openexternal": {
+          "verifier": "v5-06-campaignpush-extras-override-campaign-li",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1810,6 +1880,23 @@
         "method": "source",
         "result": "needs_validation: No Android device or emulator is available, and local execution is prohibited this run. Whether a second installed app that declares VIEW/BROWSABLE ondeassistir://callback receives the redirect from the Custom Tab cannot be observed from source. It might get it silently, or only when the user picks it in a disambiguation chooser, depending on Android version and browser.; The deployed Supabase GoTrue configuration is not in this repository: whether ondeassistir://callback is on the Auth redirect URL allowlist, and whether the recovery email template links to the implicit verify URL ({{ .ConfirmationURL }}) rather than a token-hash or PKCE form. The flow type for /authorize itself is decided by the client request, and the request here carries no code_challenge.; The Remote Config values actually live in production for native_social_login and native_own_auth_v2 are a deployment fact. They decide how often the implicit path is used in practice (always for password reset, regardless).",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-01-app-core-session-authapi-authorizeurl-im",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/Pkce.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/ProviderSignIn.kt"
+        ],
+        "invariant": "Phase 5 independent record verification of app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1828,6 +1915,13 @@
           "verifier": "v3-01-app-core-session-authapi-authorizeurl-im",
           "decision": "needs_validation",
           "record_fingerprint": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery"
+        }
+      },
+      "phase5": {
+        "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery": {
+          "verifier": "v5-01-app-core-session-authapi-authorizeurl-im",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1993,6 +2087,38 @@
         "method": "source",
         "result": "needs_validation: Whether the deployed GoTrue at login.ondeassistir.tv keeps an unrevoked refresh token usable after the client discards it, and for how long, is not in the repository. This depends on the sessions time-box, inactivity timeout, and refresh-token rotation and reuse-interval settings, and it decides whether any concrete post-sign-out access exists.; Local execution is unavailable this run (no Android SDK, Gradle or Robolectric caches, and fetching them is prohibited), so the JVM unit test that would observe signOut's call sequence cannot be run.; No device or emulator is available to observe the real request sequence, or how often the expired-access state is reached at Sair given the onResume renewal and the 30-second renewal tick.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-04-app-phone-appgraph-kt-signout-fcm-token",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileViewModel.kt",
+          "docs/campaign-notifications.md",
+          "docs/sports-notifications.md"
+        ],
+        "invariant": "Phase 5 independent record verification of app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-05-app-phone-core-session-usersession-kt-se",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+        ],
+        "invariant": "Phase 5 independent record verification of app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material wording correction only. The verdict, fingerprint, claimed root cause, trace, blockers, validation plan and impact framing are unchanged. Every trace and evidence path and line checks out against commit 0e3d1440: AppGraph.kt:351/352, UserSession.kt:331-355 (store.clear at 332, guard at 347, ownAuth branch at 336-345), toUser at 402-407, renew at 120-155, AuthApi.signOut at 101, PhoneActivity.kt:108-111/169/310, SessionStore.kt:39-41, ProfileScreen.kt:615, ProfileViewModel.kt:171. A repository-wide grep finds no reader of webSignOutPending or of 'supabase_web_sign_out_pending' outside SessionStore and tests. docs/native-app.md:297 says the WebView should act on it, but nothing in app/src/main does. One factual error is fixed. The description listed 'an onde-server outage on the carry-over path' as a way renewal fails, but source disproves it. For a non-ownAuth session, exchange() catches OwnAuthUnavailable (OwnAuthApi turns IOException and non-refusal statuses into it) and the onde-server refusal (AuthException), returns null, and falls back to auth.refresh (UserSession.kt:163-179). An onde-server outage alone therefore does not leave the Supabase token expired. The sentence now names only the real failure paths: IOException or timeout to Supabase Auth, or a Supabase 5xx/429 (sessionIsOver is 400..499 except 429, AuthApi.kt:34-35). One evidence item is added for that carry-over fallback. It also shows that a successful carry-over (native_own_auth_v2 on) marks the session ownAuth, which then takes the onde-server signOut branch. This narrows the state further but does not close it.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2016,6 +2142,18 @@
           "verifier": "v3-05-app-phone-core-session-usersession-kt-se",
           "decision": "needs_validation",
           "record_fingerprint": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation"
+        }
+      },
+      "phase5": {
+        "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound": {
+          "verifier": "v5-04-app-phone-appgraph-kt-signout-fcm-token",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation": {
+          "verifier": "v5-05-app-phone-core-session-usersession-kt-se",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }

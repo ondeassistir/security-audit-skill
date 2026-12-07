@@ -1,0 +1,83 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+  "title": "Sign-out does not revoke the Supabase refresh token when the stored access token has already expired",
+  "description": "\"Sair\" (SessionManager.signOut) clears the local session first. For a Supabase Auth session, it then calls POST /auth/v1/logout?scope=local only when the stored access token has not yet expired. If the access token has expired while a refresh token is still held, it returns silently. It does not refresh first and does not revoke the refresh token any other way. toUser treats this state as signed in. The webSignOutPending flag is only stored (SessionStore.kt:39-41) and is never read anywhere in app/src/main, so no other code path revokes the token. A refresh token copied before sign-out (for example from the plaintext OndeAppPrefs through allowBackup or device transfer, or a logged or cleartext leak) can therefore keep minting access tokens to the user's RLS-scoped rows after the user believes the device session has ended. How the hunter's framing changes: the state is narrower than 'usually after about an hour in the background'. PhoneActivity.onResume calls graph.refreshSession, which runs session.valid() and renewIfDue. A 30-second RENEW_TICK_MS loop also calls renewIfDue while the activity is resumed. So with a working connection the token is normally renewed before the user can reach Sair. When native_own_auth_v2 is on, a successful onde-server carry-over also marks the session ownAuth, which takes the onde-server sign-out branch. An onde-server outage on its own does not cause a skip, because exchange falls back to Supabase Auth refresh (UserSession.kt:163-179). The skip happens in three cases. First, the last renewal against Supabase Auth failed without ending the session: an IOException or timeout, or a Supabase 5xx/429, neither of which is sessionIsOver. Second, Sair was tapped before the resume-triggered renewal finished. Third, device clock skew made a live token look expired while renewal was failing. Related observation, not part of this root cause: signOut does not take renewLock, and exchange writes the renewed session unconditionally (UserSession.kt:183). A renewal that is in flight when Sair is tapped can therefore write a session back after store.clear() and also reset webSignOutPending. This should be tracked separately. Whether the unrevoked refresh token stays usable server-side, and for how long, depends on the deployed GoTrue session settings.",
+  "claimed_root_cause": "SessionManager.signOut guards the only Supabase revocation call with `stored?.accessToken?.takeIf { stored.expiresAt.isAfter(now()) } ?: return` (UserSession.kt:347). When the access token has expired but a refresh token is present, it neither exchanges the refresh token for a fresh access token (to then call /logout) nor revokes the session another way. It returns without any server-side effect. GoTrue's /logout needs a valid access-token JWT, so skipping the call means the refresh token is never retired. The onde-server branch (lines 336-345) does not have this gap because it posts the refresh token directly.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+      "line": 351,
+      "scope": "AppGraph.signOut",
+      "description": "The signed-in user taps Sair (ProfileScreen.kt:615 to ProfileViewModel.signOut:171 to graph.signOut), which calls session.signOut() at line 352."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 332,
+      "scope": "SessionManager.signOut",
+      "description": "The stored session is read at line 331, then store.clear() removes supabase_session and supabase_access_token before any server call. The local copy is gone whatever the server outcome."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 347,
+      "scope": "SessionManager.signOut",
+      "description": "For a non-ownAuth (Supabase Auth) session whose expiresAt is not after now, this returns early. auth.signOut is not called, there is no refresh-then-logout, and the held refresh token is ignored."
+    },
+    {
+      "kind": "sink",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+      "line": 101,
+      "scope": "AuthApi.signOut",
+      "description": "POST /auth/v1/logout?scope=local with the access token as Bearer is the app's only call that makes Supabase retire this device's refresh token. In the expired-access state it is never reached."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 347,
+      "description": "`val token = stored?.accessToken?.takeIf { stored.expiresAt.isAfter(now()) } ?: return`. An expired access token skips revocation, and refreshToken is never consulted on this branch."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 405,
+      "description": "toUser returns null only when the token is unusable AND refreshToken == null. An expired access token with a live refresh token is a signed-in state, so Sair is reachable in it."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 337,
+      "description": "Contrast: the onde-server (ownAuth) branch always posts the refresh token to its /logout regardless of access-token expiry, so revoking without a live access token is clearly intended there."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 151,
+      "description": "Strongest mitigating control, and its limit: renew() keeps an expired session when a refresh fails with an IOException (offline or server away). On an AuthException that is not sessionIsOver (5xx or 429, AuthApi.kt:34-35), lines 147-150 also leave it in place. This is how the expired-access plus live-refresh state persists into a sign-out."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "line": 166,
+      "description": "For a non-ownAuth session, an onde-server carry-over that is unavailable or refused returns null, and exchange falls back to auth.refresh at Supabase Auth (line 179). So an onde-server outage alone does not leave the token expired. A successful carry-over marks the session ownAuth (line 180), which later takes the onde-server sign-out branch. This narrows but does not close the gap."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "line": 169,
+      "description": "Mitigating control: onResume calls graph.refreshSession(), which calls session.valid() and renewIfDue (AppGraph.kt:365-368), and lines 108-111 call renewIfDue every RENEW_TICK_MS = 30_000 (line 310) while resumed. With a working network the token is normally renewed before Sair, which narrows (but does not close) the window to failed or in-flight renewals and clock skew."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "line": 39,
+      "description": "webSignOutPending is only set and cleared in SessionStore and UserSession. Nothing in app/src/main reads it, so there is no alternate path (WebView or otherwise) that revokes the Supabase session after a native sign-out."
+    }
+  ],
+  "blockers": [
+    "Whether the deployed GoTrue at login.ondeassistir.tv keeps an unrevoked refresh token usable after the client discards it, and for how long, is not in the repository. This depends on the sessions time-box, inactivity timeout, and refresh-token rotation and reuse-interval settings, and it decides whether any concrete post-sign-out access exists.",
+    "Local execution is unavailable this run (no Android SDK, Gradle or Robolectric caches, and fetching them is prohibited), so the JVM unit test that would observe signOut's call sequence cannot be run.",
+    "No device or emulator is available to observe the real request sequence, or how often the expired-access state is reached at Sair given the onResume renewal and the 30-second renewal tick."
+  ],
+  "validation_plan": {
+    "local": "Add a JVM unit test of SessionManager with a fake AuthApi (or a Ktor MockEngine HttpClient recording requests) and a fixed clock. Write a non-ownAuth StoredSession whose expiresAt is 10 minutes in the past and whose refreshToken is the dummy string \"rt-dummy\". Call signOut(), then assert the recorded requests: per source, neither POST /auth/v1/logout nor POST /auth/v1/token?grant_type=refresh_token is issued, and the store is cleared. As a control, repeat with expiresAt 10 minutes in the future and assert that exactly one POST /logout?scope=local is sent with Bearer equal to the stored access token. A second control with ownAuth=true and an expired token should show OwnAuthApi.signOut(\"rt-dummy\") being called. Use only dummy tokens and no network.",
+    "deployment": "Owner-observed, with a dedicated dummy account on a non-production or owner-approved Supabase project. (1) Sign in by email in a debug build and record the stored refresh token from OndeAppPrefs. (2) Put the app in the expired-access state without a renewal succeeding, for example by blocking login.ondeassistir.tv at a local proxy until the access token's exp has passed, or by using the debug build to set expiresAt in the past. (3) Restore connectivity and tap Sair before the next 30-second tick, and confirm in the proxy log that no /logout request is sent. (4) From a separate client, POST /auth/v1/token?grant_type=refresh_token with the recorded refresh token. A 200 with a new session confirms the post-sign-out session remains usable. (5) Review the GoTrue settings for sessions timebox, inactivity_timeout, refresh-token rotation and reuse interval to bound how long such a token stays live. Revoke the dummy account's sessions afterward."
+  }
+}

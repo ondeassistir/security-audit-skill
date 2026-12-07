@@ -1,0 +1,112 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "image-generator/app.py:preview:unbounded-canvas-size",
+  "title": "Image-generator sidecar allocates Pillow canvases at any caller-chosen size; admins reach it through Node, and any peer that can connect to port 5001 reaches it directly",
+  "description": "POST /preview (app.py:142-144) and POST /preview-summary (app.py:353-354) on the Flask sidecar convert caller canvas_width and canvas_height into a Pillow size with int() and apply no upper bound. On /preview-summary, layout.canvas does the same when the canvas fields are omitted and there is no remote template override (matchday_summary.py:178-179, 227-228). Each render keeps several full-size buffers alive at once. With no background, there is the gradient base from _create_beautiful_background (soccer_image_generator.py:437, plus a second RGBA pattern buffer at :460), the RGBA overlay (matchday_summary.py:366), the alpha_composite result (:385) and the RGB final buffer (:386), followed by a full-size JPEG encode. With a background, a LANCZOS resize to the requested size happens first (:419; soccer_image_generator.py:309). The radial-gradient loop draws about max(size)/10 filled ellipses, so CPU cost grows faster than the pixel count. A small JSON body can therefore ask for gigabytes of memory and a long CPU burst. Node's 60 s AbortController (services/image-generator.js:26, 174-175) does not stop the Python work, and the Flask development server is threaded by default, so concurrent requests add up. Reachability at aeab46f: (1) Through Node, only the admin-gated POST /api/social/summary-preview forwards the dimensions. server.js:173-174 applies requireOpsAdmin. A local check got 401 for an anonymous request and 200 for a dummy admin, and the 100000x100000 dimensions reached the sidecar body unchanged (agents/s12-sidecar-canvas/artifacts/out/check-1.txt). The Node previewImage paths (/api/social/template-preview, /image/preview) do not forward a canvas size. Because the Node path is admin-only, the run-1 anonymous path is closed. (2) The sidecar has no authentication and binds 0.0.0.0:5001 (app.py:386), so any network peer that can reach that port can send oversized /preview or /preview-summary requests directly. The Dockerfile EXPOSEs only 3000, so that reachability is a deployment fact. If memory runs out, the OOM killer may kill the Python child or the Node process, since both are in one container. Node respawns the sidecar at most 5 times in 60 s (services/image-generator.js:29-30, 76-87, 110-128). After that, nothing calls spawnFlask again (server.js:207 is the only startImageGenerator call), and sidecar-backed routes return 503 until Node restarts.",
+  "claimed_root_cause": "Neither the sidecar (image-generator/app.py:144, :354; matchday_summary.py:227-228 for layout.canvas) nor the Node proxy (routes/social.js:832-858, services/image-generator.js:315) checks caller canvas dimensions against a maximum width, height or pixel count before Pillow allocates canvases at that size. Image.new does not apply Pillow's MAX_IMAGE_PIXELS decompression-bomb check, and the code never sets that limit anyway. The sidecar itself has no authentication on a 0.0.0.0 bind.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "routes/social.js",
+      "line": 832,
+      "scope": "router.post('/summary-preview')",
+      "description": "Admin-gated handler (server.js:173-174 requireOpsAdmin) that destructures canvas_width/canvas_height and layout from req.body with no validation. A non-empty matches[] is used as-is. The lower-trust alternative entry is a direct connection to the unauthenticated sidecar at app.py:354 / app.py:144 (bind at app.py:386)."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/social.js",
+      "line": 855,
+      "scope": "previewSummary call",
+      "description": "Passes canvas_width/canvas_height (line 857) and layout through unchanged"
+    },
+    {
+      "kind": "propagation",
+      "file": "services/image-generator.js",
+      "line": 315,
+      "scope": "previewSummary",
+      "description": "Spreads canvas_width/canvas_height into the JSON posted to http://127.0.0.1:5001/preview-summary whenever both are truthy, with no cap or type check"
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/app.py",
+      "line": 354,
+      "scope": "preview_summary",
+      "description": "size = (int(width), int(height)) with no range check, passed to summary_generator.render_preview. The sidecar has no authentication and binds 0.0.0.0 (app.py:386)."
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/matchday_summary.py",
+      "line": 364,
+      "scope": "_render_page",
+      "description": "Calls _summary_canvas(size). With no background this returns _create_beautiful_background(size) (line 410): full-size RGBA base and pattern buffers plus about max(size)/10 ellipses. With a background, it resizes the background to size with LANCZOS (line 419)."
+    },
+    {
+      "kind": "sink",
+      "file": "image-generator/matchday_summary.py",
+      "line": 386,
+      "scope": "_render_page",
+      "description": "More full-size allocations: the RGBA overlay at line 366, alpha_composite at line 385, the RGB final buffer at line 386, then a full-size JPEG encode"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "image-generator/app.py",
+      "line": 144,
+      "description": "/preview: size = (int(width), int(height)) from caller canvas_width/canvas_height with no bound. No Node route forwards a size here (previewImage omits canvas keys, observed in check-1), so only a direct sidecar connection reaches it."
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 354,
+      "description": "/preview-summary: size from the caller's canvas dimensions with no bound. Non-numeric values raise outside the try block and return 500; negative values raise ValueError."
+    },
+    {
+      "file": "image-generator/matchday_summary.py",
+      "line": 228,
+      "description": "When canvas_width/height are omitted, render_preview (line 178-179) uses _summary_canvas_size. With no remote template override, it returns int(layout.canvas[0]), int(layout.canvas[1]) from the caller-merged layout, with no bound."
+    },
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 437,
+      "description": "_create_beautiful_background allocates Image.new('RGBA', size), draws ellipses from max(size)//2 down in steps of 5 (line 457), then allocates a second full-size RGBA pattern buffer (line 460) and composites it (line 471)"
+    },
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 309,
+      "description": "The /preview renderer resizes the template to the caller size with LANCZOS, then allocates a full-size overlay (line 315) and a full-size final RGB image (line 353)"
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 386,
+      "description": "app.run(host='0.0.0.0', port=port, debug=False): no authentication, all interfaces, threaded by default in the Flask development server"
+    },
+    {
+      "file": "services/image-generator.js",
+      "line": 76,
+      "description": "shouldRestart: after MAX_RESTARTS_PER_WINDOW=5 exits within RESTART_WINDOW_MS=60000 (lines 29-30), it returns false and the sidecar is not respawned. server.js:207 is the only startImageGenerator call."
+    },
+    {
+      "file": "services/image-generator.js",
+      "line": 26,
+      "description": "GENERATE_TIMEOUT_MS=60000 only aborts Node's fetch (lines 174-175). The Python render keeps running."
+    },
+    {
+      "file": "server.js",
+      "line": 174,
+      "description": "requireOpsAdmin gates every /api/social route except GET template-backgrounds. A local check (agents/s12-sidecar-canvas/artifacts/out/check-1.txt) got 401 for an anonymous request and 200 for a dummy admin, and canvas_width=canvas_height=100000 was forwarded verbatim to the sidecar /preview-summary body."
+    },
+    {
+      "file": "Dockerfile",
+      "line": 53,
+      "description": "Only port 3000 is EXPOSEd. Whether any lower-trust network can reach 5001 depends on the Coolify/Docker network configuration, which is not in the repo."
+    }
+  ],
+  "blockers": [
+    "Memory and CPU growth of render_preview / create_match_image at increasing canvas sizes was not observed. The approved sandbox runner executes only Node and lacks Flask and pytz, and running the Python target code outside the runner is prohibited.",
+    "Through Node the path is admin-only (observed). A lower-trust principal reaches the bug only by connecting directly to TCP 5001. That depends on deployment facts outside the repository: the Coolify/Docker network mode, published ports, and which other containers, tenants or hosts share a network with the onde-server container.",
+    "The shared impact depends on the onde-server container's memory limit (the Dockerfile sets none), on which process the kernel OOM killer picks (the Python child or Node), and on Coolify's container restart policy."
+  ],
+  "validation_plan": {
+    "local": "In an isolated container with no network, a read-only target, Python 3 with Flask, Pillow and pytz, a memory cgroup of about 1 GiB and a 60 s CPU limit: import image-generator/matchday_summary.py and call MatchdaySummaryGenerator().render_preview([one dummy match], '<tmp>/out.jpg', is_vertical=False, layout={}, size=(n, n), background=None) for n = 1080, 2000 and 4000, one call at a time. Record peak RSS (ru_maxrss) and wall time for each. Stop once memory scales with about 4 bytes x n^2 x the number of live buffers and CPU grows superlinearly. Do not exceed 4000 and do not run calls concurrently. Regression test after the fix: canvas_width/canvas_height (and layout.canvas) that are non-integer, non-positive, or have a width*height above the cap (for example 2160x2700 or 4096x4096) must return 400 from /preview and /preview-summary before any Image.new call.",
+    "deployment": "The owner checks on the Coolify host, read-only: docker inspect of the onde-server container for published ports (is 5001 mapped?), the network mode (host or bridge) and the attached networks, and lists the other containers or services that share those networks and could reach TCP 5001. They record the container's memory limit and restart policy, and confirm that Node and the /opt/venv/bin/python3 app.py child share that one cgroup. Do not send oversized requests to production. If a staging test is wanted, send one /api/social/summary-preview request as a dummy admin with a single dummy match, no background_url and canvas 3000x3000, watch the sidecar's VmHWM, and abort well before the limit."
+  }
+}

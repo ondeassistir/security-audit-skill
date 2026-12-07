@@ -46,7 +46,7 @@
     "FINDINGS-DETAIL.md": "parent",
     "NEEDS-VALIDATION.md": "parent"
   },
-  "run_status": "in_progress",
+  "run_status": "complete",
   "local_execution": "blocked: no Android SDK/Gradle/Robolectric caches; fetching prohibited. Source-only review; decisive runtime facts become needs_validation.",
   "budget_plan": {
     "reconnaissance": 4,
@@ -61,7 +61,8 @@
     "wave1_hunters": 12,
     "post_wave_1_critic": 1,
     "final_clean_critic": 1,
-    "phase3_verifiers": 6
+    "phase3_verifiers": 6,
+    "phase5_verifiers": 6
   },
   "critic_notes": [
     "post-wave-1 critic: no missing units, no reassignments; a04's uncovered Wear ChannelLauncher proposal not accepted (owned and reviewed by a09-webview-widgets).",

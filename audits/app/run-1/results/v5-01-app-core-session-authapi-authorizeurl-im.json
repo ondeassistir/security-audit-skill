@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery"
+}
