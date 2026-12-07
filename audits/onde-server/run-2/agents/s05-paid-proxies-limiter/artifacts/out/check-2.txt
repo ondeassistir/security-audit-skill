@@ -1,0 +1,14 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+/fixtures?id=1 x10 {"200":10} upstream API-Football calls= 50
+/predictions?fixture=1 x10 {"200":10} upstream API-Football calls= 10
+/fixtures/odds?fixture=1 x10 {"200":10} upstream API-Football calls= 10
+/fixtures/events?fixture=1 x10 {"200":10} upstream API-Football calls= 10
+/standings?league=39&season=2025&ttl=0 x10 {"200":10} upstream API-Football calls= 10
+standings_cache upserts so far= 10 sample row keys: ["league_id","season","payload","updated_at"]
+/standings?league=39&season=2025 (no ttl) x10 {"200":10} upstream API-Football calls= 0
+/fixtures-rounds 10 invented league ids: rounds_cache upserts= 10
+/trophies?players=<20 ids> x31 one client {"200":30,"429":1} upstream API-Football calls= 600
+/trophies?players=<21 ids> x1 other client {"400":1} upstream API-Football calls= 0

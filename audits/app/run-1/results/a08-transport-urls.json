@@ -1,0 +1,76 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23usesCleartextTraffic%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FAndroidPhoneActions.kt%23openExternal::platform%20TLS%20defaults%3B%20URL%20scheme%20checks::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet::WEB-PROTOCOL-AND-AUTH.md%23API-key%20exposure%20and%20unsafe%20transport",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/AndroidManifest.xml",
+        "app/build.gradle.kts",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/net/PhoneHttp.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/net/OndeServerApi.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+        "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/announcements/Announcements.kt",
+        "docs/database/app_announcements.sql",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/details/WatchOptions.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt"
+      ],
+      "checks": [
+        {
+          "agent_id": "a08-transport-urls",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/build.gradle.kts",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/net/PhoneHttp.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/net/OndeServerApi.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+            "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt"
+          ],
+          "invariant": "Session credentials (bearer access tokens, refresh tokens) and the Supabase key go only to https origins fixed at build time, so usesCleartextTraffic=true (AndroidManifest.xml:74, no networkSecurityConfig) never puts a credential in plaintext.",
+          "method": "source",
+          "result": "Every credentialed request uses a fixed https base: OndeServerApi.BASE_URL = BuildConfig.ONDE_SERVER_URL, which defaults to https://api.ondeassistir.tv (build.gradle.kts:76; an override is an operator build property). That covers match-subscribe Bearer (OndeServerApi.kt:61-74), DeviceRoutes /register-fcm-token and /app/heartbeat Bearer (DeviceRoutes.kt:27-52, called with OndeServerApi.BASE_URL), and the Supabase REST/auth base https://login.ondeassistir.tv (SupabaseRest.kt:31, AuthApi BASE). FILMES_API_URL also defaults to https. HttpPostRequest has no callers. No request URL that carries a credential comes from the server, the DB, a push or an intent. The cleartext allowance only affects unauthenticated image fetches of DB/push-supplied http URLs. The SupabaseConfig.ANON_KEY JWT is role=anon, the public client key; RLS is the control, so shipping it is not a secret disclosure. Ktor Android engine uses platform TLS defaults (no custom TrustManager/HostnameVerifier found). Not a finding."
+        },
+        {
+          "agent_id": "a08-transport-urls",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+          ],
+          "invariant": "openExternal/openWebPath must not let a lower-trust URL gain authority the caller lacks: no URI permission grant, no internal component target, no credential attached.",
+          "method": "source",
+          "result": "openExternal (AndroidPhoneActions.kt:48-70) parses any scheme and launches ACTION_VIEW (FLAG_ACTIVITY_NEW_TASK, optional REQUIRE_NON_BROWSER), then a Custom Tab, then plain ACTION_VIEW. It adds no FLAG_GRANT_* flags, no extras, no component and no credentials, and does not parse intent: URIs (Uri.toUri, not Intent.parseUri). Another app, page or push that reaches it can therefore launch only an implicit VIEW intent it could already send itself. openWebPath (lines 72-76) prefixes SITE_URL for non-http paths, so '//host' stays on www.ondeassistir.tv. PhoneActivity.openInBrowser (lines 361-370) is the same pattern. LinkRouter.sitePath (Routes.kt:539-546) maps http/https site URLs to internal paths only. No authority gain, so this is not a finding. The missing scheme allowlist is recorded as hardening. The exported-entry delivery of EXTRA_LINK (PhoneActivity.kt:198-199) is owned by the MainActivity/PhoneActivity.route peer unit."
+        },
+        {
+          "agent_id": "a08-transport-urls",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/announcements/Announcements.kt",
+            "docs/database/app_announcements.sql",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/details/WatchOptions.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt"
+          ],
+          "invariant": "DB-sourced and hard-coded URLs passed to openExternal are restricted to web schemes, writable only by the operator, and not loaded with credentials in an app-controlled transport.",
+          "method": "source",
+          "result": "AnnouncementRules.destination (Announcements.kt:118-124) allows only site paths or http/https URLs. Announcement tables grant only SELECT to anon/authenticated (app_announcements.sql:116-137, applied state is a deployment fact), so writers are operators. WatchOptions.kt:128 passes the DB channel.link (any scheme) to openExternal, with the same no-authority sink as above. PRIVACY_URL is the plain-http http://auth.ondeassistir.tv/fb/fb-privacy.html (AuthBrand.kt:22, ProfileScreen.kt:1085). It opens in the external browser or Custom Tab, not the app's network stack, and carries no credential. A network attacker could alter only a static privacy page shown in the browser, which is hardening rather than a finding."
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "AndroidManifest.xml:74 sets usesCleartextTraffic=true app-wide with no networkSecurityConfig. No credentialed endpoint is http today, but adding a network_security_config with cleartextTrafficPermitted=false (or limited to the specific image hosts that need it) would stop a future http base URL or token-bearing fetch from silently downgrading.",
+    "PRIVACY_URL uses http://auth.ondeassistir.tv/fb/fb-privacy.html (phone/ui/auth/AuthBrand.kt:22, phone/ui/profile/ProfileScreen.kt:1085). Switch it to https so the privacy policy shown at sign-in cannot be altered by an on-path attacker.",
+    "AndroidPhoneActions.openExternal (lines 48-70) accepts any URI scheme from DB (WatchOptions.kt:128 channel.link, FilmesTitleScreen), push and intent extras (PhoneActivity.kt:199). Allowlist http/https (and the vetted streaming-app schemes, if any). A file:// value would also hit the platform's default FileUriExposedException on ACTION_VIEW, which is not caught (only ActivityNotFoundException is) and would crash the activity.",
+    "LinkRouter SITES (navigation/Routes.kt:551) treats http://www.ondeassistir.tv and http://ondeassistir.tv as the site. That is harmless today because they only map to internal paths, but listing only https origins keeps the router consistent with transport intent."
+  ],
+  "uncovered": []
+}

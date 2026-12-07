@@ -1,0 +1,10 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+cf header only, flag off -> 10.0.1.5
+client-sent XFF "1.2.3.4" + proxy-appended 198.51.100.20 -> 198.51.100.20
+cf + XFF, flag off -> 198.51.100.20
+cf header, flag on -> 9.9.9.9
+/auth/logout x25 rotating cf + spoofed XFF prefix, same appended last hop: {"400":20,"429":5}
+victim (last hop 203.0.113.50, attacker names 198.51.100.20 earlier in XFF): 400

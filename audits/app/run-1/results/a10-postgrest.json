@@ -1,0 +1,120 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet%2FSupabaseRest.kt%23or%2Ffilter%2FisIn::server%20RLS%20%28docs%2Fdatabase%2F%2A.sql%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata::ATTACK-CLASSES.md%23Injection",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/search/SearchRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SoccerPagesRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SitePaths.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisText.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/nfl/NflRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/nba/NbaRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/volley/VolleyRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/events/LiveEventsRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/nfl/NflPages.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/user/UserRepository.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/user/HeartTeams.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/user/SportsFavorites.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLists.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesReviews.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLibrary.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesTaste.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesGold.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/announcements/AnnouncementsRepository.kt",
+        "docs/database/filmes_lists.sql",
+        "docs/database/filmes_discovery.sql",
+        "docs/database/filmes_reviews_fixes.sql",
+        "docs/database/filmes_taste.sql",
+        "docs/database/user_filmes_library.sql",
+        "docs/database/user_filmes_lists.sql",
+        "docs/database/user_heart_teams.sql",
+        "docs/database/user_app_settings.sql",
+        "docs/database/user_notification_preferences.sql",
+        "docs/database/app_announcements.sql"
+      ],
+      "checks": [
+        {
+          "agent_id": "a10-postgrest",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/nfl/NflRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/nba/NbaRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/volley/VolleyRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/events/LiveEventsRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/user/UserRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/nfl/NflPages.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+          ],
+          "invariant": "Every raw or() expression is built only from values that cannot inject PostgREST logic-tree syntax (commas, parentheses, operators) from a lower-trust source",
+          "method": "source",
+          "result": "All or() call sites were enumerated. UserRepository:435/521, NbaRepository:333, SoccerPagesRepository:250 and VolleyRepository:339 interpolate Int or Long ids. LiveEventsRepository:116 interpolates a clock timestamp. NflRepository:363 interpolates a String teamId, but NflPages resolves it from a DB team row that matches the App Link slug (NflPages.kt:249), so it is not raw link text. Every one of these is an anonymous read of public catalogue tables, so even an injected disjunct only returns rows that the anon role can already read. No lower-trust principal gains a boundary crossing.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a10-postgrest",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/search/SearchRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SoccerPagesRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SitePaths.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisText.kt"
+          ],
+          "invariant": "Free-text or link-derived values reaching or()/ilike filters are quoted or reduced to safe characters",
+          "method": "source",
+          "result": "Search terms go through SearchRepository.ilike (line 266), which double-quotes any value containing , ( ) \" or \\ and escapes backslash and quote. That is correct PostgREST quoting. The soccer team slug from an App Link is normalized by SitePaths.teamSlug, which keeps only word characters, before or(slug.ilike...) at SoccerPagesRepository:208, and compact() keeps only letters and digits. The tennis category slug (TennisText.categoryPattern) reaches filter(\"category\",\"ilike.<slug>\") as a single parameter value. That value cannot add filters; it can only add LIKE wildcards over the public tennis_tournaments table. All of these are anon reads of public data.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a10-postgrest",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/user/UserRepository.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/user/HeartTeams.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/user/SportsFavorites.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLists.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesReviews.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLibrary.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesTaste.kt"
+          ],
+          "invariant": "Every client write, update and delete on user tables binds the row to the session's user (user_id body field and eq user_id filter) and is sent with the user's own access token, so that RLS is the only arbiter and the client never widens scope",
+          "method": "source",
+          "result": "Every rest.update, rest.delete, upsert, insert and insertIgnoringDuplicates call in phone/data was enumerated. Each update and delete carries eq(\"user_id\", session.userId) plus eq or isIn on a typed or app-held key (FilmesLists 236/250/260/288, FilmesReviews 227/250, FilmesLibrary 238/281, FilmesTaste 494/512/513, UserRepository 138/270/398/468/491, HeartTeams 115, SportsFavorites 120). Each insert body sets user_id from session.userId. update and delete always build their filters through PostgrestQuery parameters, and no or() is used on any write path. No path takes an owner id from a lower-trust input.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a10-postgrest",
+          "reviewed_paths": [
+            "docs/database/filmes_lists.sql",
+            "docs/database/filmes_discovery.sql",
+            "docs/database/filmes_reviews_fixes.sql",
+            "docs/database/filmes_taste.sql",
+            "docs/database/user_filmes_library.sql",
+            "docs/database/user_filmes_lists.sql",
+            "docs/database/user_heart_teams.sql",
+            "docs/database/user_app_settings.sql",
+            "docs/database/user_notification_preferences.sql",
+            "docs/database/app_announcements.sql"
+          ],
+          "invariant": "Intended server policy (context only) binds user tables to auth.uid() on USING and WITH CHECK, and SECURITY DEFINER or dynamic-SQL functions callable by anon are not injectable",
+          "method": "source",
+          "result": "The documented user tables enable RLS with auth.uid() = user_id on SELECT, INSERT, UPDATE and DELETE. user_filmes_list_items INSERT also requires that the parent list belong to the caller. filmes_explore uses EXECUTE ... USING with fixed SQL fragments (no value concatenation). filmes_lists_can_edit uses a parameterized EXECUTE. filmes_list_preview and filmes_list_refresh are gated by can_edit and revoked from anon. filmes_review_authors (SECURITY DEFINER, anon) returns only the nickname and avatar of reviewers of a title, and reviews are public by design. Whether these policies are actually applied is a deployment fact, but no app-side finding in this unit depends on it, because the client never asserts another user's identity.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "PostgrestQuery.quote (app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt:103) escapes '\"' but not '\\', and RESERVED omits '\\'. A value ending in a backslash would break out of an isIn quoted list. Current callers pass DB ids or the user's own picks, and every write keeps eq user_id, so there is no boundary impact today. Escape backslash first, as SearchRepository.ilike does.",
+    "PostgrestQuery.or(expression) accepts a raw string. All current callers interpolate numeric ids, timestamps or pre-quoted terms. A typed helper (orEq(columns, value) with mandatory quoting) would keep future link-derived strings, such as the String NFL teamId, from becoming logic-tree syntax.",
+    "Tennis category slugs from App Links reach filter(\"category\",\"ilike.<slug>\") without escaping the LIKE wildcards % and _ (TennisRepository.kt:513/525/533). The only effect is a wrong public tournament match, on anon-readable data. Consider eq on a stored category slug instead.",
+    "docs/database/app_announcements.sql: SELECT on app_announcements is granted to anon with policy 'enabled OR auth.uid() = ANY(preview_user_ids)', and AnnouncementsRepository selects preview_user_ids. Enabled announcements therefore expose their preview tester UUIDs to any anon reader. Consider dropping that column from the client select and the anon grant (server-side context)."
+  ],
+  "uncovered": []
+}

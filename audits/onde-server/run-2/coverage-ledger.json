@@ -572,11 +572,87 @@
     "prior_status": "prior_confirmed_changed_source",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "s05-paid-proxies-limiter",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "middleware/client-ip.js",
+      "routes/fixtures-rounds.js",
+      "routes/fixtures.js",
+      "routes/leagues.js",
+      "routes/players.js",
+      "routes/predictions.js",
+      "routes/standings.js",
+      "routes/trophies.js",
+      "routes/videos.js",
+      "server.js",
+      "services/youtube.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "routes/videos.js",
+          "services/youtube.js",
+          "server.js"
+        ],
+        "invariant": "An anonymous /match-videos request must not start an uncapped run of paid YouTube search.list calls. The prior refresh=true fan-out (C9) must be closed, and no other anonymous path may reach the same fan-out.",
+        "method": "local",
+        "result": "The refresh=true path now needs Basic Auth (routes/videos.js:92) and regions are limited to a canonical allowlist. Any cache miss still runs the full fan-out with no authentication: a new (matchId, region-set) key, an entry older than 24 hours, or several concurrent identical requests. When search returns nothing, the default BR request made 140 search.list calls (quota_used=14000). One request for all 7 regions made 380 calls. Three concurrent identical anonymous US,UK requests made 480 calls (160 each) and 3 cache upserts, so concurrent requests are not merged into one fetch. An anonymous refresh=true for an uncached region still made 20 calls. Every call carried the server YOUTUBE_API_KEY.",
+        "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "routes/fixtures.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "routes/fixtures-rounds.js",
+          "routes/trophies.js",
+          "middleware/client-ip.js",
+          "server.js"
+        ],
+        "invariant": "Anonymous API-Football proxy routes must be bounded per client or served from a cache the caller cannot bypass. The /trophies cap (prior C5) must hold.",
+        "method": "local",
+        "result": "There is still no per-client limit. Ten anonymous /fixtures?id=1 requests made 50 upstream calls. Ten requests each to /predictions, /fixtures/odds and /fixtures/events made 10 calls per route. /standings?ttl=0 made 10 calls and 10 standings_cache upserts for 10 requests. Without ttl it made 0 calls, so the cache works only when the caller does not opt out. Ten /fixtures-rounds requests with invented numeric league ids made 10 persistent rounds_cache upserts. /trophies is now capped: one client got 30x200 then 429 for 20 ids per request, which is still 600 upstream calls a minute per client address, and 21 ids returns 400 with no calls.",
+        "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "routes/standings.js"
+        ],
+        "invariant": "The in-memory standings cache must have a bound on key cardinality or an eviction path for unvalidated league/season keys.",
+        "method": "local",
+        "result": "Each anonymous /standings request with a distinct 4 KB league value added a memoryCache entry that is never evicted. Retained heap after GC grew by 8.2 MiB after 2000 requests and by 16.5 MiB after 4000, about 4.3 KB per request and linear. memoryCache (routes/standings.js:16) has no size limit, and its TTL is checked only on read.",
+        "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-5.txt"
+      },
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js"
+        ],
+        "invariant": "A current=true answer must not replace the shared rounds_cache row (prior confirmed C-record rounds-cache-key-ignores-current), and anonymous callers must not force a fresh fetch.",
+        "method": "source",
+        "result": "Closed. getCachedRounds reads and upserts rounds_cache only when current is false (routes/fixtures-rounds.js:41-66). current=true answers stay in memory only, with a 10-minute TTL. ttl=0 is no longer read (lines 79-92), league and season must be numeric (line 84), and the memory map is capped at 2000 keys (lines 71-76). What remains: any invented numeric league/season pair costs one API-Football call and writes one persistent rounds_cache row. This is included in the anonymous API-Football candidate.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "routes/leagues.js",
+          "routes/players.js"
+        ],
+        "invariant": "Other public API-Football fallbacks are bounded.",
+        "method": "source",
+        "result": "GET /leagues?id= makes one API-Football call per request for any league that exists in the leagues table (routes/leagues.js:150-153). The players leaderboards fall back to a live call when no stored rows exist for a league/season (routes/players.js:359). Neither has a cache or limiter. Both are variants of the anonymous API-Football candidate.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+      "routes/public-proxies:anonymous-api-football-no-rate-limit",
+      "routes/standings.js:memoryCache-unbounded-unvalidated-keys"
+    ],
     "unresolved": [],
     "prior_fingerprints": [
       "routes/trophies.js:unbounded-players-coachs-fanout",
@@ -584,7 +660,15 @@
       "routes/public-proxies:anonymous-api-football-no-rate-limit",
       "routes/fixtures-rounds.js:rounds-cache-key-ignores-current"
     ],
-    "prior_agent": "h05-public-proxies"
+    "prior_agent": "h05-public-proxies",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/client-ip.js last-hop keying is correct only with exactly one appending proxy. If api.ondeassistir.tv is later put behind Cloudflare without TRUST_CF_CONNECTING_IP=true, every client shares Cloudflare edge addresses as keys and the /auth and /trophies limits throttle unrelated users together. If Ports Mappings 3000:3000 is ever set (docs/coolify-deploy.md:49-50), a direct client controls the whole X-Forwarded-For and can rotate keys. Consider an explicit trusted-proxy hop count.",
+        "ipRateLimit (middleware/client-ip.js:37-40) calls hits.clear() when 20,000 live keys exist, which resets every client's counter at once. A client with many source addresses (an IPv6 range) could use this to periodically reset all /trophies budgets. Evicting the oldest entries instead, or keying IPv6 by /64, would be safer.",
+        "routes/own-auth.js:28-40 prunes its map only when it exceeds 10,000 entries and only removes expired entries, so within one window it grows with the number of distinct appended addresses. This is bounded by real source IPs under the documented topology.",
+        "The Render deployment runs an older commit with none of these fixes (deployment-observations.md). Production traffic from the Android app and admin still reaches it, so the fixes verified here do not cover that live surface."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Ftransfers.js%23GET%20%2F%3B%20routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid%3B%20routes%2Fsocial.js%23GET%20%2Fsearch-matches::supabase-js%20.or%28%29%20filter%20strings%3B%20upstream%20URL%20interpolation::routes%20%28public%20data%20proxies%29::ATTACK-CLASSES.md%23Injection",
@@ -898,16 +982,54 @@
     "prior_status": "prior_needs_validation",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "s05-paid-proxies-limiter",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "docs/coolify-deploy.md",
+      "middleware/client-ip.js",
+      "reel-encoder/README.md",
+      "routes/own-auth.js",
+      "server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "middleware/client-ip.js",
+          "routes/own-auth.js",
+          "server.js"
+        ],
+        "invariant": "The /auth limiter key must not be chosen by the caller. cf-connecting-ip must be ignored unless explicitly trusted, and caller-supplied X-Forwarded-For prefixes must be ignored.",
+        "method": "local",
+        "result": "Prior N12 is closed in source. clientKey = clientIp (routes/own-auth.js:43). clientIp reads cf-connecting-ip only when TRUST_CF_CONNECTING_IP=true (middleware/client-ip.js:14-16), and otherwise uses the last X-Forwarded-For entry, the one the single ingress proxy appends. Through the real router, 25 /auth/logout requests that rotated cf-connecting-ip and the spoofed leading XFF entries, but had the same appended last hop, got 20x400 then 5x429, so the limiter was not bypassed. A victim with a different last hop was not locked out when the attacker named the victim's address earlier in XFF (victim got 400, not 429).",
+        "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-4.txt"
+      },
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "docs/coolify-deploy.md",
+          "reel-encoder/README.md"
+        ],
+        "invariant": "The documented topology has exactly one appending proxy in front of Express, which is what the last-hop choice assumes.",
+        "method": "source",
+        "result": "docs/coolify-deploy.md:45-50 documents Coolify's proxy as the only route ('Ports Exposes 3000', 'Leave Ports Mappings empty unless you want to bypass the proxy'). reel-encoder/README.md:115-128 shows public traffic reaching Coolify's proxy container directly. api.ondeassistir.tv is not behind Cloudflare, so the CF header is correctly left untrusted. The last-hop key is correct for this documented topology. Residual risk if the topology changes is recorded under hardening.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
     "unresolved": [],
     "prior_fingerprints": [
       "routes/own-auth.js:clientKey:unconditional-cf-connecting-ip-trust"
     ],
-    "prior_agent": "h14-auth-limiter"
+    "prior_agent": "h14-auth-limiter",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/client-ip.js last-hop keying is correct only with exactly one appending proxy. If api.ondeassistir.tv is later put behind Cloudflare without TRUST_CF_CONNECTING_IP=true, every client shares Cloudflare edge addresses as keys and the /auth and /trophies limits throttle unrelated users together. If Ports Mappings 3000:3000 is ever set (docs/coolify-deploy.md:49-50), a direct client controls the whole X-Forwarded-For and can rotate keys. Consider an explicit trusted-proxy hop count.",
+        "ipRateLimit (middleware/client-ip.js:37-40) calls hits.clear() when 20,000 live keys exist, which resets every client's counter at once. A client with many source addresses (an IPv6 range) could use this to periodically reset all /trophies budgets. Evicting the oldest entries instead, or keying IPv6 by /64, would be safer.",
+        "routes/own-auth.js:28-40 prunes its map only when it exceeds 10,000 entries and only removes expired entries, so within one window it grows with the number of distinct appended addresses. This is bounded by real source IPs under the documented topology.",
+        "The Render deployment runs an older commit with none of these fixes (deployment-observations.md). Production traffic from the Android app and admin still reaches it, so the fixes verified here do not cover that live surface."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fown-auth.js%23createOwnAuthRouter::services%2Fown-auth.js%23ownAuth::services%2Fown-auth.js%2Bsql%2Fown-auth::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
@@ -969,18 +1091,115 @@
     "prior_status": "prior_confirmed_changed_source",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "s08-own-auth",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "docs/own-auth.md",
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/own-auth.js",
+      "server.js",
+      "services/own-auth.js",
+      "sql/own-auth/01_own_auth.sql",
+      "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "sql/own-auth/03_sign_in_hardening.sql"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s08-own-auth",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js"
+        ],
+        "invariant": "Access tokens are accepted only with a valid HS256 signature from the server-pinned secret, aud=authenticated, role=authenticated, a sub claim and an unexpired exp. Google ID tokens are checked for issuer, audience and signature through JWKS. Facebook tokens must have app_id equal to our app and me.id equal to debug user_id. Discord codes are exchanged with the client secret and the fixed redirect_uri.",
+        "method": "source",
+        "result": "verifyAccessToken (services/own-auth.js:355-366) pins algorithms ['HS256'] and the audience, and checks role and sub. jose checks exp by default. There is no iss check, but only Supabase/GoTrue tokens use this secret with aud=authenticated, and anon and service_role tokens fail the role check. The state JWT uses a derived key (stateKey, lines 282-285) with its own audience, so it cannot pass as an access token. verifyGoogle (63-93) passes issuer and audience to jwtVerify with the remote JWKS and honours email_verified. verifyFacebook (96-139) binds app_id and user_id. verifyDiscord sets emailVerified only when me.verified===true. requireOpsAdmin binds admin rights to claims.sub through the admin_users table. Nothing in source accepts an invalid token or a token for another service.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s08-own-auth",
+        "reviewed_paths": [
+          "sql/own-auth/03_sign_in_hardening.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Revalidation of run-1 confirmed own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account and needs_validation own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at.",
+        "method": "source",
+        "result": "Closed in the current SQL definitions. Email linking now requires p_email_verified and u.email_confirmed_at is not null (03:51-58, 02:58-65). A new user keeps the email only when it is verified and no other account holds it (03:62-66, 02:69-73). The identity branch raises user_deleted when deleted_at is set (03:42-46, 02:49-53). Code redeem (02:166-169), own refresh (01:226-232) and Supabase carry-over (02:226-229) all refuse deleted and banned users. The banned check after a link raises and rolls back the whole RPC. One residual dependency is recorded under hardening: the fix holds only while GoTrue email signups need confirmation. A separate needs_validation records the risk that re-running SQL 01 reinstates the old function.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s08-own-auth",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "routes/own-auth.js"
+        ],
+        "invariant": "Discord browser flow: state is signed and bound to provider, challenge and an allow-listed return target. The one-time code can be redeemed only once, before expiry, with a verifier matching the challenge.",
+        "method": "source",
+        "result": "Current source enforces this. readState verifies the HS256 derived key and the audience, and checks claims.p===provider. returnTarget accepts only 'app' or an exact OWN_AUTH_WEB_REDIRECTS entry. onde_auth_code_redeem matches code_hash and challenge with used_at null and expires_at > now (02:159-162). CHALLENGE and VERIFIER regexes are enforced. Login-CSRF in either direction fails, because the victim's client holds a different verifier. One residual issue is a hardening note: the state is not bound to the starting client and the flow uses prompt=none, so a co-resident app that claims ondeassistir:// can start its own flow.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s08-own-auth",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "routes/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "server.js"
+        ],
+        "invariant": "Revalidation of run-1 needs_validation own-auth/signOut/supabase-refresh-token-not-revoked: POST /auth/logout must revoke whatever refresh credential /auth/refresh would accept.",
+        "method": "local",
+        "result": "Still open. signOut calls only onde_auth_session_revoke(sha256(token)), which matches refresh_hash or previous_hash of own sessions only (01:238-251), and ignores the boolean result. The route answers 204. In-process dispatch of POST /auth/logout with a 12-character Supabase-style token returned status 204. The only RPC recorded was onde_auth_session_revoke. The same token passed to auth.refresh afterwards still reaches onde_auth_session_from_supabase, which converts any unrevoked auth.refresh_tokens row (02:205-238).",
+        "artifact": "agents/s08-own-auth/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "s08-own-auth",
+        "reviewed_paths": [
+          "services/own-auth.js",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "sql/own-auth/01_own_auth.sql"
+        ],
+        "invariant": "Claims in a minted access token (is_anonymous, amr, aal) must reflect the account and how it authenticated, including sessions carried over from Supabase.",
+        "method": "local",
+        "result": "signAccessToken hard-codes is_anonymous:false, aal:'aal1' and amr method 'oauth' (services/own-auth.js:336-339). The harness used a fake rpc whose Supabase carry-over returned a user with is_anonymous:true. The token from auth.refresh carried is_anonymous=false and amr=oauth, with aud and role both 'authenticated'. The SQL carry-over (02:205-238) does not exclude anonymous users. The same harness showed signOut issuing only the own-session revoke RPC.",
+        "artifact": "agents/s08-own-auth/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s08-own-auth",
+        "reviewed_paths": [
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "docs/own-auth.md"
+        ],
+        "invariant": "SQL apply order 01, then 03, then 02 must not let a later documented step reinstate the pre-hardening onde_auth_sign_in.",
+        "method": "source",
+        "result": "01_own_auth.sql:11-12 says to run it 'again on the self-hosted database after the move'. Its CREATE OR REPLACE onde_auth_sign_in (01:84-170) has no email_confirmed_at check, no deleted_at refusal in the identity branch, and stores unverified emails on new users. 02's UNDO note (02:282-283) warns that running 01 drops 03's protections. docs/own-auth.md says production has 01 and 03 and that 'the SQL is in the dump'. Source alone does not show which definition is live after the database move.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "own-auth/signOut/supabase-refresh-token-not-revoked",
+      "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+      "own-auth/sql-01/rerun-reverts-sign-in-hardening"
+    ],
     "unresolved": [],
     "prior_fingerprints": [
       "own-auth/onde_auth_sign_in/email-link-to-unconfirmed-account",
       "own-auth/onde_auth_sign_in/identity-branch-ignores-deleted_at",
       "own-auth/signOut/supabase-refresh-token-not-revoked"
     ],
-    "prior_agent": "h07-own-auth"
+    "prior_agent": "h07-own-auth",
+    "bookkeeping": {
+      "hardening": [
+        "Facebook emails are treated as verified whenever present (services/own-auth.js:125). This matches GoTrue's behaviour, but it lets an attacker-controlled Facebook email create a confirmed account that later captures a Google or Discord sign-in for the same address. Consider not linking or confirming on Facebook emails alone.",
+        "The C2 fix (email_confirmed_at is not null) is only as strong as GoTrue's email-signup confirmation. If 'Confirm email' or autoconfirm is off for email signups, pre-registration capture returns. Confirm this setting, and keep it when email sign-in moves into onde-server.",
+        "The Discord flow takes the PKCE challenge from the caller and sends prompt=none, and state is not bound to the starting client. A co-resident Android app that claims ondeassistir:// can start its own silent flow and redeem the code. The docs' claim that an intercepted code is unusable without the verifier holds only for flows the real app started. Prefer verified https App Links and drop prompt=none.",
+        "Own-session refresh grace path (01:212-223): a second use of the previous token within 30 s replaces refresh_hash without updating previous_hash. This revokes the legitimate holder's newest token instead of detecting theft. The carry-over race branch (02:212-224) also skips the deleted and banned checks for its 30-second window.",
+        "Access tokens are not checked against session revocation (no session_id lookup in requireUser or requireOpsAdmin), so logout or a ban takes up to 1 h (ACCESS_TTL_SECONDS) to take effect. requireOpsAdmin also caches per token for 5 min. This matches GoTrue's baseline. There is no 'sign out everywhere' for own sessions."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fsocial.js%23router::routes%2Fsocial.js%23Anthropic%2FElevenLabs%2Fsidecar%20invocations::routes%2Fsocial.js::ATTACK-CLASSES.md%23Feature%20abuse%20and%20data%20leakage",
@@ -1640,16 +1859,53 @@
     "prior_status": "prior_needs_validation",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "s05-paid-proxies-limiter",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "routes/tennis.js",
+      "server.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "routes/tennis.js",
+          "server.js"
+        ],
+        "invariant": "An anonymous caller must not spend the operator's RapidAPI tennis quota once per request without auth, cache or limit.",
+        "method": "local",
+        "result": "Unchanged since run 1 (N14 not addressed). From one client, 50 identical anonymous requests returned 50x200 and made 50 RapidAPI fetches carrying the TENNIS_API_KEY. Ten distinct ids made 10 more. No 429 was returned.",
+        "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-3.txt"
+      },
+      {
+        "agent_id": "s05-paid-proxies-limiter",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "server.js"
+        ],
+        "invariant": "A shared limiter or auth gate covers /api/tennis.",
+        "method": "source",
+        "result": "server.js:176 mounts tennisRouter with no middleware. middleware/auth.js:223 rateLimit is still defined but mounted nowhere. ipRateLimit (middleware/client-ip.js) is used only by /trophies.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+    ],
     "unresolved": [],
     "prior_fingerprints": [
       "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
     ],
-    "prior_agent": "h12-tennis-spend"
+    "prior_agent": "h12-tennis-spend",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/client-ip.js last-hop keying is correct only with exactly one appending proxy. If api.ondeassistir.tv is later put behind Cloudflare without TRUST_CF_CONNECTING_IP=true, every client shares Cloudflare edge addresses as keys and the /auth and /trophies limits throttle unrelated users together. If Ports Mappings 3000:3000 is ever set (docs/coolify-deploy.md:49-50), a direct client controls the whole X-Forwarded-For and can rotate keys. Consider an explicit trusted-proxy hop count.",
+        "ipRateLimit (middleware/client-ip.js:37-40) calls hits.clear() when 20,000 live keys exist, which resets every client's counter at once. A client with many source addresses (an IPv6 range) could use this to periodically reset all /trophies budgets. Evicting the oldest entries instead, or keying IPv6 by /64, would be safer.",
+        "routes/own-auth.js:28-40 prunes its map only when it exceeds 10,000 entries and only removes expired entries, so within one window it grows with the number of distinct appended addresses. This is bounded by real source IPs under the documented topology.",
+        "The Render deployment runs an older commit with none of these fixes (deployment-observations.md). Production traffic from the Android app and admin still reaches it, so the fixes verified here do not cover that live surface."
+      ]
+    }
   },
   {
     "coverage_id": "scripts::outside%20run%20scope::scripts::ATTACK-CLASSES.md%23Wildcard",

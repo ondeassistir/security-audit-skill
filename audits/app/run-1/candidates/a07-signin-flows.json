@@ -1,0 +1,87 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery",
+    "title": "Supabase browser sign-in and password-reset links return bearer access and refresh tokens to the unclaimed ondeassistir:// custom scheme without PKCE",
+    "description": "When native Google/Facebook sign-in is off, unavailable, or onde-server is unreachable, and always for Discord while native_own_auth_v2 is off, the app opens Supabase's /authorize in a Custom Tab with the implicit flow and redirect_to=ondeassistir://callback. Supabase then redirects to ondeassistir://callback#access_token=...&refresh_token=.... The password-reset email also redirects to the same scheme. A custom scheme is not owned by any app, and no PKCE verifier binds the result to this app. If a malicious app that declares the same ondeassistir://callback filter receives the redirect, it gets a full, renewable session for the victim's account. That covers their favorites, lists, reviews and settings, and through a recovery link it can also change the password. The RFC 8252 baseline, and the app's own Discord own-code path, use PKCE for this reason.",
+    "claimed_root_cause": "AuthApi.authorizeUrl and SessionManager.requestPasswordReset ask Supabase GoTrue for the implicit flow (tokens in the redirect fragment) on a custom-scheme redirect, instead of the PKCE flow (flow_type=pkce with code_challenge, then /token?grant_type=pkce with a verifier held by the app) or a verified https App Link.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/ProviderSignIn.kt",
+        "line": 33,
+        "scope": "signInWithProvider.browser",
+        "description": "The provider button falls back to the browser for Discord, and for Google/Facebook when native sign-in is unavailable or onde-server is unreachable."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 295,
+        "scope": "SessionManager.beginOAuth",
+        "description": "Unless the own-code (PKCE) path applies, it returns AuthApi.authorizeUrl(provider)."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 159,
+        "scope": "AuthApi.authorizeUrl",
+        "description": "The /authorize?provider=...&redirect_to=ondeassistir://callback URL has no code_challenge and no flow_type=pkce, so it uses the implicit flow with tokens in the fragment."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "line": 163,
+        "scope": "openAuthPage",
+        "description": "Opened in a Custom Tab. The final redirect to the custom scheme is resolved by Android intent resolution."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/AndroidManifest.xml",
+        "line": 187,
+        "scope": "MainActivity intent-filter ondeassistir://callback",
+        "description": "An unclaimed custom-scheme filter, which any other app can also declare, receives the URI that carries access_token and refresh_token."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 158,
+        "description": "The comment says 'implicit flow: Supabase sends the browser back to CALLBACK with the session in the fragment'. The URL carries no PKCE parameters."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 149,
+        "description": "CALLBACK is the custom scheme ondeassistir://callback, not a claimed https App Link."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 217,
+        "description": "Password recovery emails redirect to the same custom scheme, so recovery sessions (type=recovery) travel the same way."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+        "line": 540,
+        "description": "fromCallbackFragment reads both access_token and refresh_token from the fragment, so the delivered credential is a long-lived, renewable session."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/Pkce.kt",
+        "line": 293,
+        "description": "The contrasting control: the Discord own-code path uses S256 PKCE precisely so that 'another app that registered the same ondeassistir:// link cannot use an intercepted code'. The Supabase path has no equivalent."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+        "line": 201,
+        "description": "The Remote Config defaults for native_social_login and native_own_auth_v2 are false, so release builds use the implicit Supabase path unless the console enables the native paths."
+      }
+    ],
+    "blockers": [
+      "No Android device or emulator is available. Whether a second installed app that declares the ondeassistir://callback filter receives the Custom Tab redirect (or is offered in a disambiguation chooser that the user can pick) cannot be observed from source.",
+      "GoTrue's deployed configuration, which sets the flow type and whether the redirect allowlist accepts ondeassistir://callback, is not visible in this repository.",
+      "Which Remote Config values (native_social_login, native_own_auth_v2) are live in production, and so how often the implicit path is used, is a deployment fact."
+    ],
+    "validation_plan": {
+      "local": "On a test device with a debug build (or APK 101) and a dummy Supabase account: install a minimal second test app whose activity declares VIEW/BROWSABLE ondeassistir://callback and logs the received URI. Start a Discord or Google browser sign-in from the sheet and complete it. Record whether Android delivers the redirect to the test app, or offers it in a chooser, and whether the logged fragment contains access_token and refresh_token. Repeat with a password-reset email link opened on the device.",
+      "deployment": "The owner confirms in the Supabase dashboard that Auth uses the implicit flow and that ondeassistir://callback is on the redirect allowlist, and checks the current Remote Config values for native_social_login and native_own_auth_v2 to establish how many sign-ins use this path."
+    }
+  }
+]

@@ -1,0 +1,463 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Ffixtures.js%23GET%20%2F%3B%20routes%2Fpredictions.js%23GET%20%2F%3B%20routes%2Fvideos.js%23GET%20%2Fmatch-videos%2F%3AmatchId%3B%20routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ftrophies.js%23GET%20%2F::absence%20of%20rate%20limiting%20and%20cache%20bounds::routes%20%28public%20data%20proxies%29::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "routes/videos.js",
+        "services/youtube.js",
+        "server.js",
+        "routes/fixtures.js",
+        "routes/predictions.js",
+        "routes/standings.js",
+        "routes/fixtures-rounds.js",
+        "routes/trophies.js",
+        "middleware/client-ip.js",
+        "routes/leagues.js",
+        "routes/players.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "routes/videos.js",
+            "services/youtube.js",
+            "server.js"
+          ],
+          "invariant": "An anonymous /match-videos request must not start an uncapped run of paid YouTube search.list calls. The prior refresh=true fan-out (C9) must be closed, and no other anonymous path may reach the same fan-out.",
+          "method": "local",
+          "result": "The refresh=true path now needs Basic Auth (routes/videos.js:92) and regions are limited to a canonical allowlist. Any cache miss still runs the full fan-out with no authentication: a new (matchId, region-set) key, an entry older than 24 hours, or several concurrent identical requests. When search returns nothing, the default BR request made 140 search.list calls (quota_used=14000). One request for all 7 regions made 380 calls. Three concurrent identical anonymous US,UK requests made 480 calls (160 each) and 3 cache upserts, so concurrent requests are not merged into one fetch. An anonymous refresh=true for an uncached region still made 20 calls. Every call carried the server YOUTUBE_API_KEY.",
+          "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-1.txt"
+        },
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "routes/fixtures.js",
+            "routes/predictions.js",
+            "routes/standings.js",
+            "routes/fixtures-rounds.js",
+            "routes/trophies.js",
+            "middleware/client-ip.js",
+            "server.js"
+          ],
+          "invariant": "Anonymous API-Football proxy routes must be bounded per client or served from a cache the caller cannot bypass. The /trophies cap (prior C5) must hold.",
+          "method": "local",
+          "result": "There is still no per-client limit. Ten anonymous /fixtures?id=1 requests made 50 upstream calls. Ten requests each to /predictions, /fixtures/odds and /fixtures/events made 10 calls per route. /standings?ttl=0 made 10 calls and 10 standings_cache upserts for 10 requests. Without ttl it made 0 calls, so the cache works only when the caller does not opt out. Ten /fixtures-rounds requests with invented numeric league ids made 10 persistent rounds_cache upserts. /trophies is now capped: one client got 30x200 then 429 for 20 ids per request, which is still 600 upstream calls a minute per client address, and 21 ids returns 400 with no calls.",
+          "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-2.txt"
+        },
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "routes/standings.js"
+          ],
+          "invariant": "The in-memory standings cache must have a bound on key cardinality or an eviction path for unvalidated league/season keys.",
+          "method": "local",
+          "result": "Each anonymous /standings request with a distinct 4 KB league value added a memoryCache entry that is never evicted. Retained heap after GC grew by 8.2 MiB after 2000 requests and by 16.5 MiB after 4000, about 4.3 KB per request and linear. memoryCache (routes/standings.js:16) has no size limit, and its TTL is checked only on read.",
+          "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-5.txt"
+        },
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "routes/fixtures-rounds.js"
+          ],
+          "invariant": "A current=true answer must not replace the shared rounds_cache row (prior confirmed C-record rounds-cache-key-ignores-current), and anonymous callers must not force a fresh fetch.",
+          "method": "source",
+          "result": "Closed. getCachedRounds reads and upserts rounds_cache only when current is false (routes/fixtures-rounds.js:41-66). current=true answers stay in memory only, with a 10-minute TTL. ttl=0 is no longer read (lines 79-92), league and season must be numeric (line 84), and the memory map is capped at 2000 keys (lines 71-76). What remains: any invented numeric league/season pair costs one API-Football call and writes one persistent rounds_cache row. This is included in the anonymous API-Football candidate.",
+          "artifact": null
+        },
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "routes/leagues.js",
+            "routes/players.js"
+          ],
+          "invariant": "Other public API-Football fallbacks are bounded.",
+          "method": "source",
+          "result": "GET /leagues?id= makes one API-Football call per request for any league that exists in the leagues table (routes/leagues.js:150-153). The players leaderboards fall back to a live call when no stored rows exist for a league/season (routes/players.js:359). Neither has a cache or limiter. Both are variants of the anonymous API-Football candidate.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+        "routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "routes/standings.js:memoryCache-unbounded-unvalidated-keys"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Ftennis.js%23GET%20%2Ftournament%2F%3Aid::server.js%23app.use%28%27%2Fapi%2Ftennis%27%2C%20tennisRouter%29::routes%2Ftennis.js::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Pre-authentication%20work%20imbalance",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "routes/tennis.js",
+        "server.js",
+        "middleware/auth.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "routes/tennis.js",
+            "server.js"
+          ],
+          "invariant": "An anonymous caller must not spend the operator's RapidAPI tennis quota once per request without auth, cache or limit.",
+          "method": "local",
+          "result": "Unchanged since run 1 (N14 not addressed). From one client, 50 identical anonymous requests returned 50x200 and made 50 RapidAPI fetches carrying the TENNIS_API_KEY. Ten distinct ids made 10 more. No 429 was returned.",
+          "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-3.txt"
+        },
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "middleware/auth.js",
+            "server.js"
+          ],
+          "invariant": "A shared limiter or auth gate covers /api/tennis.",
+          "method": "source",
+          "result": "server.js:176 mounts tennisRouter with no middleware. middleware/auth.js:223 rateLimit is still defined but mounted nowhere. ipRateLimit (middleware/client-ip.js) is used only by /trophies.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "routes%2Fown-auth.js%23clientKey::cf-connecting-ip%20and%20X-Forwarded-For%20header%20trust::routes%2Fown-auth.js::WEB-PROTOCOL-AND-AUTH.md%23Host%20and%20forwarded-header%20trust",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "middleware/client-ip.js",
+        "routes/own-auth.js",
+        "server.js",
+        "docs/coolify-deploy.md",
+        "reel-encoder/README.md"
+      ],
+      "checks": [
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "middleware/client-ip.js",
+            "routes/own-auth.js",
+            "server.js"
+          ],
+          "invariant": "The /auth limiter key must not be chosen by the caller. cf-connecting-ip must be ignored unless explicitly trusted, and caller-supplied X-Forwarded-For prefixes must be ignored.",
+          "method": "local",
+          "result": "Prior N12 is closed in source. clientKey = clientIp (routes/own-auth.js:43). clientIp reads cf-connecting-ip only when TRUST_CF_CONNECTING_IP=true (middleware/client-ip.js:14-16), and otherwise uses the last X-Forwarded-For entry, the one the single ingress proxy appends. Through the real router, 25 /auth/logout requests that rotated cf-connecting-ip and the spoofed leading XFF entries, but had the same appended last hop, got 20x400 then 5x429, so the limiter was not bypassed. A victim with a different last hop was not locked out when the attacker named the victim's address earlier in XFF (victim got 400, not 429).",
+          "artifact": "agents/s05-paid-proxies-limiter/artifacts/out/check-4.txt"
+        },
+        {
+          "agent_id": "s05-paid-proxies-limiter",
+          "reviewed_paths": [
+            "docs/coolify-deploy.md",
+            "reel-encoder/README.md"
+          ],
+          "invariant": "The documented topology has exactly one appending proxy in front of Express, which is what the last-hop choice assumes.",
+          "method": "source",
+          "result": "docs/coolify-deploy.md:45-50 documents Coolify's proxy as the only route ('Ports Exposes 3000', 'Leave Ports Mappings empty unless you want to bypass the proxy'). reel-encoder/README.md:115-128 shows public traffic reaching Coolify's proxy container directly. api.ondeassistir.tv is not behind Cloudflare, so the CF header is correctly left untrusted. The last-hop key is correct for this documented topology. Residual risk if the topology changes is recorded under hardening.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "confirmed",
+      "fingerprint": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+      "title": "Anonymous /match-videos/:id cache misses still run 140 to 380 YouTube search.list calls per request, with no limit and no request coalescing",
+      "description": "The run-1 fix (C9) moved refresh=true behind Basic Auth and canonicalised the region list. The fan-out itself still runs for any anonymous request whose (matchId, sorted region set) key has no cache row younger than 24 hours. With 7 allowed regions there are 127 region sets per match, and any fixture id in fixtures or match_details qualifies. fetchMatchVideos loops over 4 video types and up to 5 query variants, and makes one search.list call (100 quota units in the code's own accounting) for every approved channel in the chosen regions. There is no total budget, no auth, no per-client limit, and no single-flight for concurrent misses. The 200 ms and 500 ms sleeps make each fetch take more than a minute, so concurrent identical requests each repeat the full set. In a bounded local check, one anonymous all-region request on a match with no results made 380 search calls (38,000 units). The default BR request made 140. Three concurrent identical requests made 480. YouTube's default project quota is 10,000 units a day, so a single request can use it up. Once the quota is exhausted, searchVideos swallows quotaExceeded and returns an empty list, and that empty list is cached for 24 hours for every match fetched during the outage. The match-video feature degrades for all users until the quota resets and the cache rows expire. The owner's remediation log says 'about 20 searches' for this first fetch, which understates the source-visible worst case.",
+      "root_cause": "routes/videos.js:92-103 serves the cache only when a fresh row exists. Otherwise, for any anonymous caller, it goes to processMatchVideos (lines 151 and 160) and youtubeService.fetchMatchVideos (line 207). services/youtube.js:332-369 loops over 4 types x up to 5 queries, and searchVideos (lines 208-229) makes one axios search call per approved channel, with no total call budget. No auth middleware, rate limiter or in-flight dedupe sits on the route (server.js:162-163), and the cache key multiplies by 127 region subsets per match.",
+      "intended_behavior": "Anonymous callers should only read cached video results, or trigger at most a small, fixed search budget per match per period. Concurrent misses should share one in-flight fetch. Refreshes should come from a background job or an authenticated admin path. Quota errors should not be cached as empty results for 24 hours.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 163,
+          "scope": "app.use('/', videosRouter)",
+          "description": "The videos router is mounted at the root and at /videos (line 162) with no auth or rate-limit middleware."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/videos.js",
+          "line": 92,
+          "scope": "router.get('/match-videos/:matchId')",
+          "description": "The cache is consulted, but a miss for the (matchId, region set) key falls through for anonymous callers. refresh=true without Basic credentials also reads the cache first and then fetches on a miss."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/videos.js",
+          "line": 207,
+          "scope": "processMatchVideos",
+          "description": "Calls youtubeService.fetchMatchVideos with the caller-chosen region set (up to 19 distinct channels)."
+        },
+        {
+          "kind": "propagation",
+          "file": "services/youtube.js",
+          "line": 332,
+          "scope": "fetchMatchVideos",
+          "description": "Loops over 4 types and up to 5 query variants (line 341). With no results, it never stops early."
+        },
+        {
+          "kind": "sink",
+          "file": "services/youtube.js",
+          "line": 228,
+          "scope": "searchVideos",
+          "description": "One search.list call per channel with the server YOUTUBE_API_KEY (quotaUsed += 100 at line 229)."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/videos.js",
+          "line": 92,
+          "description": "Only refresh=true requires Basic Auth. A cache miss is served to anonymous callers by a live fetch."
+        },
+        {
+          "file": "services/youtube.js",
+          "line": 208,
+          "description": "The per-channel loop makes a separate search.list call for each approved channel."
+        },
+        {
+          "file": "services/youtube.js",
+          "line": 363,
+          "description": "The query loop stops early only after 3 queries when results exist. With no results all 5 queries run per type."
+        },
+        {
+          "file": "services/youtube.js",
+          "line": 246,
+          "description": "quotaExceeded breaks the channel loop and returns an empty list. cacheMatchVideos (routes/videos.js:217) then stores it for 24 hours (services/youtube.js:533)."
+        }
+      ],
+      "conditions": [
+        {
+          "kind": "authentication_level",
+          "description": "None. Any anonymous internet client."
+        },
+        {
+          "kind": "data_state",
+          "description": "The matchId must exist in fixtures (for the given league and season year) or in match_details. Fixture ids are public through the app's own /fixtures listings."
+        },
+        {
+          "kind": "third_party_dependency",
+          "description": "The project-level YouTube Data API daily quota decides how many such requests exhaust it. The default is 10,000 units, and one worst-case request uses 38,000."
+        }
+      ],
+      "execution": {
+        "attacker_perspective": "Unauthenticated client sending ordinary GET requests.",
+        "payloads": [
+          "GET /match-videos/1000001?league=39&season=2026",
+          "GET /match-videos/1000001?league=39&season=2026&region=BR,DE,ES,FR,IT,UK,US",
+          "3 concurrent x GET /match-videos/1000001?league=39&season=2026&region=US,UK"
+        ],
+        "instructions": [
+          "In the parent sandbox (no network, stubbed axios, fetch and Supabase), import server.js and shape Supabase so the match exists and match_youtube_videos has no cached row. The axios stub returns empty search items. YouTubeService.sleep is replaced with an immediate resolve.",
+          "Dispatch the payload requests through the real Express app with no Authorization header and count recorded axios calls to googleapis.com/youtube/v3/search."
+        ],
+        "observed_result": "BR default: 200, quota_used=14000, 140 search.list calls. All 7 regions: 380 search.list calls in one request. Three concurrent identical US,UK requests: 480 calls and 3 cache upserts. Anonymous refresh=true on an uncached FR set: 20 calls. All calls carried the server key (agents/s05-paid-proxies-limiter/artifacts/out/check-1.txt)."
+      },
+      "remediation": {
+        "strategy": "Make the anonymous path cache-only, or bound it. Apply a per-client ipRateLimit to /match-videos. Keep a per-process in-flight map keyed by (matchId, regions) so concurrent misses share one fetch. Give fetchMatchVideos a hard per-request search budget (for example, at most 8 search calls) and a per-match daily cooldown. Do not cache an empty result produced by a quota error. Move first fetches to the background worker for matches the app lists.",
+        "code_changes": [
+          {
+            "file_name": "routes/videos.js",
+            "fixed_code": "import { ipRateLimit } from '../middleware/client-ip.js';\nconst videosLimit = ipRateLimit({ limit: 10, windowMs: 60_000 });\nconst inFlight = new Map();\nrouter.get('/match-videos/:matchId', videosLimit, async (req, res) => { /* ...existing validation and cache read... */\n  // on a miss:\n  const key = `${matchId}|${Array.isArray(regions) ? regions.join(',') : regions}`;\n  if (!inFlight.has(key)) inFlight.set(key, youtubeService.fetchMatchVideos(searchData, regions, { maxSearchCalls: 8 }).finally(() => inFlight.delete(key)));\n  const videos = await inFlight.get(key);\n  /* ... */ });"
+          }
+        ]
+      },
+      "severity": {
+        "likelihood": {
+          "score": "high",
+          "reason": "Anonymous, needs only a public fixture id, and one request is enough. 127 region sets per match and concurrent requests supply fresh misses at will."
+        },
+        "impact": {
+          "score": "medium",
+          "reason": "It can exhaust the shared YouTube Data API quota for the day. The match-video feature then degrades for every user, and empty results stay cached for 24 hours. There is no data exposure or code execution."
+        },
+        "overall_severity": "medium"
+      },
+      "confidence": {
+        "score": "medium",
+        "reason": "The fan-out counts were observed through the real route and service code with stubbed upstreams. The real project quota is not visible, but the code's own accounting puts one request above the default daily quota."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit",
+      "title": "Anonymous API-Football proxy routes still make uncached calls with the server key on every request, with no per-client limit except /trophies",
+      "description": "Run-1 N13 is still open. These public routes call API-Football with API_FOOTBALL_KEY on every request, with no auth, cache or per-client limit: /fixtures?id= (5 calls per request), /fixtures/{rounds,events,lineups,players,statistics,predictions,odds}, /predictions?fixture=, /leagues?id= (for a league in the table), and the players leaderboards when no stored rows exist. GET /standings?ttl=0 still skips both caches, forcing a fresh call and a shared standings_cache upsert each time. Invented numeric league/season pairs on /fixtures-rounds each cost one call and write one persistent rounds_cache row. /trophies is now capped at 20 ids and 30 requests a minute per client address, but that still allows 600 upstream calls a minute per address, with no cache. Locally: 10 /fixtures?id= requests made 50 upstream calls, 10 /standings?ttl=0 requests made 10 calls and 10 upserts, and /trophies allowed 600 calls before the first 429. Whether this exhausts or overbills the API-Football plan, which the Render live-sync worker also uses, depends on plan limits and any edge control, and neither is in the repository.",
+      "claimed_root_cause": "The public routers call fetch or axios directly with process.env.API_FOOTBALL_KEY: routes/fixtures.js:20-33 fetchFromApi (used at 58-63 and in the sub-routes), routes/predictions.js:35, routes/standings.js:94 (forced by ttl === '0' at line 137), routes/fixtures-rounds.js:19, routes/leagues.js:153 and routes/players.js:359. server.js:148-160 mounts them without any limiter. The only limiter in use is ipRateLimit on /trophies (routes/trophies.js:33), and its per-client budget still multiplies by 20 ids per request.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 149,
+          "scope": "app.use('/fixtures', fixturesRouter)",
+          "description": "Mounted with no auth or limiter. /predictions (148), /fixtures-rounds (152), /leagues (153), /standings (154), /players (156) and /trophies (160) are mounted the same way."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/fixtures.js",
+          "line": 58,
+          "scope": "router.get('/') id branch",
+          "description": "Five parallel fetchFromApi calls per anonymous ?id= request, with no cache."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 137,
+          "scope": "publicRouter.get('/')",
+          "description": "ttl=0 sets forceFresh, which skips the memory and DB caches."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/fixtures.js",
+          "line": 28,
+          "scope": "fetchFromApi",
+          "description": "fetch to v3.football.api-sports.io with x-apisports-key = API_FOOTBALL_KEY."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/standings.js",
+          "line": 121,
+          "description": "Each forced fetch upserts the shared standings_cache row for the caller-chosen league/season."
+        },
+        {
+          "file": "routes/trophies.js",
+          "line": 33,
+          "description": "30 requests a minute per clientIp x MAX_IDS 20 (line 32) = 600 upstream calls a minute per address."
+        },
+        {
+          "file": "routes/predictions.js",
+          "line": 35,
+          "description": "axios.get to /predictions with the server key on every request, with no cache."
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 223,
+          "description": "The generic rateLimit middleware is still defined and still mounted nowhere."
+        }
+      ],
+      "blockers": [
+        "The API-Football plan's daily and per-minute quota, and whether going over it gives a hard 429 or billed overage, are not in the repository.",
+        "Whether any edge layer (Coolify Traefik middleware, WAF) rate-limits or caches these GET routes on api.ondeassistir.tv is not visible. Render's workers share the same key per the remediation log, but that is unobserved here."
+      ],
+      "validation_plan": {
+        "local": "Re-run agents/s05-paid-proxies-limiter/artifacts/out/check-2.txt style dispatch: N anonymous requests per route through the real server.js with stubbed fetch, counting api-sports.io calls (observed 5 per /fixtures?id=, 1 per other route, 600 per minute per address on /trophies).",
+        "deployment": "Owner reads the API-Football dashboard for the plan's daily and per-minute limits and overage policy, and checks the Coolify Traefik labels/middlewares on onde-server-api for any rateLimit or cache on /fixtures, /predictions, /standings, /leagues, /players and /trophies."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+      "title": "Public /standings keeps every caller-chosen league/season string in a process cache that is never evicted",
+      "description": "GET /standings accepts league and season with no validation and builds memoryCache[`${league}_${season}`] (routes/standings.js:16, 101, 120). The cache has no size limit, and expired entries are never removed: the TTL is only compared on read. Each anonymous request with a new league or season value that gets a 2xx from API-Football adds a permanent entry, holding the key string (up to the Node header limit, about 16 KB) and the upstream payload. Locally, 4000 requests with distinct 4 KB league values retained 16.5 MiB of heap after GC, growing linearly at about 4.3 KB per request. The production container has a 1536 MiB limit and also runs the Python sidecar, so sustained requests could push the process to OOM and restart it, dropping the image generator and every in-memory cache with it. Sibling caches are bounded (fixtures-rounds MEMORY_CACHE_MAX 2000, ipRateLimit maxKeys) and this one is not. How fast memory grows depends on how often API-Football answers 2xx for invalid or long league values and on its rate limit: a non-2xx throws before caching.",
+      "claimed_root_cause": "routes/standings.js:120 sets memoryCache[key] for any league/season the caller sends (no format check at lines 131-138). The object has no maximum size, eviction or periodic sweep. The 6-hour TTL (line 105) only controls reuse, not removal.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 154,
+          "scope": "app.use('/standings', standingsRouter)",
+          "description": "Public mount, with no auth or limiter."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 138,
+          "scope": "publicRouter.get('/')",
+          "description": "Raw req.query league and season are passed to getCachedStandings."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/standings.js",
+          "line": 101,
+          "scope": "getCachedStandings",
+          "description": "The key is built from the unvalidated strings."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/standings.js",
+          "line": 120,
+          "scope": "getCachedStandings",
+          "description": "memoryCache[key] = { payload, ts } with no bound or eviction."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/standings.js",
+          "line": 16,
+          "description": "const memoryCache = {} is a module-level object with no size cap."
+        },
+        {
+          "file": "routes/fixtures-rounds.js",
+          "line": 72,
+          "description": "The sibling rounds cache enforces MEMORY_CACHE_MAX, which shows the intended bound missing here."
+        }
+      ],
+      "blockers": [
+        "Whether API-Football returns HTTP 2xx (which gets cached) for arbitrary or very long league/season values, and at what per-minute rate the plan allows calls before returning 429 (which is not cached), is outside the repository. Together these decide the real growth rate toward the 1536 MiB container limit."
+      ],
+      "validation_plan": {
+        "local": "agents/s05-paid-proxies-limiter/artifacts/out/check-5.txt: 2000 and 4000 distinct 4 KB league values retained 8.2 and 16.5 MiB after GC with a stubbed 200 upstream. Repeat with a stubbed 429 to confirm nothing is retained on non-2xx.",
+        "deployment": "Owner checks, with their own key in a non-production context, the HTTP status API-Football returns for /standings?league=<non-numeric or 4 KB string>&season=2025, and the plan's per-minute limit. Owner also observes RSS of onde-server-api over time in Coolify metrics."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+      "title": "Anonymous /api/tennis/tournament/:id spends the operator's RapidAPI tennis quota once per request, with no auth, cache or rate limit",
+      "description": "Unchanged since run 1 (N14 not addressed). GET /api/tennis/tournament/:id is mounted with no middleware. Every request makes one fetch to the RapidAPI tennis host carrying TENNIS_API_KEY (or the VITE_TENNIS_API_KEY fallback), with no cache, id validation or per-client limit. Locally, 50 identical anonymous requests from one client made 50 upstream calls with no 429, and 10 distinct ids made 10 more. The real effect is either quota exhaustion, which breaks the admin tournament-import feature until reset, or billed overage, depending on the plan. The tennis key also shipped in the admin bundle before 23a2f83 (remediation log), which is separate from this route.",
+      "claimed_root_cause": "routes/tennis.js:16-36 builds https://<host>/api/tennis/tournament/${id} and fetches it with x-rapidapi-key on every request, with no auth, cache or limit. server.js:176 mounts the router bare, and middleware/auth.js:223 rateLimit is mounted nowhere.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 176,
+          "scope": "app.use('/api/tennis', tennisRouter)",
+          "description": "Mounted with no auth or limiter."
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/tennis.js",
+          "line": 19,
+          "scope": "router.get('/tournament/:id')",
+          "description": "The server-held key is read from the environment and no caller check runs."
+        },
+        {
+          "kind": "sink",
+          "file": "routes/tennis.js",
+          "line": 36,
+          "scope": "router.get('/tournament/:id')",
+          "description": "fetch to the RapidAPI tennis host with x-rapidapi-key on every request."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "routes/tennis.js",
+          "line": 33,
+          "description": "Upstream URL built per request. No cache lookup precedes it."
+        },
+        {
+          "file": "routes/tennis.js",
+          "line": 39,
+          "description": "x-rapidapi-key: tennisApiKey attached to every anonymous call."
+        }
+      ],
+      "blockers": [
+        "The RapidAPI tennis plan quota and over-quota behaviour (hard cap or billed overage) are not in the repository.",
+        "Whether TENNIS_API_KEY is set in the current Coolify deployment, and whether any edge limit fronts /api/tennis, is not visible."
+      ],
+      "validation_plan": {
+        "local": "agents/s05-paid-proxies-limiter/artifacts/out/check-3.txt: 50 anonymous requests gave 50 RapidAPI fetches through the real router with a dummy key.",
+        "deployment": "Owner checks in the RapidAPI dashboard the plan quota and overage policy for the tennis subscription, and in Coolify whether TENNIS_API_KEY is set on onde-server-api and whether a Traefik rate-limit middleware covers /api/tennis."
+      }
+    }
+  ],
+  "hardening": [
+    "middleware/client-ip.js last-hop keying is correct only with exactly one appending proxy. If api.ondeassistir.tv is later put behind Cloudflare without TRUST_CF_CONNECTING_IP=true, every client shares Cloudflare edge addresses as keys and the /auth and /trophies limits throttle unrelated users together. If Ports Mappings 3000:3000 is ever set (docs/coolify-deploy.md:49-50), a direct client controls the whole X-Forwarded-For and can rotate keys. Consider an explicit trusted-proxy hop count.",
+    "ipRateLimit (middleware/client-ip.js:37-40) calls hits.clear() when 20,000 live keys exist, which resets every client's counter at once. A client with many source addresses (an IPv6 range) could use this to periodically reset all /trophies budgets. Evicting the oldest entries instead, or keying IPv6 by /64, would be safer.",
+    "routes/own-auth.js:28-40 prunes its map only when it exceeds 10,000 entries and only removes expired entries, so within one window it grows with the number of distinct appended addresses. This is bounded by real source IPs under the documented topology.",
+    "The Render deployment runs an older commit with none of these fixes (deployment-observations.md). Production traffic from the Android app and admin still reaches it, so the fixes verified here do not cover that live surface."
+  ],
+  "uncovered": []
+}

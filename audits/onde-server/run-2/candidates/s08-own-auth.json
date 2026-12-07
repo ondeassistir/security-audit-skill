@@ -1,0 +1,170 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked",
+    "title": "/auth/logout answers 204 for a carried-over Supabase refresh token but leaves it usable at /auth/refresh",
+    "description": "POST /auth/logout hashes the submitted refresh token and revokes only onde_auth_sessions rows whose refresh_hash or previous_hash match. A Supabase Auth refresh token that has not yet been migrated matches nothing, but the route still answers 204. The token stays unrevoked in auth.refresh_tokens. Anyone holding it can later call POST /auth/refresh: onde_auth_session_from_supabase turns it into a new onde-server session with a 180-day sliding refresh token. If a client signs out through onde-server while still holding a Supabase token, the user believes the device is signed out, but a copy of that token (from a lost device or a backup) still yields a fresh session.",
+    "claimed_root_cause": "signOut (services/own-auth.js:563-566) calls only onde_auth_session_revoke and ignores its result. That function (sql/own-auth/01_own_auth.sql:238-251) covers only onde-server's own sessions. The parallel credential path that /auth/refresh accepts (onde_auth_session_from_supabase, sql/own-auth/02_discord_and_supabase_sessions.sql:205-238) has no revoke counterpart. So logout does not invalidate every credential that refresh honours.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/own-auth.js",
+        "line": 71,
+        "scope": "POST /auth/logout",
+        "description": "Anonymous route passes req.body.refresh_token to auth.signOut. An undefined result produces 204."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 565,
+        "scope": "ownAuth.signOut",
+        "description": "Calls onde_auth_session_revoke with sha256(token) only and discards the boolean."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 246,
+        "scope": "onde_auth_session_revoke",
+        "description": "Updates only public.onde_auth_sessions on refresh_hash or previous_hash. auth.refresh_tokens is untouched."
+      },
+      {
+        "kind": "sink",
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 205,
+        "scope": "onde_auth_session_from_supabase",
+        "description": "Any later /auth/refresh with the same unrevoked Supabase token mints a new onde-server session (inserted at line 236)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/own-auth.js",
+        "line": 467,
+        "description": "refresh falls back to onde_auth_session_from_supabase for any token of 255 characters or fewer that has no own session."
+      },
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 208,
+        "description": "The carry-over accepts any auth.refresh_tokens row with not revoked and a live session. Logout never sets revoked."
+      },
+      {
+        "file": "docs/own-auth.md",
+        "line": 40,
+        "description": "Docs say apps and the website hold Supabase refresh tokens that carry over through /auth/refresh, so onde-server is a refresh path for them."
+      }
+    ],
+    "blockers": [
+      "Whether the shipped Android app or the website (client code is not in this repository) calls onde-server POST /auth/logout while still holding an unmigrated Supabase Auth refresh token, instead of first refreshing through onde's /auth/refresh or calling Supabase's /auth/v1/logout. Without such a client path, no user-visible sign-out leaves the token live.",
+      "Whether GoTrue still runs on the database the server uses, so that its own logout could revoke the token. The docs plan to remove GoTrue."
+    ],
+    "validation_plan": {
+      "local": "Already observed: in-process dispatch of POST /auth/logout with a 12-character token returned 204 and issued only onde_auth_session_revoke (artifact check-2). Next step: against a disposable local Postgres with the 01/03/02 SQL and a dummy auth.refresh_tokens row, call onde_auth_session_revoke(sha256(token)), then onde_auth_session_from_supabase(token, ...), and confirm the second call returns a session.",
+      "deployment": "Owner check: review the Android app and website sign-out code to see whether either sends a Supabase-issued refresh token to POST https://<onde-server>/auth/logout. Also confirm in a test account that, after such a sign-out, the auth.refresh_tokens row is still revoked=false."
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+    "title": "Access tokens minted by onde-server always claim is_anonymous=false and amr=oauth, including for carried-over anonymous Supabase sessions",
+    "description": "signAccessToken writes is_anonymous:false, aal:'aal1' and amr method 'oauth' into every access token, whatever the account is. The Supabase carry-over (onde_auth_session_from_supabase) accepts the refresh token of any auth.users row and does not exclude is_anonymous users. So a GoTrue anonymous user, if anonymous sign-ins are enabled, can call POST /auth/refresh with its own Supabase refresh token. It receives a token signed with the project JWT secret whose is_anonymous claim is false, while /auth/user reports is_anonymous=true. Supabase's documented pattern for keeping anonymous users out of tables or Storage is an RLS check on auth.jwt()->>'is_anonymous'. That check would treat these tokens as permanent users.",
+    "claimed_root_cause": "Claim binding: services/own-auth.js:339 hard-codes is_anonymous:false instead of taking it from the user row. sql/own-auth/02_discord_and_supabase_sessions.sql:205-238 converts refresh tokens of anonymous users without refusing them or carrying the flag. The minted token therefore asserts an identity class the account does not have.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/own-auth.js",
+        "line": 70,
+        "scope": "POST /auth/refresh",
+        "description": "Anonymous route passes req.body.refresh_token to auth.refresh."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 468,
+        "scope": "ownAuth.refresh",
+        "description": "With no own session, calls onde_auth_session_from_supabase with the raw token."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 226,
+        "scope": "onde_auth_session_from_supabase",
+        "description": "Refuses only deleted or banned users. Anonymous users are converted, and the returned user JSON has is_anonymous=true."
+      },
+      {
+        "kind": "sink",
+        "file": "services/own-auth.js",
+        "line": 339,
+        "scope": "signAccessToken",
+        "description": "The token is signed with is_anonymous:false and amr oauth, accepted by PostgREST/RLS and by requireUser."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "services/own-auth.js",
+        "line": 336,
+        "description": "aal, amr and is_anonymous are constants, not derived from the user row or the session."
+      },
+      {
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 68,
+        "description": "onde_auth_user_json returns the real is_anonymous, which shows the server has the value but does not bind it into the token."
+      }
+    ],
+    "blockers": [
+      "Whether Supabase anonymous sign-ins are enabled for the project (GoTrue configuration, not in this repository).",
+      "Whether any RLS, Storage policy or server route distinguishes anonymous users by the is_anonymous JWT claim. No such policy is in the in-scope source."
+    ],
+    "validation_plan": {
+      "local": "Already observed with a fake rpc: a carry-over returning a user with is_anonymous:true produced an access token with is_anonymous=false and amr=oauth (artifact check-1). Fix and regression test: set is_anonymous from user.is_anonymous (or refuse anonymous users in the carry-over) and assert the claim matches.",
+      "deployment": "Owner check: in the Supabase dashboard, check Authentication settings for anonymous sign-ins, and list pg_policies and storage policies that reference 'is_anonymous'. If both are present, the claim mismatch is reachable."
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "own-auth/sql-01/rerun-reverts-sign-in-hardening",
+    "title": "SQL 01 tells operators to re-run it after the database move, which would reinstate the pre-hardening onde_auth_sign_in",
+    "description": "The C2 fix (linking only to confirmed owners, verified-email-only new users, refusing deleted accounts) lives in CREATE OR REPLACE definitions in 03 and 02. 01_own_auth.sql still carries the old onde_auth_sign_in, and its header says to run it again on the self-hosted database after the move. Doing so silently replaces the hardened function. A pre-registered unconfirmed account holding a victim's email would then capture the victim's later verified Google, Facebook or Discord sign-in again, and soft-deleted accounts could sign in through old identities. Discord sign-ins would also start failing with unsupported_provider.",
+    "claimed_root_cause": "The out-of-date security-relevant function definition is kept in 01_own_auth.sql (lines 84-170), together with an operator instruction to re-apply that file (lines 11-12). The only warning against this sits in 02's UNDO comment (02:282-283).",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 11,
+        "scope": "file header instructions",
+        "description": "Says to run the file again on the self-hosted database after the move."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 84,
+        "scope": "create or replace onde_auth_sign_in",
+        "description": "Replaces the live definition, with the grants kept."
+      },
+      {
+        "kind": "sink",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 119,
+        "scope": "onde_auth_sign_in email-link branch",
+        "description": "Links a verified provider email to any non-deleted account with that email, without checking email_confirmed_at. The identity branch (line 114) also lacks the deleted_at refusal."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 283,
+        "description": "The author's own note: running 01 'would drop 03's protections'."
+      },
+      {
+        "file": "sql/own-auth/03_sign_in_hardening.sql",
+        "line": 55,
+        "description": "The confirmed-owner predicate that a re-run of 01 would remove."
+      }
+    ],
+    "blockers": [
+      "Which onde_auth_sign_in definition is live on each database the server uses, especially the self-hosted database after the database switch planned for 8 Dec. This is deployment state, not visible in source."
+    ],
+    "validation_plan": {
+      "local": "Apply 01, 03, 02, then 01 again to a disposable local Postgres with a stub auth schema. Create a dummy account with an email and email_confirmed_at null, call onde_auth_sign_in('google','g1','<that email>',true,'{}'), and observe that it returns the unconfirmed account's id.",
+      "deployment": "Owner check: on every live database, run select pg_get_functiondef('public.onde_auth_sign_in(text,text,text,boolean,jsonb)'::regprocedure) and confirm it contains 'email_confirmed_at is not null', 'user_deleted' and 'discord'. Then remove the re-run instruction and the stale definition from 01."
+    }
+  }
+]

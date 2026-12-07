@@ -1,0 +1,6 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+status 204 undefined
+[{"kind":"supabase","table":"rpc:onde_auth_session_revoke","chain":[{"m":"rpc","args":[{"p_refresh_hash":"a3f73461c2d2323275fe23bb9d2860e21352686703ff03a1da16fad09a6b7247"}]}]}]

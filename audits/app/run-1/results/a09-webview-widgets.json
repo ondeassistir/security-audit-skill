@@ -1,0 +1,146 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FStreamVideo.kt%3B%20YouTubeVideo.kt::WebView%20settings%20and%20navigation::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Navigation-origin%20to%20bridge%20confusion",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/YouTubeVideo.kt",
+        "app/proguard-rules.pro",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/soccer/details/SoccerMatchScreen.kt",
+        "app/build.gradle.kts"
+      ],
+      "checks": [
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/soccer/details/SoccerMatchScreen.kt"
+          ],
+          "invariant": "The Cloudflare Stream WebView must not give remote or navigated-to content a native bridge, file access or a privileged origin.",
+          "method": "source",
+          "result": "The Cloudflare Stream WebView (StreamVideo.kt:27-34) is the only first-party WebView. It turns on JavaScript, DOM storage and autoplay without a user gesture. It sets a WebChromeClient and no WebViewClient. It never calls addJavascriptInterface, never enables file or universal access, never enables web-contents debugging and never loads a custom scheme. The page URL is the fixed host https://iframe.videodelivery.net/ followed by a match_videos.video_id from the database (SoccerMatchScreen.kt:515-518). Because the host ends with a fixed '/', the database value cannot change the host. With no bridge and no app-local content in this WebView, a hostile frame or navigation reaches no native capability. targetSdk 36 means file access defaults to off.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/YouTubeVideo.kt"
+          ],
+          "invariant": "The YouTube player library's JS bridge must expose only player callbacks, never privileged actions.",
+          "method": "source",
+          "result": "YouTubeVideo uses android-youtube-player's YouTubePlayerView with IFramePlayerOptions (controls=1, origin=https://<packageName>). The library's only bridge is YouTubePlayerBridge, which reports player state and readiness. The app reacts to those callbacks only with UI playback state and the matchEvents.videoStarted analytics event (YouTubeVideo.kt:168-189). The app adds no JavaScript interface of its own and loads no app content into this view.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/proguard-rules.pro",
+            "app/build.gradle.kts"
+          ],
+          "invariant": "R8 keep rules must not point to a live JavascriptInterface bridge on MainActivity.",
+          "method": "source",
+          "result": "proguard-rules.pro still keeps @JavascriptInterface methods, including on tv.ondeassistir.onde.MainActivity. A source search found no @JavascriptInterface or addJavascriptInterface anywhere under app/src/main or wear/src/main. The rule is leftover and has no reachable bridge behind it. androidx.webkit 1.12.1 is declared, and the only first-party WebView is StreamVideo.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23widget%20receivers%2C%20HeartWidgetConfigActivity%2C%20FileProvider::res%2Fxml%2Fprovider_paths.xml%3B%20PendingIntent%20flags%3B%20ChannelLauncher::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fwidget::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23File-open%20and%20intent%20authority%20confusion",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/res/xml/provider_paths.xml",
+        "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/SoccerWidgetReceiver.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/WidgetRefresh.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUi.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetPages.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/share/ScoreCardSheet.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt",
+        "app/src/main/java/tv/ondeassistir/onde/tv/ui/detail/MatchDetailScreen.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt"
+      ],
+      "checks": [
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt"
+          ],
+          "invariant": "An exported widget configuration activity must not let another app change or read the user's widget or account state without the user acting.",
+          "method": "source",
+          "result": "HeartWidgetConfigActivity is exported with an APPWIDGET_CONFIGURE filter and no permission (AndroidManifest.xml:260-268). It reads EXTRA_APPWIDGET_ID and finishes on an invalid id (HeartWidgetConfigActivity.kt:80-92). Widget state is written only from save(), which runs only when the user taps 'Adicionar widget' (lines 109-124 and 183-188). The result returned to the caller carries only the widget id. The heart-team names shown on screen go to the user, not back to the caller. Another app can open the screen, but nothing changes without the user's tap, so there is no boundary result.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/java/tv/ondeassistir/onde/widget/SoccerWidgetReceiver.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt"
+          ],
+          "invariant": "Exported widget receivers must perform only idempotent refreshes, and app-internal receivers must not be exported.",
+          "method": "source",
+          "result": "SoccerWidgetReceiver, FavoritesWidgetReceiver and HeartTeamWidgetReceiver are exported, as the platform requires for APPWIDGET_UPDATE. Their onUpdate and onDisabled only call WidgetRefresh.request, a refresh with no caller-supplied argument. WidgetAlarmReceiver, HeartLiveStopReceiver and MuteMatchReceiver are exported=false (AndroidManifest.xml:221-223 and 283-288). HeartLiveStopReceiver reads extras (HeartLive.kt:295), but only the app's own immutable PendingIntent can reach it.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/WidgetRefresh.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUi.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetPages.kt"
+          ],
+          "invariant": "PendingIntents handed to the system and launcher must be explicit and immutable.",
+          "method": "source",
+          "result": "Every PendingIntent is FLAG_IMMUTABLE and explicit: the HeartLive open and stop intents (HeartLive.kt:162-176) and the WidgetRefresh alarm (WidgetRefresh.kt:56-60). The widget taps use Glance actionStartActivity with an explicit PhoneActivity intent carrying EXTRA_PATH (WidgetPages.kt:9-12). Glance callbacks are app-defined classes with no attacker-supplied parameters. No mutable or implicit PendingIntent exists.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/res/xml/provider_paths.xml",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/share/ScoreCardSheet.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt"
+          ],
+          "invariant": "The FileProvider must not let other apps read app-private files beyond the one shared image.",
+          "method": "source",
+          "result": "The FileProvider is exported=false with grantUriPermissions (AndroidManifest.xml:308-316). Its path set is cache-path '.', which is the whole cacheDir. The only getUriForFile call shares the score-card PNG from cacheDir/share (ScoreCardSheet.kt:180-186) with a per-URI FLAG_GRANT_READ_URI_PERMISSION (AndroidPhoneActions.kt:91-101). Recipients get read access to that one URI only and cannot list or open other cache files. The wide path set is hardening, not a reachable disclosure.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a09-webview-widgets",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt",
+            "app/src/main/java/tv/ondeassistir/onde/tv/ui/detail/MatchDetailScreen.kt",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt"
+          ],
+          "invariant": "The TV and Wear channel launchers must start only the target the user picked, using user-initiated intents that grant nothing.",
+          "method": "source",
+          "result": "Both launchers run only on a user click (tv MatchDetailScreen.kt:127 and 181; wear MatchDetailScreen.kt:109). They use the package's launcher or leanback intent, a market:// or https Play Store link for that package, or ACTION_VIEW on the broadcast link. None grants URI permission, sets a component or adds extras. The link and package come from backend match data, which the Wear app fetches over https://api.ondeassistir.tv. An ACTION_VIEW link with any scheme is limited by the platform's exported-component rules. Accepting any scheme from operator-controlled data is a hardening note.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "app/src/main/res/xml/provider_paths.xml: narrow cache-path from '.' to 'share/' so the FileProvider can only ever name the score-card share directory.",
+    "app/proguard-rules.pro: remove the leftover keep rules for @JavascriptInterface and MainActivity 'AndroidBridge'; no bridge exists, and the rules would quietly keep one if it were reintroduced.",
+    "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt: set a WebViewClient that allows only iframe.videodelivery.net and the Cloudflare Stream hosts, and set allowFileAccess=false and allowContentAccess=false explicitly. Today navigations leave the WebView for the default browser handler.",
+    "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt: reject match_videos.video_id values with characters outside [A-Za-z0-9] before building the iframe.videodelivery.net URL.",
+    "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt and wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt: allow only http/https for the ACTION_VIEW fallback link and only a valid package-name pattern for appPackage, to match whatever scheme restriction openExternal adopts."
+  ],
+  "uncovered": []
+}

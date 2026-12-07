@@ -1,0 +1,501 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+
+🔍 Fetching videos for match 1000001
+   Regions: BR
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Some League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: BR
+✅ 7 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away goals"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away interview"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 7 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+A anonymous default region (BR): status 200 cached= false quota_used= 14000 search.list calls= 140
+
+🔍 Fetching videos for match 1000001
+   Regions: BR, DE, ES, FR, IT, UK, US
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Some League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: BR, DE, ES, FR, IT, UK, US
+✅ 19 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away goals"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away interview"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 19 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+B anonymous all 7 regions: status 200 search.list calls this request= 380
+API key values sent: [ 'dummy-yt-key' ]
+
+🔍 Fetching videos for match 1000001
+   Regions: UK, US
+   Strict mode: false
+
+🔍 Fetching videos for match 1000001
+   Regions: UK, US
+   Strict mode: false
+
+🔍 Fetching videos for match 1000001
+   Regions: UK, US
+   Strict mode: false
+📊 Query result: { found: true }
+📊 Query result: { found: true }
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Some League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: UK, US
+✅ 8 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 8 approved channels
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Some League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: UK, US
+✅ 8 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 8 approved channels
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Some League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: UK, US
+✅ 8 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 8 approved channels
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 8 approved channels
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away goals"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away goals"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away goals"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 8 approved channels
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 8 approved channels
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away interview"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away interview"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away interview"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 8 approved channels
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 8 approved channels
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away Some League"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      🔍 Query: "Home Away"
+      📺 Searching 8 approved channels
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+   ⚠️  analysis: No videos found
+   ⚠️  analysis: No videos found
+C 3 concurrent identical anonymous requests (US,UK): statuses 200,200,200 search.list calls= 480 cache upserts= 3
+
+🔍 Fetching videos for match 1000001
+   Regions: FR
+   Strict mode: false
+📊 Query result: { found: true }
+🏟️  Teams: { homeTeam: 'Home FC', awayTeam: 'Away FC', league: 'Some League' }
+
+🎬 Fetching videos for: Home FC vs Away FC
+🔒 WHITELIST MODE: FR
+✅ 1 approved channels
+
+   📹 Searching: highlights
+      🔍 Query: "Home Away highlights"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away highlights"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away highlights"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  highlights: No videos found
+
+   📹 Searching: goals
+      🔍 Query: "Home Away goals"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away goals"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away goals"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  goals: No videos found
+
+   📹 Searching: interview
+      🔍 Query: "Home Away interview"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away interview"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away interview"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  interview: No videos found
+
+   📹 Searching: analysis
+      🔍 Query: "Home Away analysis"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home vs Away analysis"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home x Away analysis"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away Some League"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+      🔍 Query: "Home Away"
+      📺 Searching 1 approved channels
+      ✅ Found 0 total results from whitelist
+   ⚠️  analysis: No videos found
+D refresh=true anonymous on uncached FR: status 200 search.list calls= 20 (cache miss still fetches)

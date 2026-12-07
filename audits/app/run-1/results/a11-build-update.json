@@ -1,0 +1,144 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fbuild.gradle.kts%3B%20wear%2Fbuild.gradle.kts%3B%20settings.gradle.kts%3B%20gradle%2F::dependency%20and%20wrapper%20pinning%3B%20release%20signing::build::SUPPLY-CHAIN-AND-RELEASE.md%23Mutable%20and%20unbound%20build%20inputs",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/build.gradle.kts",
+        "wear/build.gradle.kts",
+        "settings.gradle.kts",
+        "build.gradle.kts",
+        "gradle/libs.versions.toml",
+        "gradle/wrapper/gradle-wrapper.properties",
+        "gradle/wrapper/gradle-wrapper.jar",
+        "gradle.properties",
+        ".gitignore",
+        "app/.gitignore",
+        "app/release/output-metadata.json",
+        "app/release/app-release1.0-beta.aab",
+        "app/release/app-release1.1.aab",
+        "app/release/app-release1.1.1.aab",
+        "app/google-services.json",
+        "app/proguard-rules.pro",
+        "wear/proguard-rules.pro",
+        ".kotlin/errors/errors-1750096117219.log"
+      ],
+      "checks": [
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "app/build.gradle.kts",
+            "settings.gradle.kts"
+          ],
+          "invariant": "Release dependencies resolve to reviewed, immutable versions from intended repositories; no lower-trust writer can change what the release build consumes",
+          "method": "source",
+          "result": "Everything is pinned except com.facebook.android:facebook-login and facebook-android-sdk, which use latest.release (app/build.gradle.kts:152-153). No gradle.lockfile and no gradle/verification-metadata.xml are tracked. Resolution uses google() then mavenCentral() with FAIL_ON_PROJECT_REPOS (settings.gradle.kts:17-22). The com.facebook namespace on Maven Central belongs to Meta, so the only writer that can change the resolved version is the dependency's own publisher, and there is no lower-trust writer or namespace-confusion source. This is not a finding under the core discipline and is recorded as hardening. pluginManagement limits google() to com.android/com.google/androidx groups. Every plugin version is pinned (AGP 8.13.2, google-services 4.4.2, crashlytics 3.0.8, kotlin 2.1.0, foojay 0.10.0). No toolchain is requested, so foojay never downloads a JDK.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "gradle/wrapper/gradle-wrapper.properties",
+            "gradle/wrapper/gradle-wrapper.jar"
+          ],
+          "invariant": "The wrapper distribution and jar are bound to known content",
+          "method": "source",
+          "result": "distributionUrl is https://services.gradle.org/distributions/gradle-8.13-bin.zip and has no distributionSha256Sum. The tracked wrapper jar has sha256 e996d452d2645e70c01c11143ca2d3742734a28da2bf61f25c82bdc288c9e637. That could not be compared offline against Gradle's published wrapper checksums. Integrity rests on HTTPS to the Gradle-owned host. Source shows no lower-trust writer, so this is hardening.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "app/build.gradle.kts",
+            "wear/build.gradle.kts",
+            ".gitignore",
+            "gradle.properties"
+          ],
+          "invariant": "Release signing material stays outside the repository and release signing cannot be pointed at attacker-controlled inputs",
+          "method": "source",
+          "result": "The app release signingConfig reads the ignored, untracked keystore.properties (.gitignore lists it; git ls-files shows no keystore, .jks or local.properties). The wear release type has no signingConfig, so it builds unsigned for the operator to sign separately. That is a release-process gap, not a security boundary failure. -P overrides (ondeServerUrl, filmesApiUrl, ondeFilmes, ondeNativeLogin, ondeOwnAuthV2, ondeCrashlyticsUpload) are set only by whoever runs the local build, the same principal who holds the signing key.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "app/release/app-release1.0-beta.aab",
+            "app/release/app-release1.1.aab",
+            "app/release/app-release1.1.1.aab",
+            "app/release/output-metadata.json",
+            "app/google-services.json",
+            ".kotlin/errors/errors-1750096117219.log",
+            "app/proguard-rules.pro",
+            "wear/proguard-rules.pro"
+          ],
+          "invariant": "Committed build outputs and build context expose no real credential, private key or privileged configuration",
+          "method": "source",
+          "result": "Inspected the AABs in memory with unzip -l and unzip -p. They hold the expected BUNDLE-METADATA (dependencies.pb, the R8 proguard.map, baseline profiles), a v1 signature (META-INF/ONDE-APP.RSA/.SF, public certificate only) and version-control-info (revision 5984e5ed). The only embedded secret-shaped strings are the Supabase anon JWT (role anon, public by design, the same value as VersionChecker.kt:32) and the Firebase client API key in google-services.json. No service_role key, private key or cloud/API token is present. The committed R8 mapping only de-obfuscates old builds. The .kotlin error log holds only a daemon startup message.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FVersionChecker.kt%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FSplashScreenActivity.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FNativeUiSwitch.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2F%28root%29::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Install%2C%20update%2C%20and%20repair%20path%20trust",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+        "app/src/main/java/tv/ondeassistir/onde/SplashScreenActivity.kt",
+        "app/src/main/java/tv/ondeassistir/onde/ForcedUpdateActivity.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+        "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvApp.kt",
+        "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvForcedUpdateScreen.kt",
+        "app/src/main/AndroidManifest.xml"
+      ],
+      "checks": [
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+            "app/src/main/java/tv/ondeassistir/onde/SplashScreenActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvApp.kt"
+          ],
+          "invariant": "Input to the minimum-version gate cannot make the app run unintended code or launch an attacker-chosen target",
+          "method": "source",
+          "result": "fetchMinimumRequiredVersion reads app_config.android_min_version_code over https://login.ondeassistir.tv and parses it with toLongOrNull. Any error or missing value returns 0 (VersionChecker.kt:115-121), so the gate fails open. The only effects are choosing ForcedUpdateActivity or PhoneActivity (SplashScreenActivity.kt:61-66) and ForceUpdate or Matches on TV (TvApp.kt:57). No downloaded package, script or path is consumed, so there is no installer or repair trust boundary. Failing open lets an outdated client keep running. That is availability of an advisory gate, not a principal crossing, and is recorded as hardening.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/ForcedUpdateActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvForcedUpdateScreen.kt",
+            "app/src/main/AndroidManifest.xml"
+          ],
+          "invariant": "The update action targets only the app's own Play listing and cannot be redirected by external input",
+          "method": "source",
+          "result": "Both update screens build market://details?id=<own packageName>, with an https://play.google.com fallback, from context.packageName only (ForcedUpdateActivity.kt:23-25, TvForcedUpdateScreen.kt:95-99). The app installs no APK itself, and Play app-update is a dependency with no call sites. ForcedUpdateActivity is not exported (no intent filter, no exported attribute; manifest lines 149-151).",
+          "artifact": null
+        },
+        {
+          "agent_id": "a11-build-update",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt"
+          ],
+          "invariant": "Remote feature switches that select an auth flow are writable only by the operator and fail to the safe default",
+          "method": "source",
+          "result": "The switches come from the build (BuildConfig on/off/remote) or from Firebase Remote Config (operator-controlled), with defaults set to false. A failed or timed-out fetch keeps the last stored answer (NativeUiSwitch.kt:96-110). Answers are cached in OndeAppPrefs and fixed per process. Source shows no write path from another app, a push or a deep link. The keys could be changed through backup restore, but that is same-user state already covered by the peer storage/backup unit. The switches choose between operator-approved sign-in flows; weaknesses in those flows belong to the peer callback and session units.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "app/build.gradle.kts:152-153 resolves com.facebook.android:facebook-login and facebook-android-sdk as latest.release, so a release build silently takes whatever Meta last published. Pin exact versions and add Gradle dependency locking or gradle/verification-metadata.xml so release inputs are reviewed and checksum-bound.",
+    "gradle/wrapper/gradle-wrapper.properties has no distributionSha256Sum. Add the published SHA-256 for gradle-8.13-bin.zip and check the tracked gradle-wrapper.jar (sha256 e996d452...c9e637) against Gradle's published wrapper checksums, for example in CI.",
+    "wear/build.gradle.kts release buildType has no signingConfig. Give it the same signing setup as :app (or document the external signing step) so the watch APK that ships under the same applicationId is signed consistently.",
+    "app/release/*.aab are committed build outputs that include the R8 proguard.map. Move release artifacts out of git (to Play or private storage) so old mappings and binaries are not distributed with the source.",
+    "VersionChecker.fetchMinimumRequiredVersion returns 0 on any error, so the forced-update gate fails open, and deep links into MainActivity skip it. If the gate is ever used to retire vulnerable versions, enforce the minimum version on the server instead."
+  ],
+  "uncovered": []
+}

@@ -1,0 +1,5 @@
+signOut result (route sends 204 when undefined): undefined
+rpc calls after signOut: [{"fn":"onde_auth_session_revoke","keys":["p_refresh_hash"]}]
+rpc calls on refresh: ["onde_auth_session_refresh","onde_auth_session_from_supabase"]
+account is_anonymous: true | token is_anonymous claim: false | amr: [{"method":"oauth","timestamp":1796622907}] | aud/role: authenticated authenticated
+router type: function

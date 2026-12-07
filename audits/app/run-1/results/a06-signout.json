@@ -1,0 +1,200 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23signOut::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FAppGraph.kt%23signOut%20cleanup::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Account%20switch%2C%20logout%2C%20and%20device%20restore%20leakage",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUpdater.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt",
+        "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt"
+      ],
+      "checks": [
+        {
+          "agent_id": "a06-signout",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+          ],
+          "invariant": "Sign-out revokes the device's refresh token on the server in every local session state, not only when the access token is still unexpired",
+          "method": "source",
+          "result": "SessionManager.signOut clears the local store (SessionStore.clear removes supabase_session and supabase_access_token) and then, for Supabase Auth sessions, calls AuthApi.signOut (POST /logout?scope=local) only when stored.expiresAt is after now (UserSession.kt:347). When the access token has expired but a refresh token is held, which is the normal state of an app resumed after more than about an hour, no revocation is sent and the refresh token is not refreshed first. The refresh token stays valid on the server after the user signs out. The onde-server (ownAuth) path always posts the refresh token to /logout. Whether GoTrue refresh tokens outlive the logout depends on deployment settings, so this is needs_validation."
+        },
+        {
+          "agent_id": "a06-signout",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt"
+          ],
+          "invariant": "Sign-out unbinds the device's FCM token from the signed-out user so that user's personal pushes stop reaching the device",
+          "method": "source",
+          "result": "AppGraph.signOut (lines 351-359) only calls session.signOut and refreshes the user's in-memory rows with null. Nothing in the app calls FirebaseMessaging.deleteToken or onde-server's DELETE /unregister-token/:token (no reference anywhere in app/src/main). PushTokens.register sends nothing when signed out (DeviceRoutes body gets userId null). AppHeartbeat sends only fcm_token when signed out, and its server-side effect on the user binding is not visible. As a result, the user_fcm_tokens row that binds this device's token to the previous user remains after a plain sign-out. A rebind happens only if another account later signs in with notifications allowed (the server upserts on fcm_token). Server-side targeting is a deployment fact, so this is needs_validation."
+        },
+        {
+          "agent_id": "a06-signout",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUpdater.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt",
+            "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt"
+          ],
+          "invariant": "Widgets and the heart-team live notification stop showing the previous account's data after sign-out",
+          "method": "source",
+          "result": "WidgetData.favorites and WidgetData.heart return SIGNED_OUT when session.valid() is null. HeartLive.wanted requires a non-null session, and WidgetUpdater.refreshAll and refreshHeart clear HeartLive when it is not wanted. HeartWidgetConfigActivity shows the preferred team only while signed in. The refresh runs on PhoneActivity onStop (WidgetRefresh.request), so the previous account's widget content is replaced at the next refresh. No finding: these show followed-team schedules only, which is low sensitivity."
+        },
+        {
+          "agent_id": "a06-signout",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+          ],
+          "invariant": "In-memory user rows and the avatar are dropped at sign-out and re-keyed on account change",
+          "method": "source",
+          "result": "AppGraph.signOut refreshes pins, subscriptions, followed teams and players, preferred team, sports favorites, heart teams, filmes library and lists with null. The avatar collector clears the avatar when userId becomes null (AppGraph.kt:268-279). Per-user effects in init are keyed by distinctUntilChanged userId. changePassword refuses a session for another userId (UserSession.kt:256). No cross-account leak found here."
+        }
+      ],
+      "candidate_fingerprints": [
+        "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+        "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+      "title": "Sign-out does not revoke the Supabase refresh token when the access token has already expired",
+      "description": "\"Sair\" clears the session locally. It tells Supabase Auth to retire the device's session only when the stored access token is still unexpired. After about an hour in the background, the app usually holds an expired access token and a live refresh token. In that state, sign-out sends no revocation, and the refresh token stays usable on the server. Any copy taken before sign-out still works afterwards, for example through the plaintext OndeAppPrefs, allowBackup or device transfer (peer unit), or a cleartext or logged leak. The copy can mint new access tokens to the user's rows. The user believes the device session has ended.",
+      "claimed_root_cause": "SessionManager.signOut guards the AuthApi.signOut call with `stored.expiresAt.isAfter(now())`. When that is false, it neither refreshes first to get a usable access token nor revokes the refresh token another way, and it returns silently.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "line": 351,
+          "scope": "AppGraph.signOut",
+          "description": "The user taps Sair (ProfileViewModel.signOut to graph.signOut)."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 332,
+          "scope": "SessionManager.signOut",
+          "description": "The local store is cleared before any server call."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 347,
+          "scope": "SessionManager.signOut",
+          "description": "An expired access token makes this return early: there is no revocation and no refresh-then-revoke."
+        },
+        {
+          "kind": "sink",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "line": 101,
+          "scope": "AuthApi.signOut",
+          "description": "POST /logout?scope=local, the only path that retires a Supabase refresh token, is never reached."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 347,
+          "description": "`val token = stored?.accessToken?.takeIf { stored.expiresAt.isAfter(now()) } ?: return`"
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 405,
+          "description": "toUser keeps an expired session signed in while a refresh token exists, so expired-access plus live-refresh is a normal signed-in state."
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 337,
+          "description": "By contrast, the onde-server path always sends the refresh token to /logout regardless of access-token expiry."
+        }
+      ],
+      "blockers": [
+        "Whether the deployed GoTrue at login.ondeassistir.tv keeps an unrevoked refresh token valid after the client discards it (refresh token lifetime, inactivity timeout and session time-box settings) is not visible from the repository.",
+        "No device or emulator is available to observe the sign-out request sequence."
+      ],
+      "validation_plan": {
+        "local": "In a JVM unit test of SessionManager with a fake AuthApi, store a StoredSession whose expiresAt is in the past and whose refreshToken is non-null, call signOut(), and assert whether AuthApi.signOut or refresh was invoked. Per source, neither is.",
+        "deployment": "Owner-observed check with a dummy account: sign in on a test device, wait for the access token to expire (or set the device clock forward), tap Sair, then exchange the previously captured refresh token at /auth/v1/token?grant_type=refresh_token and see whether it still succeeds. Also review the GoTrue session time-box and inactivity settings."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+      "title": "Sign-out leaves the device's FCM token bound to the signed-out user",
+      "description": "Sign-out does not delete the Firebase token and does not call onde-server's /unregister-token, and no other app path removes the user_fcm_tokens row. That row binds this device's push token to the previous user, so personal pushes targeted by user_id can keep arriving on a device that is now signed out: followed-team match bells, sport notifications and per-user campaigns. They would reach whoever uses the device next. The binding moves only if another account signs in with notifications allowed (the server upserts on fcm_token).",
+      "claimed_root_cause": "AppGraph.signOut and SessionManager.signOut clear local session state only. No lifecycle step revokes the push-token binding created by PushTokens.register.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "line": 351,
+          "scope": "AppGraph.signOut",
+          "description": "Sign-out clears the session and in-memory rows; there is no push-token step."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+          "line": 30,
+          "scope": "PushTokens.register",
+          "description": "While signed in, the token was bound to user_id through POST /register-fcm-token. Signed out, register sends nothing (body is null for a null userId)."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+          "line": 29,
+          "scope": "DeviceRoutes.post",
+          "description": "A null userId gives a null body, so no rebind or unbind request is sent."
+        },
+        {
+          "kind": "sink",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+          "line": 56,
+          "scope": "AppHeartbeat.onForeground",
+          "description": "Signed out, only fcm_token is reported. The app never asks the server to drop the previous user binding."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "line": 352,
+          "description": "`session.signOut()` followed only by row refreshes with null: there is no FirebaseMessaging.deleteToken and no unregister call (no reference exists anywhere in app/src/main)."
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+          "line": 36,
+          "description": "The registration body carries user_id with fcm_token, creating the per-user binding."
+        }
+      ],
+      "blockers": [
+        "Whether onde-server targets match bells, sport notifications and campaigns by user_fcm_tokens.user_id, and whether /app/heartbeat with only fcm_token clears the user binding, are server-side facts not observable from this repository.",
+        "No device is available to observe pushes after sign-out."
+      ],
+      "validation_plan": {
+        "local": "Source-check the onde-server send paths (routes/fcm.js, notifications*.js) and the heartbeat RPC for user_id-based token selection and any unbind on an anonymous heartbeat.",
+        "deployment": "Owner-observed check with a dummy account that follows a team on a test device: sign out, leave notifications allowed, and see whether that team's match bell or a user-targeted test campaign still arrives. Also inspect the user_fcm_tokens row for the device token after sign-out."
+      }
+    }
+  ],
+  "hardening": [
+    "SessionStore.webSignOutPending is set at sign-out but never read anywhere: the WebView shell it served is gone (MainActivity is now only a link router). Remove it. Also consider calling WebStorage/CookieManager removeAll at sign-out, so that WebView storage left by older shell versions (possibly holding a website session) does not outlive sign-out or travel in backups.",
+    "SessionManager.signOut clears the local store before contacting the server. That is good for local state, but a failed or skipped server logout is silent. Consider retrying revocation later, or refreshing first so a usable access token exists for /logout.",
+    "Per-device preferences in OndeAppPrefs (sport alert settings, app mode, Filmes country, time zone, muted matches, last auth method) survive sign-out and carry over to the next account. This is low sensitivity and not a boundary finding."
+  ],
+  "uncovered": []
+}

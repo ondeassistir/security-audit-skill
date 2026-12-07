@@ -171,12 +171,90 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a11-build-update",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      ".gitignore",
+      ".kotlin/errors/errors-1750096117219.log",
+      "app/build.gradle.kts",
+      "app/google-services.json",
+      "app/proguard-rules.pro",
+      "app/release/app-release1.0-beta.aab",
+      "app/release/app-release1.1.1.aab",
+      "app/release/app-release1.1.aab",
+      "app/release/output-metadata.json",
+      "gradle.properties",
+      "gradle/wrapper/gradle-wrapper.jar",
+      "gradle/wrapper/gradle-wrapper.properties",
+      "settings.gradle.kts",
+      "wear/build.gradle.kts",
+      "wear/proguard-rules.pro"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "app/build.gradle.kts",
+          "settings.gradle.kts"
+        ],
+        "invariant": "Release dependencies resolve to reviewed, immutable versions from intended repositories; no lower-trust writer can change what the release build consumes",
+        "method": "source",
+        "result": "Everything is pinned except com.facebook.android:facebook-login and facebook-android-sdk, which use latest.release (app/build.gradle.kts:152-153). No gradle.lockfile and no gradle/verification-metadata.xml are tracked. Resolution uses google() then mavenCentral() with FAIL_ON_PROJECT_REPOS (settings.gradle.kts:17-22). The com.facebook namespace on Maven Central belongs to Meta, so the only writer that can change the resolved version is the dependency's own publisher, and there is no lower-trust writer or namespace-confusion source. This is not a finding under the core discipline and is recorded as hardening. pluginManagement limits google() to com.android/com.google/androidx groups. Every plugin version is pinned (AGP 8.13.2, google-services 4.4.2, crashlytics 3.0.8, kotlin 2.1.0, foojay 0.10.0). No toolchain is requested, so foojay never downloads a JDK.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "gradle/wrapper/gradle-wrapper.properties",
+          "gradle/wrapper/gradle-wrapper.jar"
+        ],
+        "invariant": "The wrapper distribution and jar are bound to known content",
+        "method": "source",
+        "result": "distributionUrl is https://services.gradle.org/distributions/gradle-8.13-bin.zip and has no distributionSha256Sum. The tracked wrapper jar has sha256 e996d452d2645e70c01c11143ca2d3742734a28da2bf61f25c82bdc288c9e637. That could not be compared offline against Gradle's published wrapper checksums. Integrity rests on HTTPS to the Gradle-owned host. Source shows no lower-trust writer, so this is hardening.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "app/build.gradle.kts",
+          "wear/build.gradle.kts",
+          ".gitignore",
+          "gradle.properties"
+        ],
+        "invariant": "Release signing material stays outside the repository and release signing cannot be pointed at attacker-controlled inputs",
+        "method": "source",
+        "result": "The app release signingConfig reads the ignored, untracked keystore.properties (.gitignore lists it; git ls-files shows no keystore, .jks or local.properties). The wear release type has no signingConfig, so it builds unsigned for the operator to sign separately. That is a release-process gap, not a security boundary failure. -P overrides (ondeServerUrl, filmesApiUrl, ondeFilmes, ondeNativeLogin, ondeOwnAuthV2, ondeCrashlyticsUpload) are set only by whoever runs the local build, the same principal who holds the signing key.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "app/release/app-release1.0-beta.aab",
+          "app/release/app-release1.1.aab",
+          "app/release/app-release1.1.1.aab",
+          "app/release/output-metadata.json",
+          "app/google-services.json",
+          ".kotlin/errors/errors-1750096117219.log",
+          "app/proguard-rules.pro",
+          "wear/proguard-rules.pro"
+        ],
+        "invariant": "Committed build outputs and build context expose no real credential, private key or privileged configuration",
+        "method": "source",
+        "result": "Inspected the AABs in memory with unzip -l and unzip -p. They hold the expected BUNDLE-METADATA (dependencies.pb, the R8 proguard.map, baseline profiles), a v1 signature (META-INF/ONDE-APP.RSA/.SF, public certificate only) and version-control-info (revision 5984e5ed). The only embedded secret-shaped strings are the Supabase anon JWT (role anon, public by design, the same value as VersionChecker.kt:32) and the Firebase client API key in google-services.json. No service_role key, private key or cloud/API token is present. The committed R8 mapping only de-obfuscates old builds. The .kotlin error log holds only a daemon startup message.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "app/build.gradle.kts:152-153 resolves com.facebook.android:facebook-login and facebook-android-sdk as latest.release, so a release build silently takes whatever Meta last published. Pin exact versions and add Gradle dependency locking or gradle/verification-metadata.xml so release inputs are reviewed and checksum-bound.",
+        "gradle/wrapper/gradle-wrapper.properties has no distributionSha256Sum. Add the published SHA-256 for gradle-8.13-bin.zip and check the tracked gradle-wrapper.jar (sha256 e996d452...c9e637) against Gradle's published wrapper checksums, for example in CI.",
+        "wear/build.gradle.kts release buildType has no signingConfig. Give it the same signing setup as :app (or document the external signing step) so the watch APK that ships under the same applicationId is signed consistently.",
+        "app/release/*.aab are committed build outputs that include the R8 proguard.map. Move release artifacts out of git (to Play or private storage) so old mappings and binaries are not distributed with the source.",
+        "VersionChecker.fetchMinimumRequiredVersion returns 0 on any error, so the forced-update gate fails open, and deep links into MainActivity skip it. If the gate is ever used to retire vulnerable versions, enforce the minimum version on the server instead."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20%28exported%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FPhoneActivity.kt%23route::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Exported%20service%2C%20activity%2C%20receiver%2C%20or%20provider%20overreach",
@@ -236,12 +314,90 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "a02-router-extras",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a02-router-extras",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt"
+        ],
+        "invariant": "Internal-only PhoneActivity control extras (RECOVERY, SIGNED_IN, OWN_CODE, SIGN_IN_ERROR, PATH, campaign TYPE/LINK) can only be set by the app itself, not by callers of the exported BROWSABLE MainActivity.",
+        "method": "source",
+        "result": "Violated. MainActivity (manifest line 165, exported, BROWSABLE filters for https://www.ondeassistir.tv, ondeassistir://callback and ondeassistir://open, no permission) calls PhoneActivity.route, which copies every caller extra into the explicit intent for non-exported PhoneActivity (PhoneActivity.kt:332). Only a NativeAuthCallback outcome overwrites a subset of keys; for an ondeassistir://open or https link nothing is stripped. PhoneActivity then treats those extras as app-originated (signInReturned 215-252, notificationOpened 189-209, pathFrom 320-321). Another app can send them with an explicit or implicit intent. A web page can send string and boolean extras through a Chrome intent:// URI after a user gesture.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a02-router-extras",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+        ],
+        "invariant": "The 'set a new password without the current one' sheet only opens after a real password-reset link or code. Otherwise a password change goes through Perfil's current-password check.",
+        "method": "source",
+        "result": "Violated client-side. An injected EXTRA_RECOVERY=true calls passwordRecoveryReturned (PhoneActivity.kt:216-218), which sets recovering=true whenever any session exists (UserSession.kt:221-223). PhoneApp.kt:244-245 then shows NewPasswordSheet with changing=false. Its save() skips the current-password check and calls updatePassword (PasswordReset.kt:298-312), which does PUT /auth/v1/user {password} with only the stored access token (UserSession.kt:240-245, AuthApi.kt:84-88). The normal path, changePassword (UserSession.kt:253-258), re-authenticates with the current password first. Whether GoTrue itself requires reauthentication is a deployment fact.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a02-router-extras",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt"
+        ],
+        "invariant": "An injected OWN_CODE or SIGNED_IN extra cannot sign the device into another account.",
+        "method": "source",
+        "result": "Holds in the app. redeemOwnCode requires a pending PKCE verifier from takeOwnVerifier (SessionStore.kt:67-73, single use, time-boxed) and sends it with the code (UserSession.kt:303-312). An attacker's code was issued against the attacker's own challenge, so it only redeems if the server does not bind code to challenge (server fact, out of scope). This adds nothing beyond the ondeassistir://callback?own_code= URL path owned by the peer callback unit. An injected extra does consume the user's pending verifier, cancelling an in-flight Discord sign-in (nuisance only). EXTRA_SIGNED_IN=true only re-reads the existing stored session and emits sign-in analytics (UserSession.kt:318-324); it does not change the account.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a02-router-extras",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+        ],
+        "invariant": "Campaign links opened from a notification tap are limited to the http/https destinations CampaignPush.parse allows, and EXTRA_PATH only reaches native routes.",
+        "method": "source",
+        "result": "The scheme limit is bypassed but the impact is low. CampaignPush.kt:50 limits External to http(s). An injected CAMPAIGN_TYPE plus CAMPAIGN_LINK reaches openExternal (PhoneActivity.kt:198-199), which sends ACTION_VIEW for any scheme (AndroidPhoneActions.kt:48-69). The implicit intent carries no grant flags, and the caller could send the same VIEW itself, so no new authority is gained. A file:// link would raise FileUriExposedException, which is not caught (self-crash). Campaign analytics can also be spoofed. An injected EXTRA_PATH is handled by the same LinkRouter/openPath as a deep link; a non-native path only opens a Custom Tab, which the caller could open itself.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "PhoneActivity.route (PhoneActivity.kt:332): copy only an allowlist of extras the app itself sets (sport and campaign analytics from its own PendingIntents), and strip RECOVERY, SIGNED_IN, SIGN_IN_ERROR, OWN_CODE, OWN_PROVIDER, PATH and CAMPAIGN_LINK from caller intents. Better, carry them in an app-private nonce or PendingIntent-only path. Separately, bind passwordRecoveryReturned to the session NativeAuthCallback just stored from a type=recovery fragment.",
+        "An injected CAMPAIGN_TYPE plus CAMPAIGN_LINK makes openExternal (AndroidPhoneActions.kt:48-69) fire ACTION_VIEW for any scheme, bypassing CampaignPush.parse's http/https limit (CampaignPush.kt:50). There is no grant and the caller could do the same itself. A file:// link causes an uncaught FileUriExposedException (self-crash). Re-check the scheme in openExternal.",
+        "An injected OWN_CODE consumes the single-use PKCE verifier (SessionStore.takeOwnVerifier), cancelling a user's in-flight Discord sign-in. This is a nuisance only, because PKCE binds the code server-side.",
+        "EXTRA_SIGNED_IN=false plus EXTRA_SIGN_IN_ERROR lets a caller show a 'sign-in failed' snackbar containing attacker text when loginMode == 'on' (PhoneActivity.kt:247, 255-256). Campaign and sport analytics extras can be spoofed by any caller."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20ondeassistir%3A%2F%2Fcallback::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FNativeAuthCallback.kt%23take::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::WEB-PROTOCOL-AND-AUTH.md%23OAuth%2FOIDC%20request%20and%20callback%20binding",
@@ -439,12 +595,79 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a08-transport-urls",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "app/build.gradle.kts",
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/net/OndeServerApi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/net/PhoneHttp.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/announcements/Announcements.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/details/WatchOptions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt",
+      "docs/database/app_announcements.sql"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a08-transport-urls",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/build.gradle.kts",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/net/PhoneHttp.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/net/OndeServerApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+          "app/src/main/java/tv/ondeassistir/onde/HttpPostRequest.kt"
+        ],
+        "invariant": "Session credentials (bearer access tokens, refresh tokens) and the Supabase key go only to https origins fixed at build time, so usesCleartextTraffic=true (AndroidManifest.xml:74, no networkSecurityConfig) never puts a credential in plaintext.",
+        "method": "source",
+        "result": "Every credentialed request uses a fixed https base: OndeServerApi.BASE_URL = BuildConfig.ONDE_SERVER_URL, which defaults to https://api.ondeassistir.tv (build.gradle.kts:76; an override is an operator build property). That covers match-subscribe Bearer (OndeServerApi.kt:61-74), DeviceRoutes /register-fcm-token and /app/heartbeat Bearer (DeviceRoutes.kt:27-52, called with OndeServerApi.BASE_URL), and the Supabase REST/auth base https://login.ondeassistir.tv (SupabaseRest.kt:31, AuthApi BASE). FILMES_API_URL also defaults to https. HttpPostRequest has no callers. No request URL that carries a credential comes from the server, the DB, a push or an intent. The cleartext allowance only affects unauthenticated image fetches of DB/push-supplied http URLs. The SupabaseConfig.ANON_KEY JWT is role=anon, the public client key; RLS is the control, so shipping it is not a secret disclosure. Ktor Android engine uses platform TLS defaults (no custom TrustManager/HostnameVerifier found). Not a finding.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a08-transport-urls",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+        ],
+        "invariant": "openExternal/openWebPath must not let a lower-trust URL gain authority the caller lacks: no URI permission grant, no internal component target, no credential attached.",
+        "method": "source",
+        "result": "openExternal (AndroidPhoneActions.kt:48-70) parses any scheme and launches ACTION_VIEW (FLAG_ACTIVITY_NEW_TASK, optional REQUIRE_NON_BROWSER), then a Custom Tab, then plain ACTION_VIEW. It adds no FLAG_GRANT_* flags, no extras, no component and no credentials, and does not parse intent: URIs (Uri.toUri, not Intent.parseUri). Another app, page or push that reaches it can therefore launch only an implicit VIEW intent it could already send itself. openWebPath (lines 72-76) prefixes SITE_URL for non-http paths, so '//host' stays on www.ondeassistir.tv. PhoneActivity.openInBrowser (lines 361-370) is the same pattern. LinkRouter.sitePath (Routes.kt:539-546) maps http/https site URLs to internal paths only. No authority gain, so this is not a finding. The missing scheme allowlist is recorded as hardening. The exported-entry delivery of EXTRA_LINK (PhoneActivity.kt:198-199) is owned by the MainActivity/PhoneActivity.route peer unit.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a08-transport-urls",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/announcements/Announcements.kt",
+          "docs/database/app_announcements.sql",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/details/WatchOptions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/AuthBrand.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileScreen.kt"
+        ],
+        "invariant": "DB-sourced and hard-coded URLs passed to openExternal are restricted to web schemes, writable only by the operator, and not loaded with credentials in an app-controlled transport.",
+        "method": "source",
+        "result": "AnnouncementRules.destination (Announcements.kt:118-124) allows only site paths or http/https URLs. Announcement tables grant only SELECT to anon/authenticated (app_announcements.sql:116-137, applied state is a deployment fact), so writers are operators. WatchOptions.kt:128 passes the DB channel.link (any scheme) to openExternal, with the same no-authority sink as above. PRIVACY_URL is the plain-http http://auth.ondeassistir.tv/fb/fb-privacy.html (AuthBrand.kt:22, ProfileScreen.kt:1085). It opens in the external browser or Custom Tab, not the app's network stack, and carries no credential. A network attacker could alter only a static privacy page shown in the browser, which is hardening rather than a finding.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "AndroidManifest.xml:74 sets usesCleartextTraffic=true app-wide with no networkSecurityConfig. No credentialed endpoint is http today, but adding a network_security_config with cleartextTrafficPermitted=false (or limited to the specific image hosts that need it) would stop a future http base URL or token-bearing fetch from silently downgrading.",
+        "PRIVACY_URL uses http://auth.ondeassistir.tv/fb/fb-privacy.html (phone/ui/auth/AuthBrand.kt:22, phone/ui/profile/ProfileScreen.kt:1085). Switch it to https so the privacy policy shown at sign-in cannot be altered by an on-path attacker.",
+        "AndroidPhoneActions.openExternal (lines 48-70) accepts any URI scheme from DB (WatchOptions.kt:128 channel.link, FilmesTitleScreen), push and intent extras (PhoneActivity.kt:199). Allowlist http/https (and the vetted streaming-app schemes, if any). A file:// value would also hit the platform's default FileUriExposedException on ACTION_VIEW, which is not caught (only ActivityNotFoundException is) and would crash the activity.",
+        "LinkRouter SITES (navigation/Routes.kt:551) treats http://www.ondeassistir.tv and http://ondeassistir.tv as the site. That is harmless today because they only map to internal paths, but listing only https origins keeps the router consistent with transport intent."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23widget%20receivers%2C%20HeartWidgetConfigActivity%2C%20FileProvider::res%2Fxml%2Fprovider_paths.xml%3B%20PendingIntent%20flags%3B%20ChannelLauncher::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fwidget::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23File-open%20and%20intent%20authority%20confusion",
@@ -503,12 +726,99 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a09-webview-widgets",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/share/ScoreCardSheet.kt",
+      "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt",
+      "app/src/main/java/tv/ondeassistir/onde/tv/ui/detail/MatchDetailScreen.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/SoccerWidgetReceiver.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/WidgetRefresh.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetPages.kt",
+      "app/src/main/res/xml/provider_paths.xml",
+      "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt",
+      "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt"
+        ],
+        "invariant": "An exported widget configuration activity must not let another app change or read the user's widget or account state without the user acting.",
+        "method": "source",
+        "result": "HeartWidgetConfigActivity is exported with an APPWIDGET_CONFIGURE filter and no permission (AndroidManifest.xml:260-268). It reads EXTRA_APPWIDGET_ID and finishes on an invalid id (HeartWidgetConfigActivity.kt:80-92). Widget state is written only from save(), which runs only when the user taps 'Adicionar widget' (lines 109-124 and 183-188). The result returned to the caller carries only the widget id. The heart-team names shown on screen go to the user, not back to the caller. Another app can open the screen, but nothing changes without the user's tap, so there is no boundary result.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/widget/SoccerWidgetReceiver.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt"
+        ],
+        "invariant": "Exported widget receivers must perform only idempotent refreshes, and app-internal receivers must not be exported.",
+        "method": "source",
+        "result": "SoccerWidgetReceiver, FavoritesWidgetReceiver and HeartTeamWidgetReceiver are exported, as the platform requires for APPWIDGET_UPDATE. Their onUpdate and onDisabled only call WidgetRefresh.request, a refresh with no caller-supplied argument. WidgetAlarmReceiver, HeartLiveStopReceiver and MuteMatchReceiver are exported=false (AndroidManifest.xml:221-223 and 283-288). HeartLiveStopReceiver reads extras (HeartLive.kt:295), but only the app's own immutable PendingIntent can reach it.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/WidgetRefresh.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetPages.kt"
+        ],
+        "invariant": "PendingIntents handed to the system and launcher must be explicit and immutable.",
+        "method": "source",
+        "result": "Every PendingIntent is FLAG_IMMUTABLE and explicit: the HeartLive open and stop intents (HeartLive.kt:162-176) and the WidgetRefresh alarm (WidgetRefresh.kt:56-60). The widget taps use Glance actionStartActivity with an explicit PhoneActivity intent carrying EXTRA_PATH (WidgetPages.kt:9-12). Glance callbacks are app-defined classes with no attacker-supplied parameters. No mutable or implicit PendingIntent exists.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/res/xml/provider_paths.xml",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/share/ScoreCardSheet.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt"
+        ],
+        "invariant": "The FileProvider must not let other apps read app-private files beyond the one shared image.",
+        "method": "source",
+        "result": "The FileProvider is exported=false with grantUriPermissions (AndroidManifest.xml:308-316). Its path set is cache-path '.', which is the whole cacheDir. The only getUriForFile call shares the score-card PNG from cacheDir/share (ScoreCardSheet.kt:180-186) with a per-URI FLAG_GRANT_READ_URI_PERMISSION (AndroidPhoneActions.kt:91-101). Recipients get read access to that one URI only and cannot list or open other cache files. The wide path set is hardening, not a reachable disclosure.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt",
+          "app/src/main/java/tv/ondeassistir/onde/tv/ui/detail/MatchDetailScreen.kt",
+          "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+          "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt"
+        ],
+        "invariant": "The TV and Wear channel launchers must start only the target the user picked, using user-initiated intents that grant nothing.",
+        "method": "source",
+        "result": "Both launchers run only on a user click (tv MatchDetailScreen.kt:127 and 181; wear MatchDetailScreen.kt:109). They use the package's launcher or leanback intent, a market:// or https Play Store link for that package, or ACTION_VIEW on the broadcast link. None grants URI permission, sets a component or adds extras. The link and package come from backend match data, which the Wear app fetches over https://api.ondeassistir.tv. An ACTION_VIEW link with any scheme is limited by the platform's exported-component rules. Accepting any scheme from operator-controlled data is a hardening note.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "app/src/main/res/xml/provider_paths.xml: narrow cache-path from '.' to 'share/' so the FileProvider can only ever name the score-card share directory.",
+        "app/proguard-rules.pro: remove the leftover keep rules for @JavascriptInterface and MainActivity 'AndroidBridge'; no bridge exists, and the rules would quietly keep one if it were reintroduced.",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt: set a WebViewClient that allows only iframe.videodelivery.net and the Cloudflare Stream hosts, and set allowFileAccess=false and allowContentAccess=false explicitly. Today navigations leave the WebView for the default browser handler.",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt: reject match_videos.video_id values with characters outside [A-Za-z0-9] before building the iframe.videodelivery.net URL.",
+        "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt and wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt: allow only http/https for the ACTION_VIEW fallback link and only a valid package-name pattern for appPackage, to match whatever scheme restriction openExternal adopts."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FMyFirebaseMessagingService.kt%23onMessageReceived::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata%2Fnotifications%2FCampaignPush.kt%23parse::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fdata%2Fnotifications::ATTACK-CLASSES.md%23Chained%20vulnerabilities%20and%20trust%20boundaries",
@@ -628,12 +938,64 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a11-build-update",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/ForcedUpdateActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/SplashScreenActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+      "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvApp.kt",
+      "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvForcedUpdateScreen.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+          "app/src/main/java/tv/ondeassistir/onde/SplashScreenActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvApp.kt"
+        ],
+        "invariant": "Input to the minimum-version gate cannot make the app run unintended code or launch an attacker-chosen target",
+        "method": "source",
+        "result": "fetchMinimumRequiredVersion reads app_config.android_min_version_code over https://login.ondeassistir.tv and parses it with toLongOrNull. Any error or missing value returns 0 (VersionChecker.kt:115-121), so the gate fails open. The only effects are choosing ForcedUpdateActivity or PhoneActivity (SplashScreenActivity.kt:61-66) and ForceUpdate or Matches on TV (TvApp.kt:57). No downloaded package, script or path is consumed, so there is no installer or repair trust boundary. Failing open lets an outdated client keep running. That is availability of an advisory gate, not a principal crossing, and is recorded as hardening.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/ForcedUpdateActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/tv/ui/TvForcedUpdateScreen.kt",
+          "app/src/main/AndroidManifest.xml"
+        ],
+        "invariant": "The update action targets only the app's own Play listing and cannot be redirected by external input",
+        "method": "source",
+        "result": "Both update screens build market://details?id=<own packageName>, with an https://play.google.com fallback, from context.packageName only (ForcedUpdateActivity.kt:23-25, TvForcedUpdateScreen.kt:95-99). The app installs no APK itself, and Play app-update is a dependency with no call sites. ForcedUpdateActivity is not exported (no intent filter, no exported attribute; manifest lines 149-151).",
+        "artifact": null
+      },
+      {
+        "agent_id": "a11-build-update",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt"
+        ],
+        "invariant": "Remote feature switches that select an auth flow are writable only by the operator and fail to the safe default",
+        "method": "source",
+        "result": "The switches come from the build (BuildConfig on/off/remote) or from Firebase Remote Config (operator-controlled), with defaults set to false. A failed or timed-out fetch keeps the last stored answer (NativeUiSwitch.kt:96-110). Answers are cached in OndeAppPrefs and fixed per process. Source shows no write path from another app, a push or a deep link. The keys could be changed through backup restore, but that is same-user state already covered by the peer storage/backup unit. The switches choose between operator-approved sign-in flows; weaknesses in those flows belong to the peer callback and session units.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "app/build.gradle.kts:152-153 resolves com.facebook.android:facebook-login and facebook-android-sdk as latest.release, so a release build silently takes whatever Meta last published. Pin exact versions and add Gradle dependency locking or gradle/verification-metadata.xml so release inputs are reviewed and checksum-bound.",
+        "gradle/wrapper/gradle-wrapper.properties has no distributionSha256Sum. Add the published SHA-256 for gradle-8.13-bin.zip and check the tracked gradle-wrapper.jar (sha256 e996d452...c9e637) against Gradle's published wrapper checksums, for example in CI.",
+        "wear/build.gradle.kts release buildType has no signingConfig. Give it the same signing setup as :app (or document the external signing step) so the watch APK that ships under the same applicationId is signed consistently.",
+        "app/release/*.aab are committed build outputs that include the R8 proguard.map. Move release artifacts out of git (to Play or private storage) so old mappings and binaries are not distributed with the source.",
+        "VersionChecker.fetchMinimumRequiredVersion returns 0 on any error, so the forced-update gate fails open, and deep links into MainActivity skip it. If the gate is ever used to retire vulnerable versions, enforce the minimum version on the server instead."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FWatchMessageListenerService.kt%3B%20wear%2Fsrc%2Fmain%2Fjava%23MatchNotificationListenerService::Wear%20Data%20Layer%20same-package%20delivery::wear::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23IPC%20peer-authentication%20gaps",
@@ -821,12 +1183,118 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a10-postgrest",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/events/LiveEventsRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLibrary.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLists.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesReviews.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesTaste.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/nba/NbaRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/nfl/NflRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/search/SearchRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SitePaths.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SoccerPagesRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisText.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/user/HeartTeams.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/user/SportsFavorites.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/user/UserRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/volley/VolleyRepository.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/nfl/NflPages.kt",
+      "docs/database/app_announcements.sql",
+      "docs/database/filmes_discovery.sql",
+      "docs/database/filmes_lists.sql",
+      "docs/database/filmes_reviews_fixes.sql",
+      "docs/database/filmes_taste.sql",
+      "docs/database/user_app_settings.sql",
+      "docs/database/user_filmes_library.sql",
+      "docs/database/user_filmes_lists.sql",
+      "docs/database/user_heart_teams.sql",
+      "docs/database/user_notification_preferences.sql"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a10-postgrest",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/nfl/NflRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/nba/NbaRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/volley/VolleyRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/events/LiveEventsRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/user/UserRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/nfl/NflPages.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+        ],
+        "invariant": "Every raw or() expression is built only from values that cannot inject PostgREST logic-tree syntax (commas, parentheses, operators) from a lower-trust source",
+        "method": "source",
+        "result": "All or() call sites were enumerated. UserRepository:435/521, NbaRepository:333, SoccerPagesRepository:250 and VolleyRepository:339 interpolate Int or Long ids. LiveEventsRepository:116 interpolates a clock timestamp. NflRepository:363 interpolates a String teamId, but NflPages resolves it from a DB team row that matches the App Link slug (NflPages.kt:249), so it is not raw link text. Every one of these is an anonymous read of public catalogue tables, so even an injected disjunct only returns rows that the anon role can already read. No lower-trust principal gains a boundary crossing.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a10-postgrest",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/search/SearchRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SoccerPagesRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/soccer/SitePaths.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/tennis/TennisText.kt"
+        ],
+        "invariant": "Free-text or link-derived values reaching or()/ilike filters are quoted or reduced to safe characters",
+        "method": "source",
+        "result": "Search terms go through SearchRepository.ilike (line 266), which double-quotes any value containing , ( ) \" or \\ and escapes backslash and quote. That is correct PostgREST quoting. The soccer team slug from an App Link is normalized by SitePaths.teamSlug, which keeps only word characters, before or(slug.ilike...) at SoccerPagesRepository:208, and compact() keeps only letters and digits. The tennis category slug (TennisText.categoryPattern) reaches filter(\"category\",\"ilike.<slug>\") as a single parameter value. That value cannot add filters; it can only add LIKE wildcards over the public tennis_tournaments table. All of these are anon reads of public data.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a10-postgrest",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/user/UserRepository.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/user/HeartTeams.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/user/SportsFavorites.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLists.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesReviews.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesLibrary.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/filmes/FilmesTaste.kt"
+        ],
+        "invariant": "Every client write, update and delete on user tables binds the row to the session's user (user_id body field and eq user_id filter) and is sent with the user's own access token, so that RLS is the only arbiter and the client never widens scope",
+        "method": "source",
+        "result": "Every rest.update, rest.delete, upsert, insert and insertIgnoringDuplicates call in phone/data was enumerated. Each update and delete carries eq(\"user_id\", session.userId) plus eq or isIn on a typed or app-held key (FilmesLists 236/250/260/288, FilmesReviews 227/250, FilmesLibrary 238/281, FilmesTaste 494/512/513, UserRepository 138/270/398/468/491, HeartTeams 115, SportsFavorites 120). Each insert body sets user_id from session.userId. update and delete always build their filters through PostgrestQuery parameters, and no or() is used on any write path. No path takes an owner id from a lower-trust input.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a10-postgrest",
+        "reviewed_paths": [
+          "docs/database/filmes_lists.sql",
+          "docs/database/filmes_discovery.sql",
+          "docs/database/filmes_reviews_fixes.sql",
+          "docs/database/filmes_taste.sql",
+          "docs/database/user_filmes_library.sql",
+          "docs/database/user_filmes_lists.sql",
+          "docs/database/user_heart_teams.sql",
+          "docs/database/user_app_settings.sql",
+          "docs/database/user_notification_preferences.sql",
+          "docs/database/app_announcements.sql"
+        ],
+        "invariant": "Intended server policy (context only) binds user tables to auth.uid() on USING and WITH CHECK, and SECURITY DEFINER or dynamic-SQL functions callable by anon are not injectable",
+        "method": "source",
+        "result": "The documented user tables enable RLS with auth.uid() = user_id on SELECT, INSERT, UPDATE and DELETE. user_filmes_list_items INSERT also requires that the parent list belong to the caller. filmes_explore uses EXECUTE ... USING with fixed SQL fragments (no value concatenation). filmes_lists_can_edit uses a parameterized EXECUTE. filmes_list_preview and filmes_list_refresh are gated by can_edit and revoked from anon. filmes_review_authors (SECURITY DEFINER, anon) returns only the nickname and avatar of reviewers of a title, and reviews are public by design. Whether these policies are actually applied is a deployment fact, but no app-side finding in this unit depends on it, because the client never asserts another user's identity.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "PostgrestQuery.quote (app/src/main/java/tv/ondeassistir/onde/phone/core/net/SupabaseRest.kt:103) escapes '\"' but not '\\', and RESERVED omits '\\'. A value ending in a backslash would break out of an isIn quoted list. Current callers pass DB ids or the user's own picks, and every write keeps eq user_id, so there is no boundary impact today. Escape backslash first, as SearchRepository.ilike does.",
+        "PostgrestQuery.or(expression) accepts a raw string. All current callers interpolate numeric ids, timestamps or pre-quoted terms. A typed helper (orEq(columns, value) with mandatory quoting) would keep future link-derived strings, such as the String NFL teamId, from becoming logic-tree syntax.",
+        "Tennis category slugs from App Links reach filter(\"category\",\"ilike.<slug>\") without escaping the LIKE wildcards % and _ (TennisRepository.kt:513/525/533). The only effect is a wrong public tournament match, on anon-readable data. Consider eq on a stored category slug instead.",
+        "docs/database/app_announcements.sql: SELECT on app_announcements is granted to anon with policy 'enabled OR auth.uid() = ANY(preview_user_ids)', and AnnouncementsRepository selects preview_user_ids. Enabled announcements therefore expose their preview tester UUIDs to any anon reader. Consider dropping that column from the client select and the anon grant (server-side context)."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FOwnAuthApi.kt%3B%20AuthApi.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23renew%2Fadopt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::WEB-PROTOCOL-AND-AUTH.md%23JWT%20verification%20and%20claim%20binding",
@@ -885,12 +1353,103 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "a07-signin-flows",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/OwnAuthApi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/Pkce.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeProviderSignIn.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/EmailSignIn.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/ProviderSignIn.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/SignInSheet.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a07-signin-flows",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt"
+        ],
+        "invariant": "Client-side JWT handling must not be treated as verification: any decoded claim (sub, exp) must only drive local UI/renewal timing, with the server verifying signature, iss, aud.",
+        "method": "source",
+        "result": "decodeJwtClaims (UserSession.kt:427-440) decodes sub/exp without verifying and is documented as such; StoredSession.userId (StoredSession.kt:30) uses the unverified sub only to label the session and to name the owner in writes, which server RLS checks against auth.uid(). The app accepts no authority from an unverified claim beyond what the bearer token already carries. Sessions come only from AuthApi/OwnAuthApi responses over https (default ONDE_SERVER_URL https://api.ondeassistir.tv in app/build.gradle.kts:76, Supabase https://login.ondeassistir.tv), or from the callback fragment (owned by the peer callback unit). No app-side JWT-verification failure within this unit.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a07-signin-flows",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/OwnAuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+        ],
+        "invariant": "Refresh and carry-over must send a refresh token only to the issuer (or the documented carry-over peer), serialize single-use rotation, and must not end a valid session because of an unauthenticated error page.",
+        "method": "source",
+        "result": "renew() serializes under renewLock (UserSession.kt:121) and rechecks the store after a refusal (142-146). exchange() (158-185) sends ownAuth sessions only to onde-server and Supabase sessions to onde-server's /auth/refresh only when native_own_auth_v2 is on (documented carry-over), falling back to Supabase on OwnAuthUnavailable or a refusal. OwnAuthApi.read (OwnAuthApi.kt:95-104) ends a session only on onde-server's own error codes within 4xx, so a proxy or CDN page cannot sign the user out. Both endpoints are https. Held.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a07-signin-flows",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/Pkce.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/OwnAuthApi.kt"
+        ],
+        "invariant": "Discord own-code sign-in must bind the returned code to a verifier that only this app instance holds (PKCE S256), single use and time-bounded.",
+        "method": "source",
+        "result": "beginOAuth (UserSession.kt:286-296) creates a 32-byte SecureRandom verifier and its S256 challenge (Pkce.kt). The verifier is stored with a timestamp (SessionStore.kt:622-623) and taken once within 15 minutes (626-632). redeemOwnCode (UserSession.kt:303-312) refuses a code when no verifier is pending. A code injected by another app or page cannot be redeemed without the verifier, provided onde-server binds the code to its challenge (server-side fact; the onde-server audit covers it). The pending verifier is consumed by any incoming own_code, so an injected code cancels a real sign-in in progress; that is availability only (see hardening).",
+        "artifact": null
+      },
+      {
+        "agent_id": "a07-signin-flows",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/ProviderSignIn.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt"
+        ],
+        "invariant": "Browser-based sign-in and recovery must deliver credentials to the app in a form that only the initiating app can redeem (RFC 8252: PKCE or a claimed https redirect), not as bearer tokens on an unclaimed custom scheme.",
+        "method": "source",
+        "result": "AuthApi.authorizeUrl (AuthApi.kt:158-159) starts Supabase's implicit flow with redirect_to=ondeassistir://callback and no flow_type=pkce or code_challenge. requestPasswordReset (UserSession.kt:215-217) uses the same custom-scheme redirect. The access_token and refresh_token come back in the fragment of a custom-scheme URI that any installed app can also declare (AndroidManifest.xml:183-188). This path is the default for Discord whenever native_own_auth_v2 is off, and the fallback for Google and Facebook whenever native login is off, unavailable, or onde-server is unreachable (ProviderSignIn.kt:33-61, NativeUiSwitch defaults false). Recorded as a needs_validation candidate because the intent resolution with a competing app installed has to be observed on a device.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a07-signin-flows",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/EmailSignIn.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeProviderSignIn.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/SignInSheet.kt"
+        ],
+        "invariant": "Password change and recovery must apply to the account currently signed in, and native provider tokens must go only to onde-server.",
+        "method": "source",
+        "result": "changePassword (UserSession.kt:253-259) re-authenticates with the current password and refuses a different sub (line 256) before updatePassword. updatePassword uses valid() (241) and writes the user back only when the access token is unchanged (243). verifyRecoveryCode adopts only the session that Supabase returns for the email and code the user typed. Native Google and Facebook tokens go only to OwnAuthApi.google/facebook over https. The callback-injected recovery session (type=recovery stored unconditionally) belongs to the peer callback unit. Held within this unit.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "NativeProviderSignIn.google (NativeProviderSignIn.kt:44-48) builds GetGoogleIdOption without setNonce, so the Google ID token sent to onde-server /auth/google is not bound to this sign-in attempt. Replay resistance depends on onde-server's aud/exp checks (server-side, audited separately). Add a server-issued nonce.",
+        "OwnAuthApi.facebook sends a raw Facebook user access token. Whether onde-server checks that the token was issued to the Onde app id (debug_token app_id) and not to some other Facebook app is a server-side check outside this repository; the onde-server audit should confirm it.",
+        "SessionStore.takeOwnVerifier (SessionStore.kt:626-632) consumes the pending PKCE verifier on any incoming own_code, including one injected by another app or page, so a sign-in in progress can be cancelled. This affects availability only: the injected code cannot be redeemed without the verifier.",
+        "SessionManager.exchange (UserSession.kt:179-183) does not check that the renewed token's sub equals the stored session's sub, and keeps the old 'user' object when the answer has none. Asserting that sub is unchanged on renewal (and dropping the cached user when it changes) would guard against a server or carry-over mix-up."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23signOut::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FAppGraph.kt%23signOut%20cleanup::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Account%20switch%2C%20logout%2C%20and%20device%20restore%20leakage",
@@ -952,12 +1511,84 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "a06-signout",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUpdater.kt",
+      "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+        ],
+        "invariant": "Sign-out revokes the device's refresh token on the server in every local session state, not only when the access token is still unexpired",
+        "method": "source",
+        "result": "SessionManager.signOut clears the local store (SessionStore.clear removes supabase_session and supabase_access_token) and then, for Supabase Auth sessions, calls AuthApi.signOut (POST /logout?scope=local) only when stored.expiresAt is after now (UserSession.kt:347). When the access token has expired but a refresh token is held, which is the normal state of an app resumed after more than about an hour, no revocation is sent and the refresh token is not refreshed first. The refresh token stays valid on the server after the user signs out. The onde-server (ownAuth) path always posts the refresh token to /logout. Whether GoTrue refresh tokens outlive the logout depends on deployment settings, so this is needs_validation.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt"
+        ],
+        "invariant": "Sign-out unbinds the device's FCM token from the signed-out user so that user's personal pushes stop reaching the device",
+        "method": "source",
+        "result": "AppGraph.signOut (lines 351-359) only calls session.signOut and refreshes the user's in-memory rows with null. Nothing in the app calls FirebaseMessaging.deleteToken or onde-server's DELETE /unregister-token/:token (no reference anywhere in app/src/main). PushTokens.register sends nothing when signed out (DeviceRoutes body gets userId null). AppHeartbeat sends only fcm_token when signed out, and its server-side effect on the user binding is not visible. As a result, the user_fcm_tokens row that binds this device's token to the previous user remains after a plain sign-out. A rebind happens only if another account later signs in with notifications allowed (the server upserts on fcm_token). Server-side targeting is a deployment fact, so this is needs_validation.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUpdater.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt"
+        ],
+        "invariant": "Widgets and the heart-team live notification stop showing the previous account's data after sign-out",
+        "method": "source",
+        "result": "WidgetData.favorites and WidgetData.heart return SIGNED_OUT when session.valid() is null. HeartLive.wanted requires a non-null session, and WidgetUpdater.refreshAll and refreshHeart clear HeartLive when it is not wanted. HeartWidgetConfigActivity shows the preferred team only while signed in. The refresh runs on PhoneActivity onStop (WidgetRefresh.request), so the previous account's widget content is replaced at the next refresh. No finding: these show followed-team schedules only, which is low sensitivity.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+        ],
+        "invariant": "In-memory user rows and the avatar are dropped at sign-out and re-keyed on account change",
+        "method": "source",
+        "result": "AppGraph.signOut refreshes pins, subscriptions, followed teams and players, preferred team, sports favorites, heart teams, filmes library and lists with null. The avatar collector clears the avatar when userId becomes null (AppGraph.kt:268-279). Per-user effects in init are keyed by distinctUntilChanged userId. changePassword refuses a session for another userId (UserSession.kt:256). No cross-account leak found here.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+      "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "SessionStore.webSignOutPending is set at sign-out but never read anywhere: the WebView shell it served is gone (MainActivity is now only a link router). Remove it. Also consider calling WebStorage/CookieManager removeAll at sign-out, so that WebView storage left by older shell versions (possibly holding a website session) does not outlive sign-out or travel in backups.",
+        "SessionManager.signOut clears the local store before contacting the server. That is good for local state, but a failed or skipped server logout is silent. Consider retrying revocation later, or refreshing first so a usable access token exists for /logout.",
+        "Per-device preferences in OndeAppPrefs (sport alert settings, app mode, Filmes country, time zone, muted matches, last auth method) survive sign-out and carry over to the next account. This is low sensitivity and not a boundary finding."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fstorage%2FKeyValueStore.kt%23OndeAppPrefs::app%2Fsrc%2Fmain%2FAndroidManifest.xml%23allowBackup%20%2B%20res%2Fxml%2Fbackup_rules.xml::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fstorage::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Credential-store%20and%20local-secret%20boundary%20mismatch",
@@ -1152,12 +1783,60 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a09-webview-widgets",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "app/build.gradle.kts",
+      "app/proguard-rules.pro",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/YouTubeVideo.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/soccer/details/SoccerMatchScreen.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/soccer/details/SoccerMatchScreen.kt"
+        ],
+        "invariant": "The Cloudflare Stream WebView must not give remote or navigated-to content a native bridge, file access or a privileged origin.",
+        "method": "source",
+        "result": "The Cloudflare Stream WebView (StreamVideo.kt:27-34) is the only first-party WebView. It turns on JavaScript, DOM storage and autoplay without a user gesture. It sets a WebChromeClient and no WebViewClient. It never calls addJavascriptInterface, never enables file or universal access, never enables web-contents debugging and never loads a custom scheme. The page URL is the fixed host https://iframe.videodelivery.net/ followed by a match_videos.video_id from the database (SoccerMatchScreen.kt:515-518). Because the host ends with a fixed '/', the database value cannot change the host. With no bridge and no app-local content in this WebView, a hostile frame or navigation reaches no native capability. targetSdk 36 means file access defaults to off.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/YouTubeVideo.kt"
+        ],
+        "invariant": "The YouTube player library's JS bridge must expose only player callbacks, never privileged actions.",
+        "method": "source",
+        "result": "YouTubeVideo uses android-youtube-player's YouTubePlayerView with IFramePlayerOptions (controls=1, origin=https://<packageName>). The library's only bridge is YouTubePlayerBridge, which reports player state and readiness. The app reacts to those callbacks only with UI playback state and the matchEvents.videoStarted analytics event (YouTubeVideo.kt:168-189). The app adds no JavaScript interface of its own and loads no app content into this view.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a09-webview-widgets",
+        "reviewed_paths": [
+          "app/proguard-rules.pro",
+          "app/build.gradle.kts"
+        ],
+        "invariant": "R8 keep rules must not point to a live JavascriptInterface bridge on MainActivity.",
+        "method": "source",
+        "result": "proguard-rules.pro still keeps @JavascriptInterface methods, including on tv.ondeassistir.onde.MainActivity. A source search found no @JavascriptInterface or addJavascriptInterface anywhere under app/src/main or wear/src/main. The rule is leftover and has no reachable bridge behind it. androidx.webkit 1.12.1 is declared, and the only first-party WebView is StreamVideo.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "app/src/main/res/xml/provider_paths.xml: narrow cache-path from '.' to 'share/' so the FileProvider can only ever name the score-card share directory.",
+        "app/proguard-rules.pro: remove the leftover keep rules for @JavascriptInterface and MainActivity 'AndroidBridge'; no bridge exists, and the rules would quietly keep one if it were reintroduced.",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt: set a WebViewClient that allows only iframe.videodelivery.net and the Cloudflare Stream hosts, and set allowFileAccess=false and allowContentAccess=false explicitly. Today navigations leave the WebView for the default browser handler.",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/StreamVideo.kt: reject match_videos.video_id values with characters outside [A-Za-z0-9] before building the iframe.videodelivery.net URL.",
+        "app/src/main/java/tv/ondeassistir/onde/tv/channels/ChannelLauncher.kt and wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt: allow only http/https for the ACTION_VIEW fallback link and only a valid package-name pattern for appPackage, to match whatever scheme restriction openExternal adopts."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Ftest%20%2B%20app%2Fsrc%2FandroidTest::outside%20run%20scope::app%2Fsrc%2Ftest%20%2B%20app%2Fsrc%2FandroidTest::ATTACK-CLASSES.md%23Wildcard",

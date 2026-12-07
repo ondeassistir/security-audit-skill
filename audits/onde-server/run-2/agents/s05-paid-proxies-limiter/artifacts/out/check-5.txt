@@ -1,0 +1,6 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+2000 anonymous /standings requests with distinct 4 KB league values: retained heap growth after GC = 8.2 MiB (~4324 B/request)
+after 4000: retained heap growth = 16.5 MiB

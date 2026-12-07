@@ -1,0 +1,185 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23MainActivity%20%28exported%29::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FPhoneActivity.kt%23route::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Exported%20service%2C%20activity%2C%20receiver%2C%20or%20provider%20overreach",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+        "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+      ],
+      "checks": [
+        {
+          "agent_id": "a02-router-extras",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt"
+          ],
+          "invariant": "Internal-only PhoneActivity control extras (RECOVERY, SIGNED_IN, OWN_CODE, SIGN_IN_ERROR, PATH, campaign TYPE/LINK) can only be set by the app itself, not by callers of the exported BROWSABLE MainActivity.",
+          "method": "source",
+          "result": "Violated. MainActivity (manifest line 165, exported, BROWSABLE filters for https://www.ondeassistir.tv, ondeassistir://callback and ondeassistir://open, no permission) calls PhoneActivity.route, which copies every caller extra into the explicit intent for non-exported PhoneActivity (PhoneActivity.kt:332). Only a NativeAuthCallback outcome overwrites a subset of keys; for an ondeassistir://open or https link nothing is stripped. PhoneActivity then treats those extras as app-originated (signInReturned 215-252, notificationOpened 189-209, pathFrom 320-321). Another app can send them with an explicit or implicit intent. A web page can send string and boolean extras through a Chrome intent:// URI after a user gesture.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a02-router-extras",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+          ],
+          "invariant": "The 'set a new password without the current one' sheet only opens after a real password-reset link or code. Otherwise a password change goes through Perfil's current-password check.",
+          "method": "source",
+          "result": "Violated client-side. An injected EXTRA_RECOVERY=true calls passwordRecoveryReturned (PhoneActivity.kt:216-218), which sets recovering=true whenever any session exists (UserSession.kt:221-223). PhoneApp.kt:244-245 then shows NewPasswordSheet with changing=false. Its save() skips the current-password check and calls updatePassword (PasswordReset.kt:298-312), which does PUT /auth/v1/user {password} with only the stored access token (UserSession.kt:240-245, AuthApi.kt:84-88). The normal path, changePassword (UserSession.kt:253-258), re-authenticates with the current password first. Whether GoTrue itself requires reauthentication is a deployment fact.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a02-router-extras",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt"
+          ],
+          "invariant": "An injected OWN_CODE or SIGNED_IN extra cannot sign the device into another account.",
+          "method": "source",
+          "result": "Holds in the app. redeemOwnCode requires a pending PKCE verifier from takeOwnVerifier (SessionStore.kt:67-73, single use, time-boxed) and sends it with the code (UserSession.kt:303-312). An attacker's code was issued against the attacker's own challenge, so it only redeems if the server does not bind code to challenge (server fact, out of scope). This adds nothing beyond the ondeassistir://callback?own_code= URL path owned by the peer callback unit. An injected extra does consume the user's pending verifier, cancelling an in-flight Discord sign-in (nuisance only). EXTRA_SIGNED_IN=true only re-reads the existing stored session and emits sign-in analytics (UserSession.kt:318-324); it does not change the account.",
+          "artifact": null
+        },
+        {
+          "agent_id": "a02-router-extras",
+          "reviewed_paths": [
+            "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+            "app/src/main/java/tv/ondeassistir/onde/phone/navigation/Routes.kt"
+          ],
+          "invariant": "Campaign links opened from a notification tap are limited to the http/https destinations CampaignPush.parse allows, and EXTRA_PATH only reaches native routes.",
+          "method": "source",
+          "result": "The scheme limit is bypassed but the impact is low. CampaignPush.kt:50 limits External to http(s). An injected CAMPAIGN_TYPE plus CAMPAIGN_LINK reaches openExternal (PhoneActivity.kt:198-199), which sends ACTION_VIEW for any scheme (AndroidPhoneActions.kt:48-69). The implicit intent carries no grant flags, and the caller could send the same VIEW itself, so no new authority is gained. A file:// link would raise FileUriExposedException, which is not caught (self-crash). Campaign analytics can also be spoofed. An injected EXTRA_PATH is handled by the same LinkRouter/openPath as a deep link; a non-native path only opens a Custom Tab, which the caller could open itself.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+      "title": "Any app or web page can open the 'new password' sheet, which skips the current-password check, by passing EXTRA_RECOVERY through the exported MainActivity",
+      "description": "The exported, BROWSABLE MainActivity forwards all caller extras to the non-exported PhoneActivity. A caller that sets tv.ondeassistir.onde.phone.extra.RECOVERY=true makes PhoneActivity treat the launch as a returning password-reset link. For whoever is signed in, it then shows NewPasswordSheet in recovery mode, which sets a new password with only the stored access token. Perfil's 'Alterar senha' asks for and verifies the current password first. A person who briefly holds the unlocked phone (or any app or page that gets them to tap) can bring up the no-current-password sheet without a reset email. They can then set a password they know and take over the account on other devices, unless GoTrue itself requires reauthentication.",
+      "claimed_root_cause": "PhoneActivity.route copies untrusted caller extras (intent.extras -> next.putExtras) into the internal intent. signInReturned trusts EXTRA_RECOVERY as proof that a recovery link was verified. passwordRecoveryReturned enables recovery mode for any existing session, without binding it to a session that NativeAuthCallback just stored from a type=recovery fragment.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "app/src/main/AndroidManifest.xml",
+          "line": 165,
+          "scope": "MainActivity (exported, BROWSABLE)",
+          "description": "Exported link handler with VIEW filters for https://www.ondeassistir.tv, ondeassistir://callback and ondeassistir://open, with no permission; any app or a Chrome intent:// URI can supply extras."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "line": 332,
+          "scope": "PhoneActivity.route",
+          "description": "intent?.extras?.let(next::putExtras) copies every caller extra, including EXTRA_RECOVERY, into the intent for the non-exported PhoneActivity. A non-callback link does not strip anything."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "line": 217,
+          "scope": "PhoneActivity.signInReturned",
+          "description": "getBooleanExtra(EXTRA_RECOVERY) == true calls graph.session.passwordRecoveryReturned()."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 223,
+          "scope": "SessionManager.passwordRecoveryReturned",
+          "description": "_recovering = _session.value != null: recovery mode turns on for whatever account is already signed in."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneApp.kt",
+          "line": 245,
+          "scope": "PhoneApp",
+          "description": "recovering == true shows NewPasswordSheet(changing = false)."
+        },
+        {
+          "kind": "propagation",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+          "line": 312,
+          "scope": "NewPasswordSheet.save",
+          "description": "With changing=false, no current password is asked for; it calls graph.session.updatePassword(password)."
+        },
+        {
+          "kind": "sink",
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "line": 85,
+          "scope": "AuthApi.updatePassword",
+          "description": "PUT /auth/v1/user {password} with only the stored access token."
+        }
+      ],
+      "evidence": [
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "line": 332,
+          "description": "Unfiltered copy of caller extras into the internal intent."
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "line": 216,
+          "description": "EXTRA_RECOVERY is accepted from the intent without checking that NativeAuthCallback produced it."
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 253,
+          "description": "The normal change path, changePassword, signs in with the current password and checks the userId before updatePassword. The recovery path skips this."
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "line": 241,
+          "description": "updatePassword needs only a valid stored session."
+        },
+        {
+          "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/PasswordReset.kt",
+          "line": 298,
+          "description": "The current-password requirement applies only when changing=true."
+        }
+      ],
+      "blockers": [
+        "Whether the deployed GoTrue at login.ondeassistir.tv requires reauthentication (a nonce) for PUT /user password changes. This is a server setting not visible in this repo; if it is enforced, the impact is limited to an unprompted UI sheet.",
+        "Whether the account uses email/password at all (an account that only uses social login has no current password to bypass); this depends on the user's account state.",
+        "No device or emulator this run to confirm the forwarded extra reaches PhoneActivity and opens the sheet (manifest merge and runtime not observable)."
+      ],
+      "validation_plan": {
+        "local": "On an emulator with a debug build and a dummy email account signed in, run: adb shell am start -a android.intent.action.VIEW -d 'ondeassistir://open/' --ez tv.ondeassistir.onde.phone.extra.RECOVERY true -n tv.ondeassistir.onde/.MainActivity. Expect NewPasswordSheet without a current-password field. Set a new password and confirm that signing in with it works on another dummy client. Repeat from a test page with intent://open/#Intent;scheme=ondeassistir;package=tv.ondeassistir.onde;B.tv.ondeassistir.onde.phone.extra.RECOVERY=true;end. Regression test: the same intent must not open the sheet once route() drops caller extras.",
+        "deployment": "The owner checks the GoTrue configuration for GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION (or the dashboard's 'Secure password change') on the production auth instance."
+      }
+    }
+  ],
+  "hardening": [
+    "PhoneActivity.route (PhoneActivity.kt:332): copy only an allowlist of extras the app itself sets (sport and campaign analytics from its own PendingIntents), and strip RECOVERY, SIGNED_IN, SIGN_IN_ERROR, OWN_CODE, OWN_PROVIDER, PATH and CAMPAIGN_LINK from caller intents. Better, carry them in an app-private nonce or PendingIntent-only path. Separately, bind passwordRecoveryReturned to the session NativeAuthCallback just stored from a type=recovery fragment.",
+    "An injected CAMPAIGN_TYPE plus CAMPAIGN_LINK makes openExternal (AndroidPhoneActions.kt:48-69) fire ACTION_VIEW for any scheme, bypassing CampaignPush.parse's http/https limit (CampaignPush.kt:50). There is no grant and the caller could do the same itself. A file:// link causes an uncaught FileUriExposedException (self-crash). Re-check the scheme in openExternal.",
+    "An injected OWN_CODE consumes the single-use PKCE verifier (SessionStore.takeOwnVerifier), cancelling a user's in-flight Discord sign-in. This is a nuisance only, because PKCE binds the code server-side.",
+    "EXTRA_SIGNED_IN=false plus EXTRA_SIGN_IN_ERROR lets a caller show a 'sign-in failed' snackbar containing attacker text when loginMode == 'on' (PhoneActivity.kt:247, 255-256). Campaign and sport analytics extras can be spoofed by any caller."
+  ],
+  "uncovered": []
+}
