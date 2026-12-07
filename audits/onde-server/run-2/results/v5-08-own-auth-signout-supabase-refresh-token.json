@@ -1,0 +1,83 @@
+{
+  "decision": "replace",
+  "reason": "Non-material repository-line correction only. In routes/own-auth.js, the 204-on-undefined branch of handle() is on line 59 (`if (result === undefined) return res.status(204).end();`), not line 58. Line 58 is `const result = await work(req);`. I changed the evidence line from 58 to 59 and the matching reference in the entrypoint trace description. Everything else checked out against aeab46f. routes/own-auth.js:71 is the unauthenticated /auth/logout route. services/own-auth.js:563-566 calls only onde_auth_session_revoke(sha256) and ignores its boolean. The refresh fallback at services/own-auth.js:467 is limited to tokens of 255 characters or fewer. The SQL lines also match: 01:238-251 updates only onde_auth_sessions on refresh_hash or previous_hash, 02:208 matches `r.token = p_token and not r.revoked`, 02:231/233 are the only revocations, 02:236 is the insert with the p_ttl_days expiry, and 02:176 is the design comment. docs/own-auth.md lines 13, 28, 35 and 91 match. The Android citations at app 0e3d1440 match: UserSession.kt:330-357 (ownAuth split at 336), the markedOwnAuth carry-over at 180, AuthApi.kt:101-107 (scope=local) and OwnAuthSessionTest.kt:128-136. The in-repo admin panels (sources/) use supabase.auth.signOut(). The v3-07 check-1.txt artifact shows logout 204 with only rpc:onde_auth_session_revoke, then refresh 200 after onde_auth_session_refresh and onde_auth_session_from_supabase with the same token. No website client code exists under /home/user/audit-src, so the blockers are decisive and cannot be answered locally. The fingerprint is unchanged.",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked",
+    "title": "/auth/logout answers 204 for a Supabase Auth refresh token that has not been carried over, and leaves it usable at /auth/refresh",
+    "description": "POST /auth/logout needs no authentication. It hashes the submitted refresh_token and calls only onde_auth_session_revoke. That function revokes onde_auth_sessions rows whose refresh_hash or previous_hash matches the hash. A Supabase Auth refresh token that was never carried over matches no row. The function returns false, signOut throws that result away, and the route still answers 204. The token's auth.refresh_tokens row keeps revoked=false. Anyone who still holds the token can later POST it to /auth/refresh. refresh() then falls back to onde_auth_session_from_supabase, which accepts any unrevoked auth.refresh_tokens row with a live session and creates a new onde-server session for that user with a 180-day sliding refresh token. Independent route-level reproduction (agents/v3-07-own-auth-signout-supabase-refresh-token/artifacts/out/check-1.txt) used the real server.js routing with the RPC results stubbed. POST /auth/logout with a 12-character token returned 204 and called only rpc:onde_auth_session_revoke. POST /auth/refresh with the same token then returned 200 with an access token, after calling onde_auth_session_refresh and then onde_auth_session_from_supabase with the same token. The SQL that keeps the row usable is read from source (02:208, 01:246). It was not executed here. Run 1's verifier v3-08 ran it on a throwaway Postgres. Real-world impact depends on a client actually sending a Supabase token to onde's /auth/logout. The Android app source checked out locally at /home/user/audit-src/app (commit 0e3d1440) does not do this. UserSession.signOut (app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt:330-357) calls OwnAuthApi.signOut (POST /auth/logout) only when the stored session is marked ownAuth. A Supabase session is marked ownAuth only after onde's /auth/refresh has carried it over (UserSession.kt:177-180), and by then the stored refresh token is an onde token. Every other session goes to GoTrue's /auth/v1/logout?scope=local (AuthApi.kt:101-107). OwnAuthSessionTest.kt:132-136 asserts this split. The in-repo admin panels use supabase.auth.signOut(). The website's sign-out code is not available locally, and neither is whether GoTrue's /logout is still deployed.",
+    "claimed_root_cause": "signOut (services/own-auth.js:563-566) calls only onde_auth_session_revoke(sha256(token)) and ignores the boolean it returns. That function (sql/own-auth/01_own_auth.sql:238-251) updates only public.onde_auth_sessions. /auth/refresh honours a second kind of credential: live auth.refresh_tokens rows, through onde_auth_session_from_supabase (services/own-auth.js:467-475; sql/own-auth/02_discord_and_supabase_sessions.sql:184-238). Logout has no revoke counterpart for that kind, so it does not invalidate every credential that refresh accepts.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/own-auth.js",
+        "line": 71,
+        "scope": "POST /auth/logout",
+        "description": "Unauthenticated route. It passes req.body.refresh_token to auth.signOut, and handle() (line 59) answers 204 because the work function returns undefined."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 565,
+        "scope": "ownAuth.signOut",
+        "description": "Calls only onde_auth_session_revoke with p_refresh_hash = sha256(token). The boolean result is discarded, so a token that matched nothing still resolves."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 246,
+        "scope": "onde_auth_session_revoke",
+        "description": "Updates only public.onde_auth_sessions rows that match refresh_hash or previous_hash. auth.refresh_tokens is never touched, so a Supabase token stays revoked=false."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 467,
+        "scope": "ownAuth.refresh",
+        "description": "A later POST /auth/refresh with the same token finds no own session, and because the token is 255 characters or fewer it falls back to onde_auth_session_from_supabase with the raw token."
+      },
+      {
+        "kind": "sink",
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 236,
+        "scope": "onde_auth_session_from_supabase",
+        "description": "The token row is found by r.token = p_token and not r.revoked (line 208), so it still matches after logout. A new onde_auth_sessions row is inserted for the same user, expiring in p_ttl_days (180)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 208,
+        "description": "The carry-over accepts any auth.refresh_tokens row that is not revoked and has a live auth.sessions row. Only this refresh path ever sets revoked=true (lines 231-233). Logout has no equivalent."
+      },
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 176,
+        "description": "Design comment: the apps and the website hold Supabase Auth refresh tokens (12 characters, auth.refresh_tokens) that are carried over through /auth/refresh."
+      },
+      {
+        "file": "docs/own-auth.md",
+        "line": 35,
+        "description": "Documents that /auth/refresh takes Supabase Auth refresh tokens. Line 28 documents POST /auth/logout {refresh_token} -> 204, and line 13 states the plan to remove GoTrue entirely."
+      },
+      {
+        "file": "docs/own-auth.md",
+        "line": 91,
+        "description": "Notes that the app still uses Supabase Auth's own endpoints, including /auth/v1/logout, for sessions GoTrue issued. This is the path that today revokes Supabase sessions on sign-out."
+      },
+      {
+        "file": "routes/own-auth.js",
+        "line": 59,
+        "description": "handle() returns 204 whenever the work function resolves to undefined, so the caller cannot tell a revoked session from a token that matched nothing."
+      }
+    ],
+    "blockers": [
+      "Website sign-out behaviour (client code not in either local repository): does the ondeassistir.tv website ever send POST /auth/logout to onde-server with a Supabase Auth refresh token that has not been carried over? The local Android source (/home/user/audit-src/app at 0e3d1440, UserSession.kt:330-357 and OwnAuthSessionTest.kt:132-136) sends only onde-issued or already carried-over tokens to onde's /auth/logout and sends Supabase sessions to GoTrue /auth/v1/logout?scope=local. Whether that local checkout matches the shipped build is also not established.",
+      "Deployment fact: is GoTrue's /auth/v1/logout still served for the production database? If GoTrue is removed as docs/own-auth.md plans, the app's Supabase-session sign-out fails silently (UserSession.kt:348-355). That would be a related gap in the client, not this server root cause, and onde's /auth/logout would be the only server sign-out left for such tokens."
+    ],
+    "validation_plan": {
+      "local": "Done: agents/v3-07-own-auth-signout-supabase-refresh-token/artifacts/out/check-1.txt (sandbox, server.js in-process dispatch, RPC results stubbed: revoke=false, own refresh=null, carry-over=dummy session). POST /auth/logout {refresh_token:'abcDEF123xyz'} returned 204, and the only RPC was onde_auth_session_revoke. POST /auth/refresh with the same token returned 200 with an access token for the dummy user, after onde_auth_session_refresh and then onde_auth_session_from_supabase(p_token = the same token). Run 1's v3-08 reproduced the SQL half on a throwaway Postgres: revoked stayed f and refresh returned 200. A Postgres server is not available in this sandbox (only the psql client is), so it was not re-run. Optional repeat with a disposable Postgres 16: apply 01, 03 and 02 plus minimal auth.users, auth.sessions and auth.refresh_tokens stubs, seed a dummy user and a live 12-character token, run select public.onde_auth_session_revoke(encode(sha256('<tok>'),'hex')) and then select public.onde_auth_session_from_supabase('<tok>', ...), and confirm the second call returns a session_id. No local step can settle the client blocker.",
+      "deployment": "Owner check, non-destructive, with a dummy test account only. (1) Review the production website's sign-out code, or watch its network log, for a session that still holds a Supabase Auth refresh token. Does sign-out call POST https://<onde-server>/auth/logout with that token, or Supabase's /auth/v1/logout? (2) Confirm the shipped Android build matches the local UserSession.signOut logic. (3) Confirm whether GoTrue /auth/v1/logout is still served. If (1) shows onde's /auth/logout receiving a Supabase token, run select revoked from auth.refresh_tokens where token = '<test token>' after sign-out and expect false. Source fix: in signOut, when onde_auth_session_revoke returns false and the token is 255 characters or fewer, call a new service-role-only SQL function that marks the matching auth.refresh_tokens row and every token in its auth.sessions family revoked, mirroring 02:230-234."
+    }
+  }
+}

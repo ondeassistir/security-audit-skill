@@ -1,0 +1,94 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+  "title": "Anonymous /app/heartbeat passes a caller-chosen user_id and fcm_token to notif_touch_activity when DEVICE_ROUTES_REQUIRE_AUTH is unset",
+  "description": "server.js:169 mounts fcmRouter at '/'. POST /app/heartbeat (routes/fcm.js:380) is guarded only by bindDeviceUser. When the Authorization header does not start with the exact string 'Bearer ', bindDeviceUser calls next() unless DEVICE_ROUTES_REQUIRE_AUTH === 'true' (middleware/auth.js:169-174). A lowercase 'bearer' header takes the same tokenless path. On that path the body's user_id is never bound to an authenticated subject. The handler then calls the service-role RPC notif_touch_activity with p_user_id=<caller-chosen user_id> and p_fcm_token=<caller-chosen token>. The route comment (routes/fcm.js:374-378) and docs/notifications.md (lines 64-67 and 114-122) say this RPC feeds app_user_activity.last_seen_at. That value drives the require_heartbeat filter of the 'inactive' journeys and the inactivity audience segments. An anonymous caller who knows a victim's user UUID could therefore mark the victim as recently active, or as a heartbeat user, which changes which lifecycle pushes the victim gets. Depending on the RPC body, the call might also bind or move the caller's token onto the victim. A local sandbox run of the real server.js reproduced the route side with DEVICE_ROUTES_REQUIRE_AUTH unset. An anonymous call naming the victim's user_id with an attacker-chosen fcm_token returned 200 and invoked notif_touch_activity with the victim's p_user_id and that p_fcm_token. An anonymous call and a lowercase 'bearer' call that named only the victim's user_id also returned 200 and invoked it with the victim's p_user_id and p_fcm_token null. Because heartbeatAllowed keys on the caller-chosen id, 20 anonymous calls for the victim's id made the victim's next heartbeat return 429 for that minute. With the flag set to 'true', calls naming a user_id without a valid Bearer token returned 401 with no DB call. Token-only signed-out heartbeats were still accepted, as designed. A valid Bearer token naming another user is rejected with 403 (s07 check A3). The RPC body is not in this repository, so what it writes for the database is unverified.",
+  "claimed_root_cause": "bindDeviceUser (middleware/auth.js:168-174) lets any request without an exact 'Bearer ' prefix through unless DEVICE_ROUTES_REQUIRE_AUTH === 'true'. On that tokenless path the body user_id stays unbound to an authenticated subject. The heartbeat handler (routes/fcm.js:381-394) passes it, with a caller-chosen fcm_token, to the service-role RPC notif_touch_activity. The per-identity limiter heartbeatAllowed (routes/fcm.js:21-30, called at 385) keys on the same caller-chosen value.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "routes/fcm.js",
+      "line": 380,
+      "scope": "router.post('/app/heartbeat', bindDeviceUser, ...), fcmRouter mounted at '/' (server.js:169)",
+      "description": "Public route reachable by any internet caller. Its only guard is bindDeviceUser."
+    },
+    {
+      "kind": "propagation",
+      "file": "middleware/auth.js",
+      "line": 170,
+      "scope": "bindDeviceUser tokenless branch",
+      "description": "A header without the exact 'Bearer ' prefix (absent, or lowercase 'bearer') reaches next() unless DEVICE_ROUTES_REQUIRE_AUTH === 'true'. req.body.user_id is not bound to a subject on this path."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/fcm.js",
+      "line": 381,
+      "scope": "heartbeat handler body destructuring",
+      "description": "user_id, fcm_token, device_type and app_version are taken from req.body. Line 385 rate-limits on String(user_id || fcm_token), a value the caller chooses."
+    },
+    {
+      "kind": "sink",
+      "file": "routes/fcm.js",
+      "line": 389,
+      "scope": "supabase.rpc('notif_touch_activity', {p_user_id, p_platform, p_app_version, p_fcm_token})",
+      "description": "The service-role client runs the activity-recording RPC with the caller's user_id and token. The RPC's writes are defined outside this repository."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "routes/fcm.js",
+      "line": 390,
+      "description": "p_user_id is String(user_id).slice(0, 100). The caller's value is only truncated, with no subject binding on the tokenless path."
+    },
+    {
+      "file": "routes/fcm.js",
+      "line": 393,
+      "description": "p_fcm_token is the caller-chosen token, passed together with the caller-chosen user id."
+    },
+    {
+      "file": "routes/fcm.js",
+      "line": 376,
+      "description": "The route comment says it feeds app_user_activity.last_seen_at, which the 'not opened for N days' journeys use."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 154,
+      "description": "anonymousDeviceCallAllowed allows a tokenless call only for a heartbeat without user_id. The flag therefore closes the victim-naming path, but it is off unless explicitly set to 'true'."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 169,
+      "description": "Only the exact 'Bearer ' prefix enters token verification. Any other header, including lowercase 'bearer', takes the tokenless path."
+    },
+    {
+      "file": "routes/fcm.js",
+      "line": 21,
+      "description": "heartbeatAllowed keys on the caller-supplied id. Locally, 20 anonymous calls for the victim's id made the victim's next heartbeat return 429 for that minute."
+    },
+    {
+      "file": "docs/notifications.md",
+      "line": 64,
+      "description": "require_heartbeat (default on): inactive journeys consider only users whose app has called POST /app/heartbeat at least once."
+    },
+    {
+      "file": "docs/notifications.md",
+      "line": 118,
+      "description": "Docs: a token-only call counts as an open for the token's user, and ids that match no known user or device are ignored. Whether a user_id plus token pair rebinds the token is not stated."
+    },
+    {
+      "file": "routes/notifications-v2.js",
+      "line": 368,
+      "description": "The admin user view reads app_user_activity by user_id, so this is product state used by admin tooling."
+    }
+  ],
+  "blockers": [
+    "The definition of notif_touch_activity is not in this repository. It lives in onde-futebol-admin database/migrations/20261105_notifications_v2.sql. Unknown: what it writes for p_user_id (app_user_activity last_seen_at/first_seen or a heartbeat marker), whether it ignores unknown ids, and whether a call with both p_user_id and p_fcm_token inserts, binds or moves that token's user_fcm_tokens.user_id.",
+    "How notif_audience_page and the inactive-journey selection read app_user_activity (require_heartbeat, inactiveForDays, activeWithinDays) is not source-visible here. The downstream push-targeting effect therefore cannot be traced end to end.",
+    "The deployed value of DEVICE_ROUTES_REQUIRE_AUTH on the Coolify and Render services has not been observed. With it set to 'true', the victim-naming path returns 401. Render also runs an older partial port (c9de73e) that may lack bindDeviceUser entirely.",
+    "The route side is reproduced locally in agents/v3-10-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt (H1-H7), pending parent promotion. The database effect cannot be observed without the external migration."
+  ],
+  "validation_plan": {
+    "local": "Apply onde-futebol-admin database/migrations/20261105_notifications_v2.sql to a disposable local Postgres. Seed dummy users A (attacker) and B (victim). Seed user_fcm_tokens rows ('token-A' owned by A, 'token-B' owned by B). Set B's app_user_activity.last_seen_at 30 days back, or leave B with no row. As service_role, call notif_touch_activity(p_user_id => B, p_platform => null, p_app_version => null, p_fcm_token => null) and check whether B's last_seen_at or heartbeat marker changes. Then call it with p_user_id => B and p_fcm_token => 'token-A', and check whether user_fcm_tokens.user_id for 'token-A' changes to B or a new row appears. Also call it with a random unknown UUID and confirm that no row is created. Run notif_audience_page with {mode:'segment', inactiveForDays:14} and the inactive-journey candidate query before and after, and check whether B drops out or becomes eligible. Route-side behaviour is already shown in agents/v3-10-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt.",
+    "deployment": "Read-only owner checks. Confirm the value of DEVICE_ROUTES_REQUIRE_AUTH in the Coolify and Render service settings, and which commit Render runs. In the Supabase SQL editor run SELECT pg_get_functiondef('public.notif_touch_activity'::regproc), and also for notif_audience_page and the journey selection function. Confirm which tables and columns they write and read for p_user_id and p_fcm_token, and whether user_fcm_tokens.user_id can change. Do not send heartbeats to the deployed endpoint."
+  }
+}

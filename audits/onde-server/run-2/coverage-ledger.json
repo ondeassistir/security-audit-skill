@@ -375,6 +375,22 @@
         "method": "source",
         "result": "needs_validation: Memory and CPU growth of render_preview / create_match_image at increasing canvas sizes was not observed. The approved sandbox runner executes only Node and lacks Flask and pytz, and running the Python target code outside the runner is prohibited.; Through Node the path is admin-only (observed). A lower-trust principal reaches the bug only by connecting directly to TCP 5001. That depends on deployment facts outside the repository: the Coolify/Docker network mode, published ports, and which other containers, tenants or hosts share a network with the onde-server container.; The shared impact depends on the onde-server container's memory limit (the Dockerfile sets none), on which process the kernel OOM killer picks (the Python child or Node), and on Coolify's container restart policy.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-02-image-generator-app-py-preview-unbounded",
+        "reviewed_paths": [
+          "Dockerfile",
+          "image-generator/app.py",
+          "image-generator/matchday_summary.py",
+          "image-generator/soccer_image_generator.py",
+          "routes/social.js",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/app.py:preview:unbounded-canvas-size",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material correction only. I checked every trace and evidence path, line and described operation against aeab46f and they hold. app.py:144 and :354 apply int() with no bound, and :386 binds 0.0.0.0. matchday_summary.py:179, 228, 364, 366, 385, 386, 410 and 419 match, as do soccer_image_generator.py:309, 315, 353, 437, 444/457 and 460/471. routes/social.js:832-858, services/image-generator.js:26, 29-30, 76-128, 174-175 and 315, server.js:173-174 and 207, and Dockerfile:53 also match. check-1.txt shows ANON 401, ADMIN 200 and canvas 100000x100000 forwarded verbatim. MAX_IMAGE_PIXELS is not set anywhere. Flask>=3.1 app.run defaults to threaded. The blockers are decisive: the Python sidecar cannot run in the approved runner, and the reachability and OOM facts belong to the deployment. One exactness problem is in validation_plan.local. It said to call MatchdaySummaryGenerator() with no argument. EnhancedSoccerImageGenerator.__init__(self, config) at soccer_image_generator.py:75 requires a config, so that call would raise TypeError before any render. app.py:30 and :40 build it as MatchdaySummaryGenerator(config) with `import config_soccer as config` from the image-generator directory, which app.py:26-28 sets up with sys.path and os.chdir. Only the local plan text changed. The root cause, trace, evidence, blockers, impact and verdict are unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -400,6 +416,13 @@
           "verifier": "v3-20-image-generator-app-py-preview-unbounded",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/app.py:preview:unbounded-canvas-size"
+        }
+      },
+      "phase5": {
+        "image-generator/app.py:preview:unbounded-canvas-size": {
+          "verifier": "v5-02-image-generator-app-py-preview-unbounded",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
@@ -819,6 +842,19 @@
         "method": "source",
         "result": "verified: verified. record checks passed",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-11-routes-fcm-js-app-heartbeat-anonymous-us",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "routes/notifications-v2.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/fcm.js:app-heartbeat-anonymous-user-id",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material wording correction only. Every trace and evidence path and line checks out against aeab46f: server.js:169, routes/fcm.js:21/376/380/381/385/389/390/393, middleware/auth.js:154/169/170/173, docs/notifications.md:64/118, routes/notifications-v2.js:368. The root cause, blockers and validation plan are accurate, and the blockers are decisive: no definition of notif_touch_activity, notif_audience_page or app_user_activity exists anywhere in this repository. One sentence in the description misstated the observed local result. It said the anonymous call and the lowercase 'bearer' call both passed a caller-chosen p_fcm_token. In agents/v3-10-routes-fcm-js-app-heartbeat-anonymous-us/artifacts/out/check-1.txt only H1 carried an attacker token. H2 and H3 (lowercase bearer) named only the victim's user_id, with p_fcm_token null. That sentence is reworded to match the artifact. The verdict, root cause, trace, evidence, blockers, validation plan and fingerprint are unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -856,6 +892,11 @@
           "verifier": "v5-12-routes-fcm-js-register-fcm-token-anonymo",
           "decision": "verified",
           "applied": "verified"
+        },
+        "routes/fcm.js:app-heartbeat-anonymous-user-id": {
+          "verifier": "v5-11-routes-fcm-js-app-heartbeat-anonymous-us",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
@@ -1110,6 +1151,18 @@
         "method": "source",
         "result": "verified: verified. record checks passed",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-19-services-youtube-js-match-videos-anonymo",
+        "reviewed_paths": [
+          "routes/videos.js",
+          "server.js",
+          "services/youtube.js"
+        ],
+        "invariant": "Phase 5 independent record verification of services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1157,6 +1210,11 @@
         },
         "routes/standings.js:memoryCache-unbounded-unvalidated-keys": {
           "verifier": "v5-15-routes-standings-js-memorycache-unbounde",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout": {
+          "verifier": "v5-19-services-youtube-js-match-videos-anonymo",
           "decision": "verified",
           "applied": "verified"
         }
@@ -1813,6 +1871,35 @@
         "method": "source",
         "result": "verified: verified. record checks passed",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-09-own-auth-sql-01-rerun-reverts-sign-in-ha",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "sql/own-auth/03_sign_in_hardening.sql"
+        ],
+        "invariant": "Phase 5 independent record verification of own-auth/sql-01/rerun-reverts-sign-in-hardening",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material wording correction only. All trace and evidence paths and lines check out against aeab46f: routes/own-auth.js:68-69, services/own-auth.js:422/448, 01_own_auth.sql:10-12/84/103/114-117/119-124/136 and grants at 255-265, 03:44/55/62-66, 02:37/49-53/58-65/282-283, and docs/own-auth.md:66/96. The root cause, blockers and validation plan are accurate. The verdict, fingerprint, root cause, trace, evidence, blockers, plan and impact are unchanged. One sentence in the description was wrong. Discord sign-in does not go through a JSON route, so after a re-run of 01 it would not return 'a 500 database_error'. In the GET /auth/discord/callback flow, the RPC's unsupported_provider error goes through call() (services/own-auth.js:437) and becomes AuthError 'database_error'. browserCallback (services/own-auth.js:547-548) then turns that into a 302 redirect back to the app with own_error=database_error. That sentence is the only change.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-08-own-auth-signout-supabase-refresh-token",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 5 independent record verification of own-auth/signOut/supabase-refresh-token-not-revoked",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material repository-line correction only. In routes/own-auth.js, the 204-on-undefined branch of handle() is on line 59 (`if (result === undefined) return res.status(204).end();`), not line 58. Line 58 is `const result = await work(req);`. I changed the evidence line from 58 to 59 and the matching reference in the entrypoint trace description. Everything else checked out against aeab46f. routes/own-auth.js:71 is the unauthenticated /auth/logout route. services/own-auth.js:563-566 calls only onde_auth_session_revoke(sha256) and ignores its boolean. The refresh fallback at services/own-auth.js:467 is limited to tokens of 255 characters or fewer. The SQL lines also match: 01:238-251 updates only onde_auth_sessions on refresh_hash or previous_hash, 02:208 matches `r.token = p_token and not r.revoked`, 02:231/233 are the only revocations, 02:236 is the insert with the p_ttl_days expiry, and 02:176 is the design comment. docs/own-auth.md lines 13, 28, 35 and 91 match. The Android citations at app 0e3d1440 match: UserSession.kt:330-357 (ownAuth split at 336), the markedOwnAuth carry-over at 180, AuthApi.kt:101-107 (scope=local) and OwnAuthSessionTest.kt:128-136. The in-repo admin panels (sources/) use supabase.auth.signOut(). The v3-07 check-1.txt artifact shows logout 204 with only rpc:onde_auth_session_revoke, then refresh 200 after onde_auth_session_refresh and onde_auth_session_from_supabase with the same token. No website client code exists under /home/user/audit-src, so the blockers are decisive and cannot be answered locally. The fingerprint is unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1857,6 +1944,16 @@
           "verifier": "v5-07-own-auth-signaccesstoken-is-anonymous-cl",
           "decision": "verified",
           "applied": "verified"
+        },
+        "own-auth/sql-01/rerun-reverts-sign-in-hardening": {
+          "verifier": "v5-09-own-auth-sql-01-rerun-reverts-sign-in-ha",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
+        },
+        "own-auth/signOut/supabase-refresh-token-not-revoked": {
+          "verifier": "v5-08-own-auth-signout-supabase-refresh-token",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
@@ -4022,6 +4119,22 @@
         "method": "local",
         "result": "needs_validation: The deployed RLS policies and table grants for public.notifications_campaigns and public.notification_journeys (anon and authenticated roles) are not in this repository. The bundled original migration allows 'authenticated' INSERT/UPDATE/DELETE on notifications_campaigns. Whether onde-futebol-admin's 20261105_notifications_v2.sql dropped those policies, and what it set for notification_journeys, can only be checked in the owner's database or that repository.; The body of notif_claim_due_campaigns is not in this repository: which statuses and scheduled_at condition it claims, and whether it claims rows with a NULL server_scope or a NULL audience. Only the comment at workers/campaign-scheduler.js:11-13 documents it.",
         "artifact": "agents/v3-05-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-06-onde-server-services-campaigns-js-execut",
+        "reviewed_paths": [
+          "docs/notifications.md",
+          "server.js",
+          "services/campaigns.js",
+          "services/own-auth.js",
+          "services/push.js",
+          "sources/onde-futebol-admin/database/migrations/create_notifications_campaigns.sql",
+          "workers/campaign-scheduler.js"
+        ],
+        "invariant": "Phase 5 independent record verification of onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+        "method": "source",
+        "result": "replace: replaced_nonmaterial. Non-material wording and line corrections only. The verdict, root cause, trace, execution input, observed result, impact and blockers are unchanged. Every trace and evidence location was rechecked at aeab46f: workers/campaign-scheduler.js:89/108-121/128-132; services/campaigns.js:51, 104, 195-211, 245-313, 382, 456-498; services/push.js:182, 289; routes/notifications-v2.js:58, 492, 508, 654, 662; services/own-auth.js:327-331; create_notifications_campaigns.sql:44-59; docs/notifications.md:6. The cited artifact agents/v3-05-onde-server-services-campaigns-js-execut/artifacts/out/check-1.txt shows exactly what the record says. Two corrections: (1) server.js evidence: the DISABLE_WORKERS block is lines 190-197, not 192-198. (2) The description said only server.js changed between e794c3a and aeab46f. In fact services/own-auth.js also changed by one line, a new user_deleted error mapping at line 435, which does not touch signAccessToken. The cited path files are otherwise unchanged.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -4043,6 +4156,13 @@
           "verifier": "v3-05-onde-server-services-campaigns-js-execut",
           "decision": "needs_validation",
           "record_fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation"
+        }
+      },
+      "phase5": {
+        "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation": {
+          "verifier": "v5-06-onde-server-services-campaigns-js-execut",
+          "decision": "replace",
+          "applied": "replaced_nonmaterial"
         }
       }
     }
