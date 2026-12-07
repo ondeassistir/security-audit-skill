@@ -1,0 +1,21 @@
+{
+  "v3-01-image-generator-app-py-app-run-host-0-0": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated",
+  "v3-02-image-generator-soccer-image-generator-p": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+  "v3-03-image-generator-soccer-image-generator-p": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+  "v3-04-middleware-auth-js-requirebasicauth-shar": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+  "v3-05-onde-server-services-campaigns-js-execut": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+  "v3-06-own-auth-signaccesstoken-is-anonymous-cl": "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+  "v3-07-own-auth-signout-supabase-refresh-token": "own-auth/signOut/supabase-refresh-token-not-revoked",
+  "v3-08-own-auth-sql-01-rerun-reverts-sign-in-ha": "own-auth/sql-01/rerun-reverts-sign-in-hardening",
+  "v3-09-reel-encoder-server-js-authorised-token": "reel-encoder/server.js:authorised:token-fail-open",
+  "v3-10-routes-fcm-js-app-heartbeat-anonymous-us": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+  "v3-11-routes-fcm-js-register-fcm-token-anonymo": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+  "v3-12-routes-public-proxies-anonymous-api-foot": "routes/public-proxies:anonymous-api-football-no-rate-limit",
+  "v3-13-routes-standings-js-getcachedstandings-u": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+  "v3-14-routes-standings-js-memorycache-unbounde": "routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+  "v3-15-routes-standings-js-publicrouter-get-roo": "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+  "v3-16-routes-tennis-js-tournament-proxy-anonym": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+  "v3-17-server-js-cors-lovable-wildcard-credenti": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
+  "v3-18-services-youtube-js-match-videos-anonymo": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+  "v3-19-sql-wiki-migration-03-copy-tables-sh-pg": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+}
