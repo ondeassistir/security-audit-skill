@@ -1,0 +1,7 @@
+A: q="x&country=us", country=br => /filmes/v1/search?[["country","br"],["q","x&country=us"]]
+B: q="x", country=us (old-scheme collision partner) => /filmes/v1/search?[["country","us"],["q","x"]]
+C: q=["a","b"] => /filmes/v1/search?[["q",["a","b"]]]
+D: q="a,b" => /filmes/v1/search?[["q","a,b"]]
+E: q={x:"1"} => /filmes/v1/search?[["q",{"x":"1"}]]
+F: q="[object Object]" => /filmes/v1/search?[["q","[object Object]"]]
+distinct keys: 6 of 6

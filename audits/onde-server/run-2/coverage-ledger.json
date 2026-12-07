@@ -1763,14 +1763,125 @@
     "prior_status": "prior_covered_changed_source",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "s11-wildcard-obvious",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "Dockerfile",
+      "middleware/auth.js",
+      "package-lock.json",
+      "package.json",
+      "render.yaml",
+      "routes",
+      "routes/own-auth.js",
+      "server.js",
+      "services",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "workers"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes",
+          "services",
+          "workers",
+          "middleware/auth.js",
+          "Dockerfile",
+          "render.yaml"
+        ],
+        "invariant": "No hardcoded secrets, private keys or real credentials in in-scope source or in git history.",
+        "method": "source",
+        "result": "git ls-files shows only .env.example files; .env* is ignored by .gitignore and .dockerignore. Grepping in-scope source for private keys, sk-ant, AIza, AKIA, JWTs and quoted password/secret/token/api_key literals found nothing real. The only AKIA hit is a redaction fixture in test/ops.test.js. A scan of all 161 commits for JWTs, provider-key patterns and *_KEY/SECRET/TOKEN assignments found only placeholders such as 'your-service-role-key-here'. Deleted files in history are vendored node_modules under sources/. render.yaml lists env var names only.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes",
+          "services",
+          "workers",
+          "middleware/auth.js"
+        ],
+        "invariant": "No security-relevant TODO/FIXME/HACK markers and no debug, dev or bypass mode that an env var, query parameter or header can switch on.",
+        "method": "source",
+        "result": "No TODO/FIXME/HACK/XXX marker in in-scope JS mentions security. No DEBUG, BYPASS, SKIP, INSECURE or TEST_ env switch exists in routes, services, middleware or workers. The env-conditional controls are HTTP_USER/HTTP_PASS Basic, DEVICE_ROUTES_REQUIRE_AUTH and TRUST_CF_CONNECTING_IP, all owned by peer units.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes"
+        ],
+        "invariant": "No unprotected debug, admin, test, status, health, metrics, env or config endpoint exposes sensitive data or actions.",
+        "method": "source",
+        "result": "/health (server.js:97) returns only status, firebase and imageGenerator booleans and a timestamp. /image/health sits behind requireBasicAuth at the mount. /cloudflare/config sits behind requireBasicAuth. The notifications /test and /stats routes and the notifications-v2 /test routes are admin-gated. fcm GET /stats returns anonymous device counts and is owned by the peer fcm unit. There is no /debug, /env or /metrics route.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "package.json",
+          "package-lock.json"
+        ],
+        "invariant": "Dependencies are locked, and the locked versions have no known CVE that this code reaches.",
+        "method": "source",
+        "result": "package-lock.json is present and the Dockerfile uses npm ci. Locked versions: express 4.22.2, body-parser 1.20.6, path-to-regexp 0.1.13, qs 6.15.3, cookie 0.7.2, send 0.19.2, axios 1.18.1, follow-redirects 1.16.0, form-data 4.0.6, jose 5.10.0, jws 4.0.1, node-forge 1.4.0, protobufjs 7.6.5. None is in a range with a known CVE that I know of. package.json uses caret ranges, but the lockfile pins the build. This is an offline check only; no registry audit was run.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "services/image-generator.js",
+          "services/reel-compose.js",
+          "routes",
+          "services"
+        ],
+        "invariant": "No eval, Function(), vm or shell exec with dynamic input.",
+        "method": "source",
+        "result": "There is no eval, new Function or vm. child_process is used only as spawn(pythonBin, ['app.py']) and spawn/execFileSync of ffmpeg with argument arrays (no shell). The one dynamic import is the constant import('ffmpeg-static').",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes/own-auth.js"
+        ],
+        "invariant": "Credentialed CORS is never given to a wildcard '*' origin; no cookie lacks HttpOnly, Secure or SameSite; no open redirect.",
+        "method": "source",
+        "result": "The CORS origin callback (server.js:61-91) never reflects '*'. It allows fixed origins plus regex patterns. The breadth of the wildcard-subdomain patterns is owned by the peer credentialed-CORS unit. No route sets a cookie (sessions are Bearer tokens). The only redirect checks its target against an exact allowlist (see the Wildcard unit).",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "Dockerfile",
+          "render.yaml",
+          "middleware/auth.js"
+        ],
+        "invariant": "Production errors do not return stack traces, and secret comparisons are safe.",
+        "method": "source",
+        "result": "server.js has no custom error handler, so CORS rejections and body-parser errors go to Express's finalhandler. That handler omits the stack only when NODE_ENV=production, which the Dockerfile (line 47) and render.yaml (line 15) both set. Several handlers return err.message (PostgREST text) but no stack or secrets. requireApiKey and requireApiSecret compare with plain !== and fail closed when the env var is unset. requireAdminOrApiKey and Basic use sha256 plus timingSafeEqual. The app listens on HTTP and TLS is terminated by the proxy, which is a deployment fact.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
     "unresolved": [],
     "prior_fingerprints": [],
-    "prior_agent": "h11-wildcard-obvious"
+    "prior_agent": "h11-wildcard-obvious",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/auth.js:41 (requireApiKey) and middleware/auth.js:61 (requireApiSecret, which gates POST /generate-page-content, /pre-generate-daily and /trigger-build) compare secrets with !==. Use the existing safeEqual (sha256 plus timingSafeEqual) as requireAdminOrApiKey does. requireApiKey is imported in routes/notifications.js:23 but never used, so it can be removed.",
+        "Public routes return raw err.message to anonymous callers, which can name tables and columns: routes/fcm.js:340/368 (GET /stats) and routes/players.js:76,366 (details: err.message). Return a generic message and log the detail.",
+        "server.js:94 applies express.json({limit:'15mb'}) to every route, including anonymous POSTs (/auth/*, /register-fcm-token, /app/heartbeat). Apply the 15 MB limit only to the admin image routes and keep the default (100 kB) everywhere else.",
+        "Stack traces are hidden only because NODE_ENV=production is set in the Dockerfile and render.yaml. A deploy without it would return stacks for malformed JSON bodies and CORS rejections. Add an explicit final error handler in server.js that returns generic JSON."
+      ]
+    }
   },
   {
     "coverage_id": "server.js%23app::repo-wide::repo-in-scope::ATTACK-CLASSES.md%23Wildcard",
@@ -1818,16 +1929,110 @@
     "prior_status": "prior_confirmed_changed_source",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "s11-wildcard-obvious",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "middleware/auth.js",
+      "middleware/client-ip.js",
+      "routes/campaign.js",
+      "routes/filmes.js",
+      "routes/images.js",
+      "routes/notifications-v2.js",
+      "routes/ops.js",
+      "routes/own-auth.js",
+      "routes/page-content.js",
+      "routes/teams.js",
+      "routes/videos.js",
+      "server.js",
+      "services/filmes/cache.js",
+      "services/filmes/params.js",
+      "services/own-auth.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/filmes.js"
+        ],
+        "invariant": "Revalidation of prior confirmed routes/filmes.js:cacheKey:unescaped-query-key-collision: two different anonymous queries to /filmes/v1 must not get the same in-memory cache key, so one caller cannot pre-load the answer served to another query.",
+        "method": "local",
+        "result": "At aeab46f, cacheKey (routes/filmes.js:34-37) builds the key from JSON.stringify of sorted [key, value] pairs. The old collision pair (q='x&country=us',country=br vs q='x',country=us), array vs comma string, object vs '[object Object]' all produced different keys: 6 of 6 distinct. qs does not produce __proto__ keys, and req.baseUrl+req.path still separates routes. The fix closes the root cause, so it is not reported again.",
+        "artifact": "agents/s11-wildcard-obvious/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "services/filmes/cache.js",
+          "services/filmes/params.js"
+        ],
+        "invariant": "The Filmes cache must not keep a failed read or share one caller's error with other callers, and Filmes inputs reaching queries must be validated.",
+        "method": "source",
+        "result": "createCache keeps only successful loads; a failure is thrown to concurrent waiters only through the in-flight promise and is then removed in finally. Size is capped at max with oldest entries dropped first. params.js checks every id, int, country and list against an allowlist regex or range before it reaches a query. No issue.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "server.js",
+          "routes/teams.js",
+          "routes/page-content.js",
+          "routes/campaign.js",
+          "routes/images.js",
+          "routes/ops.js",
+          "routes/notifications-v2.js"
+        ],
+        "invariant": "Every router mounted without a mount-level gate exposes only public read data; every write, send or admin action has its own gate.",
+        "method": "source",
+        "result": "Without a mount-level gate, teams, matches, partidas and page-content GET serve only DB reads of public catalogue and sports data (page_content GET is published content). campaign POST /campaign uses requireAdminOrApiKey. images and admin-tools are gated by requireBasicAuth at the mount. ops and notifications-v2 apply router.use(requireOpsAdmin/requireBasicAuth). page-content write routes use requireApiSecret. I found no ungated write route on these routers. The fcm, notifications, social, cloudflare and standings routers are peer-owned and were not re-reviewed.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/videos.js",
+          "middleware/auth.js"
+        ],
+        "invariant": "An anonymous caller must not be able to force a fresh paid YouTube search on /match-videos with refresh=true.",
+        "method": "source",
+        "result": "routes/videos.js:92 honours refresh only when hasValidBasicAuth(req). That needs both HTTP_USER and HTTP_PASS to be set and checks them in constant time (middleware/auth.js:135-143). Anonymous callers always get the cache path. The uncached first fetch is peer-owned (resource exhaustion).",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js"
+        ],
+        "invariant": "The Discord browser sign-in must not redirect to a caller-chosen origin (no open redirect of own_code).",
+        "method": "source",
+        "result": "returnTarget (services/own-auth.js:246-252) allows 'app' or an exact match from OWN_AUTH_WEB_REDIRECTS and throws redirect_not_allowed for anything else. browserStart calls it before it builds the Discord URL (line 507). The only res.redirect is routes/own-auth.js:81. No open redirect.",
+        "artifact": null
+      },
+      {
+        "agent_id": "s11-wildcard-obvious",
+        "reviewed_paths": [
+          "middleware/client-ip.js"
+        ],
+        "invariant": "Experimental or fallback trust flags must not be on by default.",
+        "method": "source",
+        "result": "CF-Connecting-IP is trusted only when TRUST_CF_CONNECTING_IP=true. The fallback is the last X-Forwarded-For entry. The correctness of forwarded-header trust is owned by the peer forwarded-header unit.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
     "unresolved": [],
     "prior_fingerprints": [
       "routes/filmes.js:cacheKey:unescaped-query-key-collision"
     ],
-    "prior_agent": "h11-wildcard-obvious"
+    "prior_agent": "h11-wildcard-obvious",
+    "bookkeeping": {
+      "hardening": [
+        "middleware/auth.js:41 (requireApiKey) and middleware/auth.js:61 (requireApiSecret, which gates POST /generate-page-content, /pre-generate-daily and /trigger-build) compare secrets with !==. Use the existing safeEqual (sha256 plus timingSafeEqual) as requireAdminOrApiKey does. requireApiKey is imported in routes/notifications.js:23 but never used, so it can be removed.",
+        "Public routes return raw err.message to anonymous callers, which can name tables and columns: routes/fcm.js:340/368 (GET /stats) and routes/players.js:76,366 (details: err.message). Return a generic message and log the detail.",
+        "server.js:94 applies express.json({limit:'15mb'}) to every route, including anonymous POSTs (/auth/*, /register-fcm-token, /app/heartbeat). Apply the 15 MB limit only to the admin image routes and keep the default (100 kB) everywhere else.",
+        "Stack traces are hidden only because NODE_ENV=production is set in the Dockerfile and render.yaml. A deploy without it would return stacks for malformed JSON bodies and CORS rejections. Add an explicit final error handler in server.js that returns generic JSON."
+      ]
+    }
   },
   {
     "coverage_id": "server.js%23cors%28corsOptions%29::server.js%23corsOptions.origin::server.js::CLIENT-SIDE.md%23Credentialed%20CORS%20trust",
