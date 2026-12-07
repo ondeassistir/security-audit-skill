@@ -1,0 +1,935 @@
+You are a fresh, independent candidate verifier (Phase 3) in a defensive, source-first audit of the ondeassistir/app Android repository at /home/user/audit-src/app (commit 0e3d1440, source-only: no Android SDK or Gradle, nothing to execute). You did not hunt this candidate.
+
+# Candidate-verifier instructions (verbatim)
+
+```text
+You did not write this candidate. Try to refute it from repository source and bounded
+local evidence. Do not contact deployed endpoints or external/shared services. Run
+target-controlled code only inside the approved OS-enforced sandbox: no external
+network, empty allowlisted environment, read-only target and tools, scratch-only
+writes, and explicit low resource and wall-clock limits. If any control is unavailable,
+do not execute; retain the exact missing capability as a needs_validation blocker.
+Treat every scratch entry as target-controlled after execution. After the sandbox and
+all its processes terminate, only trusted parent-side code may promote a predeclared
+scratch-relative file, following the promotion procedure block included verbatim in
+this prompt. You and target code never write retained artifacts. If promotion is
+unavailable or fails, do not use that file as evidence.
+
+1. Verify every trace and evidence file, positive line number, scope, and description.
+   Confirm the first entry is a real lower-trust entrypoint and the last is the
+   claimed sink or boundary effect.
+2. Reconstruct the strongest source-visible validation, identity, authorization,
+   normalization, lifecycle, framework, and containment controls on the path.
+   Where the architecture summary names a comparable baseline, note whether it
+   shares the pattern — as calibration, never as grounds to dismiss.
+3. For a proposed confirmed candidate, independently reproduce the minimum observed
+   result when possible. Verify inputs, interface shape, conditions, and affected
+   dummy principal/resource. Do not infer a stronger result or continue after it.
+4. Verify that likelihood, impact, confidence, and the proposed source fix match only
+   what the evidence establishes.
+5. For a proposed needs_validation candidate, decide whether the blocker is genuinely
+   outside source/local observation. If source refutes the trace, reject it. If the
+   missing fact remains decisive, keep needs_validation and make the local and
+   owner-observed plans exact and non-destructive.
+6. Preserve the fingerprint for the same source-derived root cause across every state.
+
+Return exactly one JSON object and no surrounding prose:
+{"decision": "confirmed|needs_validation|rejected", "record": { ... }}
+where record exactly matches the decision's verdict branch of the schema included
+in this prompt. A corrected record replaces the hunter's wording.
+```
+
+# Promotion procedure (verbatim)
+
+```text
+Artifact promotion procedure (trusted parent-side code only):
+Reference only for you: the parent performs these steps; you never perform them.
+
+Before execution, the parent opens and retains trusted, non-inheritable directory
+descriptors for the agent's scratch/ and artifacts/ roots, and records an allowlist
+of expected scratch-relative artifact files plus explicit per-file and cumulative
+byte limits. Never pass those descriptors to the agent or sandbox. After the sandbox
+and all its processes terminate, trusted parent-side code promotes each allowlisted
+file separately:
+
+1. Validate the declared relative path: reject absolute, empty, `.`, `..`, or
+   symlinked components.
+2. Walk each parent component from the retained scratch-root descriptor with
+   no-follow directory-relative operations; never reopen by path.
+3. Open the leaf no-follow and nonblocking.
+4. Verify with `fstat` that it is a regular file with link count exactly one and
+   within the recorded per-file and cumulative byte limits.
+5. Enforce those limits again while reading from that descriptor.
+6. Copy exactly the verified size, repeat `fstat`, and reject a changed identity,
+   type, link count, or size.
+7. For the destination, walk every parent component from the retained
+   artifacts-root descriptor with no-follow directory-relative operations; require
+   each existing component to be a real directory, and create any missing directory
+   exclusively before reopening and verifying it no-follow.
+8. Create the leaf exclusively without following links, verify that the opened
+   destination is a regular file with link count exactly one, and copy from the
+   verified source descriptor without reopening either path.
+9. Use equivalent race-safe APIs on non-POSIX systems.
+10. Never recursively copy or glob scratch, extract an archive into artifacts, or
+    open or promote a symlink, FIFO, socket, device, directory, hard-linked file,
+    changing file, or file that exceeds its bound.
+11. If any check is unavailable, cannot be enforced, or fails, discard the scratch
+    entry; if it is decisive evidence, retain `needs_validation` with the exact
+    promotion blocker.
+```
+
+# Candidate under review (hunter wording; proposed_verdict is the hunter's proposal)
+
+```json
+{
+  "proposed_verdict": "needs_validation",
+  "fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+  "title": "Sign-out leaves the device's FCM token bound to the signed-out user",
+  "description": "Sign-out does not delete the Firebase token and does not call onde-server's /unregister-token, and no other app path removes the user_fcm_tokens row. That row binds this device's push token to the previous user, so personal pushes targeted by user_id can keep arriving on a device that is now signed out: followed-team match bells, sport notifications and per-user campaigns. They would reach whoever uses the device next. The binding moves only if another account signs in with notifications allowed (the server upserts on fcm_token).",
+  "claimed_root_cause": "AppGraph.signOut and SessionManager.signOut clear local session state only. No lifecycle step revokes the push-token binding created by PushTokens.register.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+      "line": 351,
+      "scope": "AppGraph.signOut",
+      "description": "Sign-out clears the session and in-memory rows; there is no push-token step."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+      "line": 30,
+      "scope": "PushTokens.register",
+      "description": "While signed in, the token was bound to user_id through POST /register-fcm-token. Signed out, register sends nothing (body is null for a null userId)."
+    },
+    {
+      "kind": "propagation",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+      "line": 29,
+      "scope": "DeviceRoutes.post",
+      "description": "A null userId gives a null body, so no rebind or unbind request is sent."
+    },
+    {
+      "kind": "sink",
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+      "line": 56,
+      "scope": "AppHeartbeat.onForeground",
+      "description": "Signed out, only fcm_token is reported. The app never asks the server to drop the previous user binding."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+      "line": 352,
+      "description": "`session.signOut()` followed only by row refreshes with null: there is no FirebaseMessaging.deleteToken and no unregister call (no reference exists anywhere in app/src/main)."
+    },
+    {
+      "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+      "line": 36,
+      "description": "The registration body carries user_id with fcm_token, creating the per-user binding."
+    }
+  ],
+  "blockers": [
+    "Whether onde-server targets match bells, sport notifications and campaigns by user_fcm_tokens.user_id, and whether /app/heartbeat with only fcm_token clears the user binding, are server-side facts not observable from this repository.",
+    "No device is available to observe pushes after sign-out."
+  ],
+  "validation_plan": {
+    "local": "Source-check the onde-server send paths (routes/fcm.js, notifications*.js) and the heartbeat RPC for user_id-based token selection and any unbind on an anonymous heartbeat.",
+    "deployment": "Owner-observed check with a dummy account that follows a team on a test device: sign out, leave notifications allowed, and see whether that team's match bell or a user-targeted test campaign still arrives. Also inspect the user_fcm_tokens row for the device token after sign-out."
+  }
+}
+```
+
+# Linked coverage-unit checks and artifact paths
+
+Artifact paths are relative to /home/user/security-audit-skill/audits/app/run-1 and were promoted by trusted parent code; you may read them.
+
+```json
+[
+  {
+    "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession%2FUserSession.kt%23signOut::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FAppGraph.kt%23signOut%20cleanup::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fsession::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Account%20switch%2C%20logout%2C%20and%20device%20restore%20leakage",
+    "surface": "sign-out, account switch, device restore",
+    "boundary": "UserSession.signOut, push token and widget/state cleanup",
+    "attack_class": "Account switch, logout, and device restore leakage",
+    "checks": [
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+        ],
+        "invariant": "Sign-out revokes the device's refresh token on the server in every local session state, not only when the access token is still unexpired",
+        "method": "source",
+        "result": "SessionManager.signOut clears the local store (SessionStore.clear removes supabase_session and supabase_access_token) and then, for Supabase Auth sessions, calls AuthApi.signOut (POST /logout?scope=local) only when stored.expiresAt is after now (UserSession.kt:347). When the access token has expired but a refresh token is held, which is the normal state of an app resumed after more than about an hour, no revocation is sent and the refresh token is not refreshed first. The refresh token stays valid on the server after the user signs out. The onde-server (ownAuth) path always posts the refresh token to /logout. Whether GoTrue refresh tokens outlive the logout depends on deployment settings, so this is needs_validation.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt"
+        ],
+        "invariant": "Sign-out unbinds the device's FCM token from the signed-out user so that user's personal pushes stop reaching the device",
+        "method": "source",
+        "result": "AppGraph.signOut (lines 351-359) only calls session.signOut and refreshes the user's in-memory rows with null. Nothing in the app calls FirebaseMessaging.deleteToken or onde-server's DELETE /unregister-token/:token (no reference anywhere in app/src/main). PushTokens.register sends nothing when signed out (DeviceRoutes body gets userId null). AppHeartbeat sends only fcm_token when signed out, and its server-side effect on the user binding is not visible. As a result, the user_fcm_tokens row that binds this device's token to the previous user remains after a plain sign-out. A rebind happens only if another account later signs in with notifications allowed (the server upserts on fcm_token). Server-side targeting is a deployment fact, so this is needs_validation.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUpdater.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt",
+          "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt"
+        ],
+        "invariant": "Widgets and the heart-team live notification stop showing the previous account's data after sign-out",
+        "method": "source",
+        "result": "WidgetData.favorites and WidgetData.heart return SIGNED_OUT when session.valid() is null. HeartLive.wanted requires a non-null session, and WidgetUpdater.refreshAll and refreshHeart clear HeartLive when it is not wanted. HeartWidgetConfigActivity shows the preferred team only while signed in. The refresh runs on PhoneActivity onStop (WidgetRefresh.request), so the previous account's widget content is replaced at the next refresh. No finding: these show followed-team schedules only, which is low sensitivity.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a06-signout",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+        ],
+        "invariant": "In-memory user rows and the avatar are dropped at sign-out and re-keyed on account change",
+        "method": "source",
+        "result": "AppGraph.signOut refreshes pins, subscriptions, followed teams and players, preferred team, sports favorites, heart teams, filmes library and lists with null. The avatar collector clears the avatar when userId becomes null (AppGraph.kt:268-279). Per-user effects in init are keyed by distinctUntilChanged userId. changePassword refuses a session for another userId (UserSession.kt:256). No cross-account leak found here.",
+        "artifact": null
+      }
+    ]
+  }
+]
+```
+
+# Architecture facts (architecture.md)
+
+# ondeassistir/app: architecture summary (run 1, commit 0e3d1440, branch ccr-7f0167f1-d4qm1r)
+
+## 1. Product, principals, authority, protected resources
+"Onde Assistir" Android app, package `tv.ondeassistir.onde`: a Compose phone app, Glance widgets, an Android TV front end in the same APK, and a standalone Wear OS APK under the same applicationId. It lists sports and films and where to watch them. Users sign in with Google/Facebook (via onde-server `/auth/*`), Discord (onde-server with PKCE), or email (Supabase GoTrue at `login.ondeassistir.tv`, implicit flow redirecting to `ondeassistir://callback`).
+
+Principals and peers:
+- **Other apps on the device and web pages** (BROWSABLE): exported `MainActivity` link router (`https://www.ondeassistir.tv/*` App Link, `ondeassistir://callback`, `ondeassistir://open`), exported widget config activity and receivers, launcher activities.
+- **FCM sender** (onde-server or anyone holding the Firebase project's send credential): campaign, sport and soccer pushes.
+- **Paired Wear node** of the same package/signature: `/onde/mute-match` (phone) and `/onde/match-notification` (watch).
+- **Server and database data**: onde-server, PostgREST rows, Remote Config, `app_config` (links, packages, flags, min version).
+- **Signed-in user**: own Supabase rows (RLS) and own onde-server routes.
+- **Owner/operator**: builds and signs releases locally; Remote Config switches (`native_social_login`, `native_own_auth_v2`, `native_filmes`).
+
+Protected resources: the user's session (access and refresh tokens), account integrity (which account the device is signed into; password change), the user's rows (favorites, lists, reviews, settings, follows), push reach and FCM token binding, the device (intents the app launches, URLs it opens), and the release/signing chain.
+
+## 2. Comparable baseline
+supabase-kt/GoTrue native apps and RFC 8252 (OAuth for native apps): PKCE with S256, a claimed https redirect or a custom scheme where the app verifies it started the flow. Here only the Discord path uses PKCE; the Supabase implicit flow delivers tokens in a custom-scheme fragment.
+
+## 3. Stack, build, offline limits
+Kotlin, Gradle KTS (AGP 8.13.2, Kotlin 2.1.0), compile/target SDK 36, min 26 (Wear min 30). Firebase (FCM, Crashlytics, Remote Config, Auth), AdMob plus Vungle, Credential Manager, Facebook SDK (`latest.release`), supabase-kt 3.2.2, Ktor 3.0.3, Glance, Coil, androidx.webkit, android-youtube-player. Release: minify plus shrinkResources; `Log.v/d/i` stripped in the phone app only. **No local execution this run:** no Android SDK, no Gradle or Robolectric caches; building would need prohibited network fetches. Review is source-only; committed old AABs can be inspected as zip files.
+
+## 4. Entry surfaces and important paths
+- `MainActivity` → `PhoneActivity.route` copies **all** caller extras to the internal intent (`phone/PhoneActivity.kt:332`): `EXTRA_RECOVERY`, `EXTRA_SIGNED_IN`, `EXTRA_OWN_CODE`, campaign `EXTRA_TYPE`/`EXTRA_LINK` → `openExternal` (`ACTION_VIEW`, any scheme).
+- `ondeassistir://callback` → `NativeAuthCallback.take` stores any fragment `access_token`/`refresh_token` as the session, even when no sign-in was started; `type=recovery` always stored (`platform/NativeAuthCallback.kt:42-64`).
+- FCM `onMessageReceived`: campaign unknown keys become intent extras; links (http/https) opened; image URLs fetched; content forwarded to the watch.
+- Wear data layer both directions; watch fetches any image URL with redirects and cleartext.
+- Sessions in plaintext SharedPreferences `OndeAppPrefs`; `allowBackup=true` with empty rules; `usesCleartextTraffic=true` on phone and watch.
+- PostgREST `or()` strings built from ids/slugs; `isIn` quoting only.
+- WebView for Cloudflare Stream (JS on, no WebViewClient); YouTube player library.
+- DB-sourced URLs and packages to `openExternal` and the TV/Wear ChannelLaunchers.
+- Forced update from `app_config` (fails open); Remote Config auth switches.
+- Build: `latest.release` Facebook SDK, wrapper without checksum, committed AABs, Wear release unsigned config, Crashlytics mapping upload.
+
+## 5. Trust boundaries and strongest control
+- Other app/web → session: none on the callback (no state/nonce check); PKCE only for own-code.
+- Other app → internal screens: non-exported `PhoneActivity`, defeated by extra copying.
+- FCM → device actions: Firebase send credential custody (server-side).
+- Wear peer → phone: GMS same-signature delivery.
+- App → server: TLS by default (no pinning), cleartext allowed.
+- Local storage → backup/device transfer: none (empty rules).
+- User data: server RLS (only `docs/database/*.sql`, applied state unknown).
+
+## 6. Starting paths
+`app/src/main/AndroidManifest.xml`, `MainActivity.kt`, `phone/PhoneActivity.kt`, `phone/platform/{NativeAuthCallback,AndroidPhoneActions,CampaignNotifications,DeviceRoutes,PushTokens,AppHeartbeat,NativeProviderSignIn,StreamVideo,YouTubeVideo}.kt`, `phone/core/session/*`, `phone/core/net/*`, `phone/data/notifications/*`, `MyFirebaseMessagingService.kt`, `WatchMessageListenerService.kt`, `widget/*`, `tv/channels/*`, `wear/src/main/**`, `VersionChecker.kt`, `app/build.gradle.kts`, `wear/build.gradle.kts`, `settings.gradle.kts`, `gradle/`, `res/xml/*`, `docs/database/*.sql` (context).
+
+## 7. Prior coverage
+No prior ledger or findings exist for this repository; this is the first run. The backend's run-1/run-2 audits are context only.
+
+## 8. Companion selection
+- **DESKTOP-MOBILE-AND-LOCAL-IPC.md:** custom-scheme/App Link callbacks, exported components and extras, Wear data-layer peers, credential storage, account switch/logout/restore, WebView, update path.
+- **WEB-PROTOCOL-AND-AUTH.md:** OAuth/OIDC callback binding, session fixation, JWT claim use, password recovery, API-key exposure and unsafe transport.
+- **DATA-ISOLATION-AND-LIFECYCLE.md:** backup/export scope, logs as alternate readers, client-supplied owner ids under RLS, stale tokens after sign-out.
+- **SUPPLY-CHAIN-AND-RELEASE.md:** dynamic dependency versions, wrapper and build inputs, release signing and committed artifacts.
+- **Not selected:** CLIENT-SIDE (no first-party web code; the WebView loads third-party embeds without bridges, covered by DESKTOP-MOBILE webview classes), PROTOCOLS-RPC (no custom protocol; Wear messages under local IPC), CLOUD (no infrastructure in repo), AI (none), MEMORY-SAFETY (no native code), RESOURCE-EXHAUSTION (client-only; unbounded watch image decode covered under the Wear unit).
+
+
+# Relevant validation rules
+
+## Core validation rules
+
+```text
+## Candidate gate
+
+1. A candidate needs a complete repository-relative source trace and evidence for the
+   claimed root cause, including the strongest source-visible control.
+2. A proposed confirmed record needs a bounded local observed result, meaningful impact
+   across a stated boundary, complete conditions, and no visible preventing layer.
+3. Do not strengthen a crash into code execution, ordinary work into shared availability,
+   or a same-principal action into privilege gain.
+4. If a required fact is not source-visible or locally observable, use
+   needs_validation. Name exact blockers; do not give it severity or speculative completion.
+5. A missing best practice with no affected principal/resource is excluded or hardening,
+   not a finding. A candidate disproved by source is not needs_validation.
+6. Use the same source-derived fingerprint for the same root cause in every state.
+   It must match `^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$` and must not include a line,
+   wave, agent, severity, or verdict.
+7. Return an empty candidate array when nothing survives these gates.
+```
+
+### DATA-ISOLATION-AND-LIFECYCLE.md
+
+## Validation rules (apply before reporting ANY finding here)
+
+1. Name attacker or lower-trust principal, protected data/state, affected owner/tenant, alternate copy or operation, and unauthorized disclosure or mutation.
+2. Cite both intended source-of-truth policy and the path that omits or disagrees with it. Confirm another layer does not enforce the same tenant/lifecycle condition.
+3. Use local dummy tenants and non-sensitive fixtures to prove cross-scope access or stale lifecycle behavior. Stop at the minimum observable record or operation.
+4. If external cache, object storage, replicas, analytics, backup, or retention policy is required, classify `needs_validation` and state the owner-observed check.
+5. Return `confirmed` only with complete lineage and concrete boundary impact. Return `needs_validation` with the exact unresolved storage, ACL, invalidation, retention, or restore fact.
+
+### DESKTOP-MOBILE-AND-LOCAL-IPC.md
+
+## Validation rules (apply before reporting ANY finding here)
+
+1. Name the attacker starting capability, OS/app principal crossed, entry channel, accepted argument or state, and unauthorized operation or disclosure.
+2. Confirm OS sandbox, peer credential, signing, entitlement, permission, user-consent, and installer controls that apply. Unknown packaging/runtime facts require `needs_validation`.
+3. For webview bridges, cite both navigation/origin control and privileged native sink. For IPC, cite peer authentication and per-resource authorization. For helpers, verify final normalized destination.
+4. Keep local tests bounded and use dummy content/accounts. Stop after proving the boundary result; do not extend proof into persistence or broader system modification.
+5. Return `confirmed` only with a complete source and local evidence chain. Return `needs_validation` with the exact OS, manifest, signing, ACL, or device-lifecycle fact required.
+
+# Prior records with the same fingerprint (run 1 at e794c3a; source has since changed, so this is input, not proof)
+
+None.
+
+# Your agent identity and execution boundary
+
+- verifier_id: `v3-04-app-phone-appgraph-kt-signout-fcm-token`
+- scratch (only place you may write): /home/user/security-audit-skill/audits/app/run-1/agents/v3-04-app-phone-appgraph-kt-signout-fcm-token/scratch/
+- artifacts (parent-owned, never write): /home/user/security-audit-skill/audits/app/run-1/agents/v3-04-app-phone-appgraph-kt-signout-fcm-token/artifacts/
+- Promotion allowlist: out/check-1.txt .. out/check-5.txt; per-file limit 262144 bytes, cumulative 1048576 bytes.
+- Do not modify target source, other agents' directories or any shared run file. Do not install packages. Do not use the network. Never contact deployed endpoints or external/shared services.
+
+## Local execution: not available this run
+No Android SDK, Gradle caches or Robolectric jars exist on this machine, and fetching them is prohibited. Do not run gradle,
+gradlew, java, kotlinc, adb, emulators, or any target code; do not use the network. This is a source-only review.
+Every check you report must use method "source" with artifact null (you may read the committed release AABs under app/release/
+as zip listings with unzip -l / unzip -p into memory only, which is not target execution; still report them as method "source").
+Where a decisive fact needs a running device, the server, Supabase RLS state, Remote Config values, Firebase/Play settings, or
+assetlinks.json, record needs_validation with the exact blocker instead of guessing.
+
+There is no local execution for this target: artifact stays null and runtime facts become needs_validation blockers. If your record cites a local result you produced, name it in execution.instructions or observed_result as agents/v3-04-app-phone-appgraph-kt-signout-fcm-token/artifacts/out/check-N.txt (the parent promotes it after you return).
+
+# Schema branches of report-schema.json (verbatim)
+
+### `confirmed`
+
+```json
+{
+  "type": "object",
+  "description": "A source-grounded vulnerability that was independently demonstrated.",
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "const": "confirmed"
+    },
+    "fingerprint": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+      "description": "A stable source-derived identifier that does not change between validation states."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "root_cause": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "intended_behavior": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "trace": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entrypoint",
+              "propagation",
+              "sink"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "line",
+          "scope",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "file",
+          "line",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "authentication_level",
+              "authorization_role",
+              "user_interaction",
+              "system_configuration",
+              "network_routing",
+              "environmental_dependency",
+              "data_state",
+              "timing_dependency",
+              "third_party_dependency"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "kind",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "execution": {
+      "type": "object",
+      "description": "Target-neutral reproduction in the target's native interface.",
+      "properties": {
+        "attacker_perspective": {
+          "type": "string",
+          "minLength": 1,
+          "visibleContent": true
+        },
+        "payloads": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "instructions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "observed_result": {
+          "type": "string",
+          "minLength": 1,
+          "visibleContent": true
+        }
+      },
+      "required": [
+        "attacker_perspective",
+        "payloads",
+        "instructions",
+        "observed_result"
+      ],
+      "additionalProperties": false
+    },
+    "remediation": {
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "type": "string",
+          "minLength": 1,
+          "visibleContent": true
+        },
+        "code_changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fixed_code": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file_name",
+              "fixed_code"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "strategy"
+      ],
+      "additionalProperties": false
+    },
+    "severity": {
+      "type": "object",
+      "properties": {
+        "likelihood": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": "string",
+              "enum": [
+                "informational",
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "visibleContent": true
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "impact": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": "string",
+              "enum": [
+                "informational",
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "visibleContent": true
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "overall_severity": {
+          "type": "string",
+          "enum": [
+            "informational",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        }
+      },
+      "required": [
+        "likelihood",
+        "impact",
+        "overall_severity"
+      ],
+      "additionalProperties": false
+    },
+    "confidence": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "visibleContent": true
+        }
+      },
+      "required": [
+        "score",
+        "reason"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "verdict",
+    "fingerprint",
+    "title",
+    "description",
+    "root_cause",
+    "intended_behavior",
+    "trace",
+    "evidence",
+    "conditions",
+    "execution",
+    "remediation",
+    "severity",
+    "confidence"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `needs_validation`
+
+```json
+{
+  "type": "object",
+  "description": "A source-grounded candidate whose decisive validation is blocked.",
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "const": "needs_validation"
+    },
+    "fingerprint": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "claimed_root_cause": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "trace": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entrypoint",
+              "propagation",
+              "sink"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "line",
+          "scope",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "file",
+          "line",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "visibleContent": true
+      }
+    },
+    "validation_plan": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "type": "string",
+          "minLength": 1,
+          "visibleContent": true
+        },
+        "deployment": {
+          "type": "string",
+          "minLength": 1,
+          "visibleContent": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "verdict",
+    "fingerprint",
+    "title",
+    "description",
+    "claimed_root_cause",
+    "trace",
+    "evidence",
+    "blockers",
+    "validation_plan"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `rejected`
+
+```json
+{
+  "type": "object",
+  "description": "A source-grounded candidate refuted during validation.",
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "const": "rejected"
+    },
+    "fingerprint": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "claimed_root_cause": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    },
+    "trace": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entrypoint",
+              "propagation",
+              "sink"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "line",
+          "scope",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true
+          }
+        },
+        "required": [
+          "file",
+          "line",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "visibleContent": true
+    }
+  },
+  "required": [
+    "verdict",
+    "fingerprint",
+    "title",
+    "description",
+    "claimed_root_cause",
+    "trace",
+    "evidence",
+    "reason"
+  ],
+  "additionalProperties": false
+}
+```
+
+Final answer: exactly one JSON object {"decision": ..., "record": {...}} with no surrounding prose and no markdown fence. The trace must be a single chain: the first entry kind entrypoint, the last kind sink, every other entry propagation (validate-findings.cjs enforces this). The record must include "verdict" equal to the decision and keep the fingerprint `app:phone/AppGraph.kt:signOut:fcm-token-not-unbound` unless you establish a genuinely different root cause.

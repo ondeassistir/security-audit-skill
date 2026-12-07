@@ -60,9 +60,12 @@
     "reconnaissance": 4,
     "wave1_hunters": 12,
     "post_wave_1_critic": 1,
-    "final_clean_critic": 1
+    "final_clean_critic": 1,
+    "phase3_verifiers": 6
   },
   "critic_notes": [
-    "post-wave-1 critic: no missing units, no reassignments; a04's uncovered Wear ChannelLauncher proposal not accepted (owned and reviewed by a09-webview-widgets)."
-  ]
+    "post-wave-1 critic: no missing units, no reassignments; a04's uncovered Wear ChannelLauncher proposal not accepted (owned and reviewed by a09-webview-widgets).",
+    "final-clean critic (distinct agent): no missing units, no reassignments. Hunting closed after wave 1."
+  ],
+  "coverage_status": "complete: post-wave-1 and distinct final-clean critics both returned no missing units or reassignments"
 }

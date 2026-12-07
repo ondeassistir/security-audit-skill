@@ -21,6 +21,7 @@ ARCH = read(f"{RUN}/architecture.md")
 HUNT = read(f"{SKILL}/HUNTING.md")
 CORE_RULES = re.search(r"#### Core validation rules.*?```text\n(.*?)\n```", HUNT, re.S).group(1)
 ledger = json.load(open(f"{RUN}/coverage-ledger.json"))
+PRIOR = {f["fingerprint"]: f for f in json.load(open("/home/user/security-audit-skill/audits/onde-server/run-1/findings.json"))}
 
 cands = {}
 for f in sorted(glob.glob(f"{RUN}/candidates/*.json")):
@@ -57,7 +58,8 @@ for fp in want:
         + json.dumps(linked, indent=2, ensure_ascii=False) + "\n```",
         "# Architecture facts (architecture.md)\n\n" + ARCH,
         "# Relevant validation rules\n\n## Core validation rules\n\n```text\n" + CORE_RULES + "\n```\n\n" + comp,
-        "# Prior records with the same fingerprint\n\nNone (first run).",
+        "# Prior records with the same fingerprint (run 1 at e794c3a; source has since changed, so this is input, not proof)\n\n"
+        + (("```json\n" + json.dumps(PRIOR[fp], indent=2, ensure_ascii=False) + "\n```") if fp in PRIOR else "None."),
         f"# Your agent identity and execution boundary\n\n- verifier_id: `{vid}`\n- scratch (only place you may write): "
         f"{RUN}/agents/{vid}/scratch/\n- artifacts (parent-owned, never write): {RUN}/agents/{vid}/artifacts/\n"
         "- Promotion allowlist: out/check-1.txt .. out/check-5.txt; per-file limit 262144 bytes, cumulative 1048576 bytes.\n"
