@@ -693,6 +693,7 @@
     "reviewed_paths": [
       "app/src/main/AndroidManifest.xml",
       "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
@@ -748,6 +749,24 @@
         "method": "source",
         "result": "Holds client-side. redeemOwnCode needs takeOwnVerifier, which is single-use and limited to a 15-minute window (SessionStore.kt:67-73; UserSession.kt:303-305). With no pending sign-in it throws no_pending_sign_in. An injected code from the attacker's own flow is bound to the attacker's code_challenge, so it should fail against the victim's verifier. That depends on onde-server enforcing PKCE, which is a server-side fact outside this unit. An injected own_error or own_code still consumes the started mark (NativeAuthCallback.kt:49), which only cancels a pending sign-in.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-02-app-nativeauthcallback-take-unbound-impl",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt"
+        ],
+        "invariant": "Phase 3 independent verification of app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption",
+        "method": "source",
+        "result": "needs_validation: Local execution is not available in this run: no Android SDK, emulator, Gradle or Robolectric, and fetching them is prohibited. So the session adoption and the follow-up writes could not be observed on a device, and the confirmed branch needs a bounded local observed result.; Two facts are server-side or deployment facts that are not visible in this repository: whether onde-server /register-fcm-token binds the device token to the JWT subject of the injected session, and which rows Supabase RLS lets the injected account write. These decide the extent of the push-reach and data-redirection impact.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -759,7 +778,14 @@
         "An injected ondeassistir://callback?own_error=x (or own_code) calls takeOAuthStarted and cancels a user's pending native sign-in. This only causes a spurious 'sign-in failed' message (NativeAuthCallback.kt:48-50).",
         "After the fix, also show which account a callback signed in to (email) and ask for confirmation before replacing an existing signed-in session.",
         "Suggested fix for the candidate: write the callback session only when takeOAuthStarted(now) is true, or better, when a stored state/PKCE verifier from beginOAuth matches. Handle recovery the same way: accept type=recovery only when requestPasswordReset recorded a pending reset within a time window, and never overwrite a different signed-in account without confirmation."
-      ]
+      ],
+      "phase3": {
+        "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption": {
+          "verifier": "v3-02-app-nativeauthcallback-take-unbound-impl",
+          "decision": "needs_validation",
+          "record_fingerprint": "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption"
+        }
+      }
     }
   },
   {
@@ -1721,6 +1747,23 @@
         "method": "source",
         "result": "changePassword (UserSession.kt:253-259) re-authenticates with the current password and refuses a different sub (line 256) before updatePassword. updatePassword uses valid() (241) and writes the user back only when the access token is unchanged (243). verifyRecoveryCode adopts only the session that Supabase returns for the email and code the user typed. Native Google and Facebook tokens go only to OwnAuthApi.google/facebook over https. The callback-injected recovery session (type=recovery stored unconditionally) belongs to the peer callback unit. Held within this unit.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-01-app-core-session-authapi-authorizeurl-im",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/phone/NativeUiSwitch.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/Pkce.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/ProviderSignIn.kt"
+        ],
+        "invariant": "Phase 3 independent verification of app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery",
+        "method": "source",
+        "result": "needs_validation: No Android device or emulator is available, and local execution is prohibited this run. Whether a second installed app that declares VIEW/BROWSABLE ondeassistir://callback receives the redirect from the Custom Tab cannot be observed from source. It might get it silently, or only when the user picks it in a disambiguation chooser, depending on Android version and browser.; The deployed Supabase GoTrue configuration is not in this repository: whether ondeassistir://callback is on the Auth redirect URL allowlist, and whether the recovery email template links to the implicit verify URL ({{ .ConfirmationURL }}) rather than a token-hash or PKCE form. The flow type for /authorize itself is decided by the client request, and the request here carries no code_challenge.; The Remote Config values actually live in production for native_social_login and native_own_auth_v2 are a deployment fact. They decide how often the implicit path is used in practice (always for password reset, regardless).",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1733,7 +1776,14 @@
         "OwnAuthApi.facebook sends a raw Facebook user access token. Whether onde-server checks that the token was issued to the Onde app id (debug_token app_id) and not to some other Facebook app is a server-side check outside this repository; the onde-server audit should confirm it.",
         "SessionStore.takeOwnVerifier (SessionStore.kt:626-632) consumes the pending PKCE verifier on any incoming own_code, including one injected by another app or page, so a sign-in in progress can be cancelled. This affects availability only: the injected code cannot be redeemed without the verifier.",
         "SessionManager.exchange (UserSession.kt:179-183) does not check that the renewed token's sub equals the stored session's sub, and keeps the old 'user' object when the answer has none. Asserting that sub is unchanged on renewal (and dropping the cached user when it changes) would guard against a server or carry-over mix-up."
-      ]
+      ],
+      "phase3": {
+        "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery": {
+          "verifier": "v3-01-app-core-session-authapi-authorizeurl-im",
+          "decision": "needs_validation",
+          "record_fingerprint": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery"
+        }
+      }
     }
   },
   {
