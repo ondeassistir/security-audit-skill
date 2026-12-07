@@ -1,0 +1,90 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+    "title": "Anonymous /standings?ttl=0 can overwrite the shared standings_cache row with an upstream error body by spelling season or league differently",
+    "description": "GET /standings is mounted at server.js:154 with no auth middleware. It reads league, season and ttl from the query string and does not validate them. ttl === '0' forces an upstream fetch and a write to the shared row (routes/standings.js:137). getCachedStandings builds the in-memory key from the raw strings (line 101). fetchStandingsFromAPI puts the same raw strings into the API-Football URL without encoding (line 93) and only checks resp.ok (line 95). The raw strings and the fetched payload are then upserted into the shared standings_cache table (line 121), with no check of the payload's errors, results or response fields. If league_id and season are integer columns and the conflict key is (league_id, season), PostgREST casts season '02024' (or ' 2024') to 2024. The anonymous write then replaces the real (39, 2024) row, while the upstream request carried the literal malformed value. If API-Football answers that value with HTTP 200 and an errors-only body, that body is stored with a fresh updated_at. For 6 h, and longer if the request is repeated, every process whose memory cache is cold reads it at line 111 and serves it to all clients asking for that league and season. Repeating with ttl=0 keeps it in place. The same lack of a payload check also means an anonymous ttl=0 on the correctly spelled key stores any HTTP-200 error body the provider returns at that moment, such as a quota message. That path needs no database cast but still depends on the provider's behavior. Sandbox check agents/v3-13-routes-standings-js-getcachedstandings-u/artifacts/out/check-1.txt reproduced the source-visible part with a stubbed Supabase client and a stubbed fetch. An anonymous GET /standings?league=39&season=02024&ttl=0 fetched https://v3.football.api-sports.io/standings?league=39&season=02024 and upserted {league_id:'39', season:'02024', payload:<simulated errors body>}. An anonymous GET /standings?league=39&season=2024&ttl=0, with a simulated 200 error body, upserted {league_id:'39', season:'2024', payload:<errors body>}. Two facts were simulated, not observed: the database cast and conflict behavior, and the provider's answer.",
+    "claimed_root_cause": "routes/standings.js does not validate or normalize league and season. The raw strings form the memory key (line 101) and the upstream URL (line 93). The shared database row is keyed by whatever the database casts those strings to (line 121). Any resp.ok payload is cached, including an API error object (line 95). The public ttl=0 switch (line 137) lets any anonymous caller force the fetch and the shared write. The sibling routes/fixtures-rounds.js (lines 84-92) closes the same pattern: it requires ^\\d{1,6}$ and ^\\d{4}$ and passes Number() values.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/standings.js",
+        "line": 130,
+        "scope": "publicRouter.get('/') mounted at /standings (server.js:154), no auth",
+        "description": "Raw req.query league, season and ttl are read. The only check is that league and season are non-empty. ttl === '0' sets forceFresh (line 137)."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 101,
+        "scope": "getCachedStandings",
+        "description": "The memory key `${league}_${season}` is built from the raw strings ('39_02024'), so it is separate from the victim's in-process key '39_2024'."
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/standings.js",
+        "line": 93,
+        "scope": "fetchStandingsFromAPI",
+        "description": "The upstream URL `...?league=${league}&season=${season}` carries the raw '02024', with no encoding. Only resp.ok is checked (line 95), so an HTTP 200 body holding errors is returned as the payload."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/standings.js",
+        "line": 121,
+        "scope": "getCachedStandings",
+        "description": "upsert({league_id: league, season, payload, updated_at: now}) on the shared standings_cache with the raw strings and no onConflict. With integer columns and a (league_id, season) key, '02024' resolves to the victim's (39, 2024) row. Later cold-cache reads at line 111 return it as fresh for 6 h."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "routes/standings.js",
+        "line": 137,
+        "description": "The public ttl=0 forces an upstream fetch and a shared-row write for any anonymous caller."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 93,
+        "description": "league and season are interpolated into the upstream URL raw, without validation or encoding."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 95,
+        "description": "Only the HTTP status is checked. The payload's errors, results or response fields are not inspected before caching."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 121,
+        "description": "The shared row is upserted with the raw query strings and no onConflict. Row identity depends on the database schema and its casting, unlike the raw memory key at line 101."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 111,
+        "description": "Any instance with a cold memory cache reads the shared row by league_id and season and serves it when updated_at is less than 6 h old."
+      },
+      {
+        "file": "routes/standings.js",
+        "line": 208,
+        "description": "The admin purge uses .neq('league_id', -1), which hints that league_id is numeric. The DDL itself is not in the repository."
+      },
+      {
+        "file": "server.js",
+        "line": 154,
+        "description": "app.use('/standings', standingsRouter) has no auth middleware, while /admin/standings (line 155) is behind requireBasicAuth."
+      },
+      {
+        "file": "routes/fixtures-rounds.js",
+        "line": 84,
+        "description": "The sibling route checks league ^\\d{1,6}$ and season ^\\d{4}$ and passes Number() values to every key. /standings has no equivalent control."
+      }
+    ],
+    "blockers": [
+      "The standings_cache DDL (column types and primary or unique key) is not in the repository; it is only listed in analysis/onde-futebol — Server Codebase Analysis.md:96, with no schema. With text columns, '02024' gets its own row and the victim row is untouched. With a surrogate primary key, the upsert inserts a duplicate instead of replacing the row. Only integer columns with a (league_id, season) conflict key give the claimed overwrite.",
+      "Whether API-Football answers a malformed value (season=02024, ' 2024', a zero-padded league) with HTTP 200 and an errors or empty body, rather than a non-2xx status or correctly normalized data, is a provider fact. The same fact decides whether a quota or other error body arrives with HTTP 200 on the correctly spelled key. Both local runs simulated this answer."
+    ],
+    "validation_plan": {
+      "local": "Apply the real standings_cache DDL, exported by the owner, to a local disposable Postgres with PostgREST and no external network. Point a copy of the getCachedStandings logic at it with a stubbed fetch that returns a 200 errors body for season '02024'. Seed row (39, 2024) with a valid payload, run upsert {league_id:'39', season:'02024', ...} through PostgREST, and check whether row (39, 2024) was replaced, a separate row was created, or the request was rejected. The code-path part is already observed in agents/v3-13-routes-standings-js-getcachedstandings-u/artifacts/out/check-1.txt.",
+      "deployment": "Owner-observed only. In the Supabase dashboard, read the standings_cache column types and its primary or unique constraints, without changing them. In a staging deployment with a test API-Football key and a staging database, request GET /standings?league=39&season=02024&ttl=0 once, record the provider's HTTP status and body and the resulting standings_cache rows, then purge the staging row. Do not send ttl=0 or malformed values against production."
+    }
+  }
+}

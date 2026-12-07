@@ -1,0 +1,9 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+A1 anon (warm DB cache) GET /standings?league=71&season=2024 -> 200 body={"cached":true,"response":[]} | calls(1): supabase standings_cache.select.eq.eq.maybeSingle
+A2 anon (warm memory cache) GET /standings?league=71&season=2024 -> 200 body={"cached":true,"response":[]} | calls(0): 
+B1 anon ttl=0 GET /standings?league=71&season=2024&ttl=0 -> 200 body={"fresh":true,"response":[]} | calls(2): fetch GET https://v3.football.api-sports.io/standings?league=71&season=2024 ; supabase standings_cache.upsert
+B2 anon ttl=0 GET /standings?league=71&season=2024&ttl=0 -> 200 body={"fresh":true,"response":[]} | calls(2): fetch GET https://v3.football.api-sports.io/standings?league=71&season=2024 ; supabase standings_cache.upsert
+C anon admin refresh POST /admin/standings/refresh -> 401 body={"error":"Sign in to the admin panel to use this."} | calls(0): 

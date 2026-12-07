@@ -1,0 +1,9 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+A status 200 {"get":"standings","errors":{"season":"SIMULATED provider error"},"results":0,"response":[]}
+FETCH {"kind":"fetch","url":"https://v3.football.api-sports.io/standings?league=39&season=02024","method":"GET"}
+SUPA {"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"39","season":"02024","payload":{"get":"standings","errors":{"season":"SIMULATED provider error"},"results":0,"response":[]},"updated_at":"2026-12-07T16:12:25.146Z"}]}]}
+B status 200 {"get":"standings","errors":{"requests":"SIMULATED quota message"},"results":0,"response":[]}
+SUPA {"kind":"supabase","table":"standings_cache","chain":[{"m":"upsert","args":[{"league_id":"39","season":"2024","payload":{"get":"standings","errors":{"requests":"SIMULATED quota message"},"results":0,"response":[]},"updated_at":"2026-12-07T16:12:25.147Z"}]}]}

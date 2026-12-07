@@ -16,5 +16,7 @@
   "v3-15-routes-standings-js-publicrouter-get-roo": "a402bbae3e65086be",
   "v3-16-routes-tennis-js-tournament-proxy-anonym": "aa62e11567ce6cc1e",
   "v3-17-server-js-cors-lovable-wildcard-credenti": "af5f1383418acec2d",
-  "v3-18-services-youtube-js-match-videos-anonymo": "a344e5777167e569b"
+  "v3-18-services-youtube-js-match-videos-anonymo": "a344e5777167e569b",
+  "v3-19-sql-wiki-migration-03-copy-tables-sh-pg": "a42d63e954f7ad40e",
+  "v3-20-image-generator-app-py-preview-unbounded": "a7e5a380e2d2d189c"
 }

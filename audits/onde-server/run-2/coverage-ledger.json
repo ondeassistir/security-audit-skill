@@ -2145,6 +2145,30 @@
         "method": "source",
         "result": "server.js:114-145 uses safeInt(id) and has no cache layer. Nothing to poison.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-13-routes-standings-js-getcachedstandings-u",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+        "method": "source",
+        "result": "needs_validation: The standings_cache DDL (column types and primary or unique key) is not in the repository; it is only listed in analysis/onde-futebol — Server Codebase Analysis.md:96, with no schema. With text columns, '02024' gets its own row and the victim row is untouched. With a surrogate primary key, the upsert inserts a duplicate instead of replacing the row. Only integer columns with a (league_id, season) conflict key give the claimed overwrite.; Whether API-Football answers a malformed value (season=02024, ' 2024', a zero-padded league) with HTTP 200 and an errors or empty body, rather than a non-2xx status or correctly normalized data, is a provider fact. The same fact decides whether a quota or other error body arrives with HTTP 200 on the correctly spelled key. Both local runs simulated this answer.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-13-routes-standings-js-getcachedstandings-u",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+        "method": "local",
+        "result": "needs_validation: The standings_cache DDL (column types and primary or unique key) is not in the repository; it is only listed in analysis/onde-futebol — Server Codebase Analysis.md:96, with no schema. With text columns, '02024' gets its own row and the victim row is untouched. With a surrogate primary key, the upsert inserts a duplicate instead of replacing the row. Only integer columns with a (league_id, season) conflict key give the claimed overwrite.; Whether API-Football answers a malformed value (season=02024, ' 2024', a zero-padded league) with HTTP 200 and an errors or empty body, rather than a non-2xx status or correctly normalized data, is a provider fact. The same fact decides whether a quota or other error body arrives with HTTP 200 on the correctly spelled key. Both local runs simulated this answer.",
+        "artifact": "agents/v3-13-routes-standings-js-getcachedstandings-u/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2160,7 +2184,14 @@
         "routes/standings.js:93: beyond the cache-key issue, any anonymous caller can append extra upstream query parameters through league or season (for example season=2024%26team%3D33). Build the URL with URLSearchParams after integer validation.",
         "routes/standings.js:95: never cache an API-Football body whose `errors` is non-empty or whose `response` is empty. Return the last good row instead. This also covers ttl=0 fetches made while the provider is rate-limiting.",
         "routes/transfers.js:56 returns err.message (the PostgREST parser error) to anonymous callers in `details`."
-      ]
+      ],
+      "phase3": {
+        "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key": {
+          "verifier": "v3-13-routes-standings-js-getcachedstandings-u",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key"
+        }
+      }
     }
   },
   {
@@ -2252,6 +2283,30 @@
         "method": "local",
         "result": "This invariant fails. Public GET /standings?ttl=0 (routes/standings.js:137-138) calls the same getCachedStandings(league, season, true) as the admin refresh at line 189. It skips the memory and Supabase caches, makes a paid API-Football fetch and upserts standings_cache. In check-1, two consecutive anonymous ttl=0 requests each made a fresh fetch and an upsert, even though the cache was already warm. The sibling fixtures-rounds route dropped ttl=0 for exactly this reason (routes/fixtures-rounds.js:79).",
         "artifact": "agents/s04-admin-mounts/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-15-routes-standings-js-publicrouter-get-roo",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+        "method": "source",
+        "result": "confirmed: With a warm cache, the anonymous requests without ttl made no fetch: the first did one standings_cache select, the second made zero calls. Each of the two anonymous ttl=0 requests returned 200 with the upstream body. Despite the warm cache, each recorded one fetch GET https://v3.football.api-sports.io/standings?league=71&season=2024 and one standings_cache.upsert. The anonymous POST /admin/standings/refresh returned 401 with zero calls (agents/v3-15-routes-standings-js-publicrouter-get-roo/artifacts/out/check-1.txt). Quota exhaustion was not tested.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-15-routes-standings-js-publicrouter-get-roo",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+        "method": "local",
+        "result": "confirmed: With a warm cache, the anonymous requests without ttl made no fetch: the first did one standings_cache select, the second made zero calls. Each of the two anonymous ttl=0 requests returned 200 with the upstream body. Despite the warm cache, each recorded one fetch GET https://v3.football.api-sports.io/standings?league=71&season=2024 and one standings_cache.upsert. The anonymous POST /admin/standings/refresh returned 401 with zero calls (agents/v3-15-routes-standings-js-publicrouter-get-roo/artifacts/out/check-1.txt). Quota exhaustion was not tested.",
+        "artifact": "agents/v3-15-routes-standings-js-publicrouter-get-roo/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2269,7 +2324,14 @@
         "routes/cloudflare.js:98 puts the page and per_page query values into the Cloudflare URL without encoding (admin-only). Parse them as bounded integers.",
         "routes/cloudflare.js:181 rejects '/' in imageId, but Cloudflare image ids in folders contain '/' (lines 70-71, 130). Admins can no longer delete foldered images. This is a functional regression, not a security issue.",
         "routes/standings.js:197-208: the admin purge passes raw league/season query values to the delete filters (admin-only). Validate them as numbers, as fixtures-rounds does for the public route."
-      ]
+      ],
+      "phase3": {
+        "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh": {
+          "verifier": "v3-15-routes-standings-js-publicrouter-get-roo",
+          "decision": "confirmed",
+          "record_fingerprint": "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh"
+        }
+      }
     }
   },
   {
