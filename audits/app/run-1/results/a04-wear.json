@@ -1,0 +1,91 @@
+{
+  "units": [
+    {
+      "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FWatchMessageListenerService.kt%3B%20wear%2Fsrc%2Fmain%2Fjava%23MatchNotificationListenerService::Wear%20Data%20Layer%20same-package%20delivery::wear::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23IPC%20peer-authentication%20gaps",
+      "disposition": "covered",
+      "reviewed_paths": [
+        "app/src/main/AndroidManifest.xml",
+        "wear/src/main/AndroidManifest.xml",
+        "app/src/main/java/tv/ondeassistir/onde/WatchMessageListenerService.kt",
+        "app/src/main/java/tv/ondeassistir/onde/MuteMatchReceiver.kt",
+        "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/notification/MatchNotificationListenerService.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/notification/WatchMuteReceiver.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/WearHttpClient.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+        "wear/build.gradle.kts"
+      ],
+      "checks": [
+        {
+          "agent_id": "a04-wear",
+          "reviewed_paths": [
+            "app/src/main/AndroidManifest.xml",
+            "app/src/main/java/tv/ondeassistir/onde/WatchMessageListenerService.kt",
+            "app/src/main/java/tv/ondeassistir/onde/MuteMatchReceiver.kt"
+          ],
+          "invariant": "Only a same-app paired peer can drive /onde/mute-match, and the accepted payload cannot reach any operation beyond the user's own mute and notification state",
+          "method": "source",
+          "result": "WatchMessageListenerService is exported only through the com.google.android.gms.wearable.MESSAGE_RECEIVED filter (manifest lines 226-233, wear scheme, pathPrefix /onde/mute-match). Other apps on the phone cannot send that intent, so the only sender is a node running the same package with the same signature, delivered by GMS. The handler checks the exact path, parses fixtureId, notificationTag and notificationGroup, and only (a) adds fixtureId to the app-private onde_notification_prefs muted set (MuteMatchReceiver.muteMatch) and (b) cancels one of this app's own notifications by tag/id. It reaches no account, network, intent-launch or file sink, and no field selects another user or capability. The worst case is a same-app peer muting matches or dismissing the app's own notifications, which crosses no boundary. Exceptions are caught."
+        },
+        {
+          "agent_id": "a04-wear",
+          "reviewed_paths": [
+            "wear/src/main/AndroidManifest.xml",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/notification/MatchNotificationListenerService.kt",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/notification/WatchMuteReceiver.kt",
+            "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt"
+          ],
+          "invariant": "Watch /onde/match-notification accepts content only from the same-app phone peer and turns it only into a local notification. Its Mute action cannot be driven by another watch app.",
+          "method": "source",
+          "result": "MatchNotificationListenerService is exported only through the GMS MESSAGE_RECEIVED filter for /onde/match-notification, so its only senders are same-package, same-signature nodes. The phone builds the payload in forwardNotificationToWatch (MyFirebaseMessagingService.kt about lines 455-492) from FCM data fields. The watch puts title and body into a notification, which is text with no PendingIntent content target. The only action is the mute broadcast to WatchMuteReceiver, which is exported=false, uses an explicit component and FLAG_IMMUTABLE. WatchMuteReceiver only cancels the local card and sends /onde/mute-match back to connected nodes. There is no claimed-principal field: the fixture, tag and group values select only local notification state. No peer-authentication gap: the channel control is GMS same-package and same-signature delivery, which is real and pinned by the manifest filter."
+        },
+        {
+          "agent_id": "a04-wear",
+          "reviewed_paths": [
+            "wear/src/main/java/tv/ondeassistir/onde/wear/notification/MatchNotificationListenerService.kt",
+            "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+            "wear/src/main/AndroidManifest.xml"
+          ],
+          "invariant": "Watch image fetch (SSRF, redirects, cleartext, unbounded decode) is reachable only by a principal that is lower-trust than the sender who already controls the notification",
+          "method": "source",
+          "result": "downloadBitmap (MatchNotificationListenerService.kt lines 109-134) opens URL(matchImageUrl) with instanceFollowRedirects=true. usesCleartextTraffic=true is set on the watch, and the response goes to BitmapFactory.decodeStream with no size or sampling bound. Non-HTTP schemes (file:, jar:) fail the HttpURLConnection cast and are caught. The URL comes only from the FCM data field matchImageUrl (MyFirebaseMessagingService.kt line 137) by way of the same-app phone. That FCM sender already controls the notification content, and the fetch sends no credentials or cookies, so a GET from the watch adds no authority. Unlike the phone's sibling path (Coil ImageRequest with .size(LARGE_ICON_PX), line 500 onward), the watch decode is unbounded, and an http URL would let an on-path network attacker substitute the image or crash the watch listener with a huge bitmap. Both outcomes require the server to send http image URLs, and the effect is limited to a wrong image or a crash of the watch notification service. Recorded as hardening, not a finding."
+        },
+        {
+          "agent_id": "a04-wear",
+          "reviewed_paths": [
+            "wear/build.gradle.kts",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/data/WearHttpClient.kt",
+            "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt"
+          ],
+          "invariant": "Wear packaging does not weaken the same-signature Data Layer control, and the watch network data path is TLS",
+          "method": "source",
+          "result": "wear/build.gradle.kts uses applicationId tv.ondeassistir.onde, the same as the phone, with no signingConfig in the release build type. A signing mismatch with the phone would cause GMS to refuse delivery (fail closed); it does not let a lower-trust peer in. Release signing custody belongs to the peer build/supply-chain unit. The match data endpoint is https://api.ondeassistir.tv/partidas (RemoteMatchRepository.kt line 24), using the default platform TLS client."
+        }
+      ],
+      "candidate_fingerprints": [],
+      "unresolved": []
+    }
+  ],
+  "candidates": [],
+  "hardening": [
+    "wear/src/main/java/tv/ondeassistir/onde/wear/notification/MatchNotificationListenerService.kt downloadBitmap: restrict matchImageUrl to https, disable cross-scheme redirects, and bound the decode (BitmapFactory.Options inJustDecodeBounds plus inSampleSize, or Coil with .size() as the phone does) so a cleartext or oversized image cannot crash the watch notification listener.",
+    "wear/src/main/AndroidManifest.xml: usesCleartextTraffic=true and allowBackup=true on the watch are not needed by the https match endpoint. Prefer a network security config that denies cleartext.",
+    "wear module: Log.d/Log.w calls (image URLs, fixture ids) are not stripped by the wear proguard rules, unlike the phone app. They hold low-sensitivity data, but stripping them would match the phone build.",
+    "app/src/main/java/tv/ondeassistir/onde/WatchMessageListenerService.kt: the peer can pass any notificationTag and cancel any of the app's own phone notifications. Binding the cancel to the computed match_<fixtureId> tag/group would narrow it, though the same-app peer is already trusted."
+  ],
+  "uncovered": [
+    {
+      "surface": "Wear ChannelLauncher: DB/API-sourced broadcast.appPackage and broadcast.link launched via getLaunchIntentForPackage and ACTION_VIEW with any URI scheme",
+      "boundary": "server/API data (api.ondeassistir.tv partidas) to intents launched on the watch",
+      "subsystem": "wear/src/main/java/tv/ondeassistir/onde/wear/presentation",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+      "starting_paths": [
+        "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/MatchDto.kt"
+      ],
+      "reason": "The peer intent-authority unit covers app/src/main/java/.../widget and the phone/TV ChannelLauncher, not the separate wear-module ChannelLauncher (no scheme allowlist on webIntent, line 44). That is a different attack class from this IPC peer-authentication unit."
+    }
+  ]
+}

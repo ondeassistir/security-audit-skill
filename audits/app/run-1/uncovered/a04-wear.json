@@ -1,0 +1,14 @@
+[
+  {
+    "surface": "Wear ChannelLauncher: DB/API-sourced broadcast.appPackage and broadcast.link launched via getLaunchIntentForPackage and ACTION_VIEW with any URI scheme",
+    "boundary": "server/API data (api.ondeassistir.tv partidas) to intents launched on the watch",
+    "subsystem": "wear/src/main/java/tv/ondeassistir/onde/wear/presentation",
+    "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+    "starting_paths": [
+      "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+      "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt",
+      "wear/src/main/java/tv/ondeassistir/onde/wear/data/MatchDto.kt"
+    ],
+    "reason": "The peer intent-authority unit covers app/src/main/java/.../widget and the phone/TV ChannelLauncher, not the separate wear-module ChannelLauncher (no scheme allowlist on webIntent, line 44). That is a different attack class from this IPC peer-authentication unit."
+  }
+]
