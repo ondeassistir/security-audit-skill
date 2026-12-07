@@ -1,0 +1,67 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+  "title": "Access tokens from onde-server always say is_anonymous=false and amr=oauth, even for anonymous Supabase sessions carried over through /auth/refresh",
+  "description": "signAccessToken puts fixed values into every access token it signs: is_anonymous:false, aal:'aal1' and an amr entry with method 'oauth'. It never reads them from the account. The Supabase carry-over function onde_auth_session_from_supabase accepts any unrevoked auth.refresh_tokens row and turns it into an onde-server session. It refuses only deleted or banned users, so anonymous auth.users rows are converted too. If anonymous sign-ins are enabled in GoTrue, an anonymous user can send its own Supabase refresh token to the unauthenticated POST /auth/refresh. It gets back a token signed with the project JWT secret (aud and role 'authenticated') whose is_anonymous claim is false, while the user object in the same response (and GET /auth/user) says is_anonymous=true. Supabase's documented way to keep anonymous users out of tables or Storage is an RLS or Storage policy on auth.jwt()->>'is_anonymous'. Any such policy would treat these tokens as permanent users. The minted token still carries app_metadata, which for GoTrue anonymous users normally holds provider 'anonymous', and onde_provider is taken from that same provider. So a policy that checks app_metadata would still tell the two apart. Only checks on the is_anonymous claim (or on amr) are affected. The server's own data access uses the service-role client and never reads is_anonymous, so no in-repository route depends on the wrong claim. Whether anyone is affected depends on deployment facts this repository does not contain.",
+  "claimed_root_cause": "Claim binding: services/own-auth.js:336-339 hard-codes aal, amr and is_anonymous:false instead of taking them from the user row it receives (user.is_anonymous is in that row, from onde_auth_user_json at sql/own-auth/01_own_auth.sql:68). sql/own-auth/02_discord_and_supabase_sessions.sql:205-238 converts the refresh tokens of anonymous users without refusing them, and the server does not pass the flag into the token. So the token claims an identity class (permanent, OAuth-authenticated) that the account does not have.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "routes/own-auth.js",
+      "line": 70,
+      "scope": "POST /auth/refresh",
+      "description": "Unauthenticated route (rate-limited only) passes req.body.refresh_token and the User-Agent to auth.refresh."
+    },
+    {
+      "kind": "propagation",
+      "file": "services/own-auth.js",
+      "line": 468,
+      "scope": "ownAuth.refresh",
+      "description": "If onde_auth_session_refresh finds no own session and the token is at most 255 characters, calls onde_auth_session_from_supabase with the raw token. The returned row.user goes to sessionResponse unchanged (line 477)."
+    },
+    {
+      "kind": "propagation",
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 226,
+      "scope": "onde_auth_session_from_supabase",
+      "description": "For a valid auth.refresh_tokens row it refuses only users with deleted_at set or a current ban (226-229). Anonymous users are converted into an onde_auth_sessions row, and onde_auth_user_json (241) returns their is_anonymous=true."
+    },
+    {
+      "kind": "sink",
+      "file": "services/own-auth.js",
+      "line": 339,
+      "scope": "signAccessToken",
+      "description": "The token is signed with the project JWT secret, with is_anonymous:false, aal1 and amr [{method:'oauth'}] whatever the user row says. verifyAccessToken/requireUser accept it, and PostgREST/RLS would accept it as a non-anonymous authenticated user."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "services/own-auth.js",
+      "line": 336,
+      "description": "aal:'aal1', amr method 'oauth' (337) and is_anonymous:false (339) are constants in signAccessToken, not derived from the user or the session."
+    },
+    {
+      "file": "sql/own-auth/01_own_auth.sql",
+      "line": 68,
+      "description": "onde_auth_user_json returns the account's real is_anonymous, so the server has the value in row.user when it signs the token but does not put it in the token."
+    },
+    {
+      "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+      "line": 227,
+      "description": "The only user-state refusal in the carry-over is deleted_at or banned_until. There is no 'not u.is_anonymous' check, although the email-linking branch at line 61 does exclude anonymous users, so the code knows about anonymous accounts."
+    },
+    {
+      "file": "services/own-auth.js",
+      "line": 477,
+      "description": "refresh signs the token from row.user. In an independent sandbox run where the carry-over returned a user with is_anonymous:true, the response user had is_anonymous=true while the token claims had is_anonymous=false, amr ['oauth'], aal1, aud/role 'authenticated', and verifyAccessToken accepted the token (agents/v3-06-own-auth-signaccesstoken-is-anonymous-cl/artifacts/out/check-1.txt)."
+    }
+  ],
+  "blockers": [
+    "Whether anonymous sign-ins are enabled for the project's Supabase Auth (GoTrue configuration, not in this repository). If they are disabled, no anonymous auth.refresh_tokens rows can exist and the carry-over cannot produce the mismatch.",
+    "Whether any RLS policy, Storage policy or other consumer of user JWTs uses the is_anonymous claim (or amr) to restrict anonymous users. No such policy is in the in-scope source, and onde-server's own routes use the service-role client and never read the claim. Without such a consumer, the wrong claim crosses no boundary."
+  ],
+  "validation_plan": {
+    "local": "Already reproduced with a fake rpc in the parent sandbox: when the carry-over returns a user with is_anonymous:true and app_metadata.provider 'anonymous', auth.refresh returns a token whose claims are is_anonymous=false, amr ['oauth'], aal1, aud/role 'authenticated', and verifyAccessToken accepts it (agents/v3-06-own-auth-signaccesstoken-is-anonymous-cl/artifacts/out/check-1.txt). Fix: in signAccessToken set is_anonymous: user.is_anonymous === true and derive amr from the provider ('anonymous' for anonymous users). Or refuse anonymous users in onde_auth_session_from_supabase by adding 'or u.is_anonymous' to the refusal at 02:226-229. Regression test: a carry-over user with is_anonymous:true either yields a token whose is_anonymous claim is true or is refused with 401.",
+    "deployment": "Owner-observed, read-only: (1) In the Supabase dashboard, Authentication > Sign In / Providers, check whether 'Allow anonymous sign-ins' is on. Also run select count(*) from auth.users where is_anonymous to see whether anonymous accounts exist. (2) Run select schemaname, tablename, policyname, qual, with_check from pg_policies where qual ilike '%is_anonymous%' or with_check ilike '%is_anonymous%' or qual ilike '%amr%' (this covers storage.objects policies too) to list policies that depend on the claim. The mismatch is reachable only if (1) is enabled or anonymous rows exist and (2) returns at least one policy. Do not mint tokens against production to test this."
+  }
+}

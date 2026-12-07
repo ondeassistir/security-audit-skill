@@ -1,0 +1,100 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+    "title": "The Pillow sidecar downloads and decodes a caller's background_url with no byte cap, no total deadline and no pixel limit tighter than Pillow's default, and only direct sidecar exposure gives lower-trust reach",
+    "description": "The Flask sidecar's POST /preview (image-generator/app.py:104) takes background_url from the JSON body (line 148) and passes it as template_path to create_match_image (line 187). That calls _open_template (soccer_image_generator.py:289). POST /preview-summary (app.py:364) reaches the same function through matchday_summary.py:408. For an http(s) value, _open_template calls requests.get(tpl, timeout=15) (line 223) without stream=True and without a Content-Length or byte check, and buffers response.content in full. The 15 s timeout covers the connect and each read, so it is not a total deadline. The function then runs Image.open(BytesIO(data)).convert('RGBA') (line 231). Nothing under image-generator/ sets Image.MAX_IMAGE_PIXELS. With Pillow's default, an image of about 89.5 MP gives only a DecompressionBombWarning, and Pillow raises an error only above about 179 MP. A small, highly compressible image just under that limit therefore needs up to about 700 MB for the RGBA buffer, not the roughly 358 MB the hunter stated. _BoundedCache.put (line 60) skips values over 48 MiB but still returns them for decode. It caches small encoded bodies, so repeating a URL decodes it again without downloading it. Node's 60 s abort (services/image-generator.js:175) only cancels Node's own wait. The sidecar is a child of the Node server and shares the instance with it; it also renders the reel and scheduled cards through generateImage. Reach at aeab46f: /api/social/template-preview and /summary-preview are now behind requireOpsAdmin (server.js:173-174), and /image/preview is behind requireBasicAuth (server.js:177). requireBasicAuth sends Bearer tokens to requireOpsAdmin. It accepts Basic only when HTTP_USER and HTTP_PASS are both set, and those are the admin's own shared credentials, not a lower-trust principal. A local check confirmed this: anonymous requests and wrong Basic credentials get 401. With the env pair set, the correct Basic credentials pass the gate and reach postToFlask (503 not ready, because the sidecar is not spawned in the harness). Without the env pair, every request gets 401. Every Node-side path is therefore admin-equivalent, and an admin who triggers this only harms their own service. Lower-trust reach remains only if the sidecar's unauthenticated 0.0.0.0:5001 listener (app.py:386) can be reached directly. The Dockerfile exposes only port 3000; the actual network placement on Coolify or Render is not visible in the repository.",
+    "claimed_root_cause": "_open_template (image-generator/soccer_image_generator.py:210-238) fetches a caller-chosen remote background with no streamed byte cap and no total deadline (line 223), buffers the whole body, and decodes it to RGBA (line 231) under only Pillow's default decompression-bomb threshold. It runs in an unauthenticated sidecar that binds 0.0.0.0 and shares the instance with the Node server.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "image-generator/app.py",
+        "line": 104,
+        "scope": "@app.route('/preview') preview",
+        "description": "Unauthenticated Flask route (no before_request or token check anywhere in app.py) that accepts a JSON body directly if port 5001 is reachable; Node's admin-gated /image/preview (routes/images.js:59) and /api/social/template-preview forward here too"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "background = body.get('background_url') is taken unchanged from the caller"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 187,
+        "scope": "preview",
+        "description": "generator.create_match_image(..., template_path=background, ...)"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 289,
+        "scope": "EnhancedSoccerImageGenerator.create_match_image",
+        "description": "img = self._open_template(tpl) with the caller's template_path"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "scope": "_open_template",
+        "description": "requests.get(tpl, timeout=15) without stream=True or a size check; response.content is buffered in full (lines 225-226)"
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 231,
+        "scope": "_open_template",
+        "description": "Image.open(BytesIO(data)).convert('RGBA') fully decodes the image under Pillow's default MAX_IMAGE_PIXELS (warning only up to about 179 MP)"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 60,
+        "description": "_BoundedCache.put returns values over max_bytes (48 MiB default) uncached, but still returns them for decode; it bounds only retained encoded bytes, never one request's download or pixel buffer"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 175,
+        "description": "The 60 s AbortController timer cancels only Node's fetch; the Flask render keeps running"
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 386,
+        "description": "app.run(host='0.0.0.0', port=port, debug=False): an unauthenticated listener on all interfaces (Werkzeug threaded by default, although INTEGRATION.md:476 calls it single-threaded)"
+      },
+      {
+        "file": "server.js",
+        "line": 177,
+        "description": "app.use('/image', requireBasicAuth, imagesRouter): the Node route requires an admin Bearer token or the HTTP_USER/HTTP_PASS admin Basic pair (middleware/auth.js:113-143); /api/social is requireOpsAdmin-gated at server.js:173-174. Local check agents/v3-03-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt (env pair set): anonymous 401, wrong Basic 401, correct Basic passes to postToFlask (503 not ready). check-2.txt (env pair unset): all 401"
+      },
+      {
+        "file": "Dockerfile",
+        "line": 53,
+        "description": "Only port 3000 is exposed; whether 5001 is reachable from outside the container depends on the deployment network, which is not in the repository"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 79,
+        "description": "The restart cap (5 restarts in 60 s) leaves imageGeneratorReady false after repeated sidecar deaths, so every preview and card render returns 503 until Node restarts"
+      },
+      {
+        "file": "image-generator/requirements.txt",
+        "line": 9,
+        "description": "Pillow>=11.0.0 sets only a version floor, so the deployed decompression-bomb defaults are not pinned"
+      }
+    ],
+    "blockers": [
+      "Lower-trust reach depends on whether the sidecar's unauthenticated 0.0.0.0:5001 listener is reachable from outside the onde-server container on Coolify or Render. The repository exposes only port 3000, and the network placement is not observable. All Node-side entry points need an admin Bearer token or the admin's own HTTP_USER/HTTP_PASS Basic pair, so they are not a lower-trust boundary.",
+      "The Python sidecar cannot run in the parent-approved sandbox runner (Flask and pytz are missing, and the host's Pillow and requests are not exposed), so peak memory for a bounded fixture is not observed.",
+      "Shared impact depends on deployment facts outside the repository: the container memory limit, whether node and the python3 child share one cgroup, which process the OOM killer selects, the installed Pillow version, and the supervisor's restart behaviour."
+    ],
+    "validation_plan": {
+      "local": "In an isolated sandbox with no network, a read-only target, Pillow and requests installed and RLIMIT_AS of about 1.5 GiB, import image-generator/soccer_image_generator.py with a minimal config stub. Replace requests.get with a stub whose .content is a single-colour PNG of about 13000x13000 pixels (under 1 MB) and whose raise_for_status() does nothing. Call EnhancedSoccerImageGenerator(config)._open_template('https://fixture.invalid/bg.png'). Record peak RSS with resource.getrusage, confirm that only DecompressionBombWarning is emitted and that a 13000x13000 RGBA image is returned, and confirm that a second call with the same URL decodes again without calling the stub. Separately, stub an in-process response that yields one byte every 10 s and confirm that the total elapsed time exceeds 15 s. Stop each run at a fixed wall-clock limit. Add regression tests for a streamed byte cap (stream=True with iter_content and a Content-Length check), a total deadline, and an explicit dimension or MAX_IMAGE_PIXELS check before convert('RGBA').",
+      "deployment": "Owner checks, non-destructive and without sending the payload. (1) From outside the host, check whether TCP 5001 on the onde-server instance or its Coolify or Render network answers GET /health, and from a sibling container on the same Docker network, check the same. (2) Read the container memory limit and confirm from /proc/<pid>/cgroup whether node and the python3 app.py child share one cgroup. (3) Run `python3 -c \"import PIL; from PIL import Image; print(PIL.__version__, Image.MAX_IMAGE_PIXELS)\"` in the running container. (4) Report whether HTTP_USER and HTTP_PASS are set. If 5001 is not reachable from outside, this is admin-only hardening; the fix is to bind the sidecar to 127.0.0.1 and add the byte, deadline and pixel caps."
+    }
+  }
+}

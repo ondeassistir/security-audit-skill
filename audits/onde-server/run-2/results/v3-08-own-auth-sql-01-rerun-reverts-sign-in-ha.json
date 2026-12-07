@@ -1,0 +1,105 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "own-auth/sql-01/rerun-reverts-sign-in-hardening",
+    "title": "SQL 01 tells operators to re-run it after the database move, which would restore the old, unhardened onde_auth_sign_in",
+    "description": "The sign-in hardening exists only in the CREATE OR REPLACE onde_auth_sign_in definitions in 03_sign_in_hardening.sql and 02_discord_and_supabase_sessions.sql. Those definitions link an email only to a confirmed owner, keep an email on a new user only when it is verified and unclaimed, and refuse deleted accounts. 01_own_auth.sql still contains the older onde_auth_sign_in, and its header tells operators to run it again on the self-hosted database after the move. The file says it is 'safe to run more than once', and docs/own-auth.md calls the move a no-op. If 01 is re-applied after 03 and 02, the old function silently replaces the live one, and the grants in 01 are applied again. A sign-in to POST /auth/google or /auth/facebook would then go back to the old behaviour. Suppose a victim has no identity yet for that provider, and someone has registered an account with the victim's email that was never confirmed. The victim's later verified provider sign-in would then link to that account, which is the run-1 email-link-to-unconfirmed-account issue. A soft-deleted account could also sign in again through an identity it already had. New users would keep provider emails that were never verified. All Discord sign-ins would fail with unsupported_provider, returned as a 500 database_error. Source alone does not show that anyone will re-run 01, or which definition is live on each database.",
+    "claimed_root_cause": "01_own_auth.sql:84-170 keeps an out-of-date definition of public.onde_auth_sign_in, a security-relevant SECURITY DEFINER function. It has no email_confirmed_at check on the email-link branch (119-124), no deleted_at refusal on the identity branch (114-117), and it stores unverified emails on new users (136). The same file tells operators to re-apply it on the self-hosted database (01:11-12) and calls itself safe to re-run (01:10). The only warning against re-running 01 is in the UNDO comment of 02 (02:282-283). docs/own-auth.md:96 tells operators that nothing changes after the move.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/own-auth.js",
+        "line": 68,
+        "scope": "POST /auth/google (and /auth/facebook at line 69)",
+        "description": "Anonymous internet sign-in route. It passes the provider token to auth.signIn."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 448,
+        "scope": "ownAuth.signIn",
+        "description": "After the provider token is verified, it calls signInUser with the provider identity, its email and emailVerified."
+      },
+      {
+        "kind": "propagation",
+        "file": "services/own-auth.js",
+        "line": 422,
+        "scope": "signInUser",
+        "description": "Calls the database RPC onde_auth_sign_in. Whichever definition was applied last on that database decides how the identity is linked."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 11,
+        "scope": "file header operator instruction",
+        "description": "Tells operators to run 01 again on the self-hosted database after the move. Doing so after 03 and 02 replaces the hardened definition."
+      },
+      {
+        "kind": "propagation",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 84,
+        "scope": "create or replace function public.onde_auth_sign_in",
+        "description": "The old definition. It replaces the live function and allows only google and facebook (line 103)."
+      },
+      {
+        "kind": "sink",
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 119,
+        "scope": "onde_auth_sign_in email-link branch",
+        "description": "Links a verified provider email to the oldest non-deleted, non-anonymous account with that email, without checking email_confirmed_at (lines 120-124). The identity branch (lines 114-117) also returns deleted users without a deleted_at refusal."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 10,
+        "description": "The file says it is 'Safe to run more than once', which encourages a re-run."
+      },
+      {
+        "file": "sql/own-auth/01_own_auth.sql",
+        "line": 136,
+        "description": "New users get the provider email even when it is unverified (email_confirmed_at stays null). The hardened versions drop it."
+      },
+      {
+        "file": "sql/own-auth/03_sign_in_hardening.sql",
+        "line": 55,
+        "description": "The confirmed-owner predicate (u.email_confirmed_at is not null) that a re-run of 01 removes."
+      },
+      {
+        "file": "sql/own-auth/03_sign_in_hardening.sql",
+        "line": 44,
+        "description": "The user_deleted refusal on the identity branch that a re-run of 01 removes."
+      },
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 37,
+        "description": "The current definition, which adds 'discord'. A re-run of 01 drops Discord and makes Discord sign-ins raise unsupported_provider."
+      },
+      {
+        "file": "sql/own-auth/02_discord_and_supabase_sessions.sql",
+        "line": 283,
+        "description": "The author's own UNDO note: running 01 'would drop 03's protections'. This is the only warning, and it sits in an UNDO comment."
+      },
+      {
+        "file": "docs/own-auth.md",
+        "line": 96,
+        "description": "The setup docs say nothing changes after the move to the self-hosted database ('the SQL is in the dump'). They do not warn against re-running 01."
+      },
+      {
+        "file": "docs/own-auth.md",
+        "line": 66,
+        "description": "The documented apply order is 01, then 03, then 02, and production has 01 and 03 since 4 Dec 2026. Any later application of 01 reverts the hardening."
+      }
+    ],
+    "blockers": [
+      "Deployment state is not visible in source. It is unknown which onde_auth_sign_in definition is live on each database the server uses, in particular on the self-hosted database after the planned move, and whether an operator has re-applied, or will re-apply, 01_own_auth.sql there after 03 and 02.",
+      "The exploit path also depends on a deployment fact: whether the target database holds, or can still get, accounts with email_confirmed_at null. That would happen if GoTrue email signup without confirmation is enabled, or if the dump contains existing unconfirmed accounts.",
+      "The local reproduction needs the SQL files to run against a disposable Postgres. The approved sandbox runner (tools/sandbox.sh) runs only Node harnesses. A Postgres 16 install exists on the host, but running target SQL outside the approved runner is forbidden, so this verifier made no local observation."
+    ],
+    "validation_plan": {
+      "local": "In an approved sandbox that provides a disposable Postgres with no network: create a stub auth schema (auth.users with id, aud, role, email, email_confirmed_at, deleted_at, banned_until, is_anonymous, is_sso_user, raw_app_meta_data, raw_user_meta_data, the token columns, the timestamps and instance_id; auth.identities with id default gen_random_uuid(), provider_id, user_id, provider, identity_data, email, and the timestamps; auth.refresh_tokens and auth.sessions stubs) and a service_role role. Apply 01, 03, 02, then 01 again. Step 1: insert dummy account A with email victim@example.test and email_confirmed_at null. Call select public.onde_auth_sign_in('google','g1','victim@example.test',true,'{}') and check whether the returned id equals A. After only 01, 03, 02 it should be a new user with a null email. Step 2: set deleted_at on A and call it again with ('google','g1',...). The expected result is no user_deleted exception. Step 3: call ('discord','d1','x@example.test',true,'{}') and check for unsupported_provider. Stop at these return values.",
+      "deployment": "Owner check, read-only, on every live database (current Supabase and the self-hosted one after the move): select pg_get_functiondef('public.onde_auth_sign_in(text,text,text,boolean,jsonb)'::regprocedure). Confirm the output contains 'email_confirmed_at is not null', 'user_deleted' and 'discord'. Also check the Auth setting for email-signup confirmation (whether it is required). Source fix: remove onde_auth_sign_in from 01_own_auth.sql, or replace it with the 02 definition. Delete the 're-run after the move' instruction at 01:11-12 and the 'safe to run more than once' claim for that function. Add an explicit warning to docs/own-auth.md that 01 must never be re-applied after 03 and 02. Better still, fold 01, 03 and 02 into one idempotent migration whose final state is the hardened function."
+    }
+  }
+}

@@ -1,0 +1,16 @@
+Firebase Admin initialized
+[reel] ffmpeg binary: ffmpeg
+--- HTTP_USER/HTTP_PASS unset
+basic(dummy pair) GET /notifications/v2/users 401 {"error":"Sign in to the admin panel to use this."} 
+basic(empty pair) GET /notifications/v2/users 401 {"error":"Sign in to the admin panel to use this."} 
+basic(dummy pair) POST /send-to-all 401 {"error":"Sign in to the admin panel to use this."} 
+--- HTTP_USER=dummyuser HTTP_PASS=dummypass
+no auth POST /send-to-all 401 {"error":"Sign in to the admin panel to use this."} 
+basic wrong pass POST /send-to-all 401 {"error":"Sign in to the admin panel to use this."} 
+Broadcasting to all users: audit-dummy
+Notification complete: Success=1, Failure=0, Invalid=0
+basic right POST /send-to-all 200 {"success_count":1,"failure_count":0,"message":"Sent to 1 devices","invalid_tokens":[]} FCM=[{"kind":"fcm","m":"sendEachForMulticast","args":[{"notification":{"title":"audit-dummy","body":"audit-dummy"},"data":{},"android":{"priority":"high","notification":{"sound":"default","channelId":"match_updates","color":"#00FF00"}},"apns":{"headers":{"apns-priority":"10"},"payload":{"aps":{"sound":"default","badge":1}}},"tokens":["tok-a","tok-b"]}]}]
+basic right GET /notifications/v2/users 200 {"total":1,"page":0,"pageSize":50,"teamNames":{},"items":[{"userId":"u-a","email":"dummy-a@example.test","devices":1,"platforms":["android"],"teamIds":[]}]} 
+basic right GET /notifications/v2/users/u-a 200 {"user":{"id":"u-a","email":"dummy-a@example.test"},"devices":[{"token":"tok-a","platform":"android","firstSeenAt":null,"lastSeenAt":null}],"teams":[],"players":[],"preferences":null,"activity":null,"journeySends":[],"matchSubscriptions":[]} 
+basic right GET /ops/overview 401 {"error":"Sign in to the admin panel to use this."} 
+admin_users lookups during last basic request: 0

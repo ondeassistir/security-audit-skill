@@ -1,0 +1,10 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+HTTP_USER set: true HTTP_PASS set: true
+anonymous 401 {"error":"Sign in to the admin panel to use this."}
+[routes/images] preview failed: image generator is not ready
+basic 503 {"error":"image generator is not ready"}
+basic-wrong 401 {"error":"Sign in to the admin panel to use this."}
+anon /api/social/template-preview 401 {"error":"Sign in to the admin panel to use this."}

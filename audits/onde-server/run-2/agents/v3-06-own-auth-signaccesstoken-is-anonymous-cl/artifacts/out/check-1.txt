@@ -1,0 +1,4 @@
+rpc calls: ["onde_auth_session_refresh","onde_auth_session_from_supabase"]
+response user.is_anonymous: true
+token claims: {"sub":"00000000-0000-0000-0000-00000000a001","aud":"authenticated","role":"authenticated","is_anonymous":false,"amr":["oauth"],"aal":"aal1","app_metadata":{"provider":"anonymous","providers":["anonymous"]},"onde_provider":"anonymous"}
+verifyAccessToken accepted: true

@@ -1,0 +1,90 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+  "title": "Sidecar background_url still fetches any URL or opens any local path; a non-admin can only reach it through the legacy Basic pair on /image/preview when HTTP_USER/HTTP_PASS are set",
+  "description": "The run-1 anonymous route is closed. /api/social now sits behind requireOpsAdmin, except GET template-backgrounds (server.js:173-174). In the sandbox, anonymous POST /api/social/template-preview and /summary-preview return 401, and so does a Basic header sent to /api/social, even the correct one. The sidecar itself has not changed. In app.py:148, /preview takes body.background_url as the template, and create_match_image passes it to _open_template (soccer_image_generator.py:211-238). _open_template sends a requests.get to any http(s) string, with no host allowlist and redirects followed by default (line 223). Any other string that os.path.exists accepts goes to Image.open (lines 236-237), with no confinement to image-generator/templates/. The decoded image is resized and composited into the JPEG returned to the caller. Exceptions from the local-path branch are not caught, and app.py:201-203 returns str(e), which postToFlask relays as a 502. POST /image/preview (routes/images.js:59) still forwards background_url through previewImage (services/image-generator.js:351-355). Its gate is requireBasicAuth (server.js:177). That gate sends Bearer tokens to requireOpsAdmin, but it still accepts HTTP Basic whenever HTTP_USER and HTTP_PASS are both set (middleware/auth.js:120,135-142). The comment at auth.js:106-111 says that pair used to ship in the admin's public JavaScript bundle. Local check agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt was run with dummy HTTP_USER/HTTP_PASS set. There, the correct Basic pair passed the gate on /image/preview and reached postToFlask, which returned 503 'image generator is not ready' because no sidecar runs in the sandbox. A wrong pair, no credentials, and the same pair after the env vars were unset each got 401. /preview-summary (app.py:364 → matchday_summary.py:408) reaches the same opener, but only through /api/social/summary-preview, which is admin-only now. Use by a genuine admin is not counted as a finding. The lower-trust path exists only if the legacy, previously public Basic pair is still configured on a running deployment, or if the sidecar port can be reached directly.",
+  "claimed_root_cause": "The sidecar does not validate background_url. _open_template treats any http(s) string as a URL to fetch (no scheme, host or redirect restriction) and any other string as a filesystem path to open, without confining it to image-generator/templates/. Neither services/image-generator.js nor routes/images.js validates the value, so the only protection is the Node gate in front. One of those gates, requireBasicAuth on /image, still accepts a Basic credential pair that was previously shipped in public JS, whenever HTTP_USER and HTTP_PASS are both set.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 177,
+      "scope": "app.use('/image', requireBasicAuth, imagesRouter)",
+      "description": "/image is gated by requireBasicAuth. It sends Bearer tokens to requireOpsAdmin, but it accepts HTTP Basic whenever HTTP_USER and HTTP_PASS are both set (middleware/auth.js:120, 135-142). The comment at auth.js:108-111 says this pair used to ship in the admin's public JS bundle."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/images.js",
+      "line": 59,
+      "scope": "router.post('/preview')",
+      "description": "Destructures background_url from req.body (line 61). Only positions/match_data shape and format are checked. Passes background_url to previewImage (line 73)."
+    },
+    {
+      "kind": "propagation",
+      "file": "services/image-generator.js",
+      "line": 355,
+      "scope": "previewImage",
+      "description": "postToFlask('/preview', {..., background_url: background_url ?? null}) forwards the value unchanged to the sidecar on 127.0.0.1:5001."
+    },
+    {
+      "kind": "propagation",
+      "file": "image-generator/app.py",
+      "line": 148,
+      "scope": "preview",
+      "description": "background = body.get('background_url'). Fallbacks apply only when the value is empty. It is passed as template_path to generator.create_match_image (line 187)."
+    },
+    {
+      "kind": "sink",
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 223,
+      "scope": "EnhancedSoccerImageGenerator._open_template",
+      "description": "For any http(s) string: requests.get(tpl, timeout=15), with no host allowlist and redirects followed. Any other existing path goes to Image.open(tpl) at line 237 after os.path.exists at line 236, with no directory confinement. The resulting image is composited into the returned JPEG (create_match_image, line 289 onward)."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "server.js",
+      "line": 173,
+      "description": "/api/social now requires requireOpsAdmin, except GET template-backgrounds. Locally, anonymous and Basic requests to /api/social/template-preview and /summary-preview both get 401 (artifacts/out/check-1.txt), so the run-1 anonymous path is closed."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 139,
+      "description": "hasValidBasicAuth returns false unless HTTP_USER and HTTP_PASS are both set. Reachability by a non-admin therefore depends on this environment condition. With the variables unset, the same Basic header gets 401 (check-1)."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 108,
+      "description": "The transition comment says the Basic pair 'used to ship inside the admin's public JavaScript bundle' and should be unset or rotated."
+    },
+    {
+      "file": "image-generator/soccer_image_generator.py",
+      "line": 236,
+      "description": "os.path.exists(tpl) followed by Image.open(tpl).convert('RGBA'), with no confinement to templates/. The exception is not caught here."
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 203,
+      "description": "/preview returns jsonify({'error': str(e)}), 500 for any exception, so Pillow's 'cannot identify image file <path>' text can come back. postToFlask (services/image-generator.js:188-193) relays it as a 502, which /image/preview returns."
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 364,
+      "description": "/preview-summary passes background_url to render_preview, which reaches the same _open_template (matchday_summary.py:408). That route is reached only through /api/social/summary-preview, which is now admin-gated."
+    },
+    {
+      "file": "image-generator/app.py",
+      "line": 386,
+      "description": "The sidecar binds 0.0.0.0. The Dockerfile EXPOSEs only 3000 (Dockerfile:53), so whether the sidecar can be reached directly depends on the deployment."
+    }
+  ],
+  "blockers": [
+    "Deciding fact: whether HTTP_USER and HTTP_PASS are still both set on any running deployment (Coolify, and Render running c9de73e), and if so, whether they still equal the pair that shipped in the admin's public JS. The owner reports they were removed, but this is not observed. If they are unset or rotated, only admins reach the sink and the finding drops to hardening.",
+    "The Python sidecar cannot run in the parent-approved sandbox (Flask/pytz are not available through tools/sandbox.sh). The sidecar-side effects are therefore unobserved: a local image composited into the JPEG, the existence oracle through the 'cannot identify image file' error, and requests.get issued for a caller URL. Locally, the Node path was observed only up to postToFlask, which returned 503 'image generator is not ready' (agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt).",
+    "Whether port 5001 on the sidecar can be reached from outside the container is a deployment fact owned by a peer unit (image-generator Flask app reachability)."
+  ],
+  "validation_plan": {
+    "local": "In an isolated, network-less fixture with Flask, pytz, Pillow and requests, an empty environment and dummy data, run app.test_client(). POST /preview with positions={'home_name':{'x':250,'y':530}} and match_data={'league_id':71,'kickoff':'2026-12-05T19:00:00Z','home_team':'Home','away_team':'Away'}. Send each of these as background_url: (a) a dummy solid-colour PNG outside templates/, which should return 200 with that colour as the background; (b) a dummy text file, which should return 500 with 'cannot identify image file'; (c) a missing path, which should return 200 with the gradient fallback; (d) a loopback stub URL serving a PNG, which should produce a recorded GET and the stub image in the output. Then put the sandboxed Node server.js in front with dummy HTTP_USER/HTTP_PASS and confirm a Basic POST /image/preview returns the composited image or the relayed 502 text. Add a regression test that rejects anything except https on the operator's template CDN host or a basename resolved under image-generator/templates/.",
+    "deployment": "Without sending any request to the deployment, the owner checks every running instance (Coolify and Render) to see whether HTTP_USER and HTTP_PASS are unset, or rotated away from the value that shipped in past admin bundles. The owner also checks whether port 5001 is published or reachable from outside the container network. If the Basic pair is still active, the owner rotates or unsets it before testing anything."
+  }
+}

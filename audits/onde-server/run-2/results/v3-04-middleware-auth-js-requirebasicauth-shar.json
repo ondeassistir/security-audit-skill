@@ -1,0 +1,90 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+    "title": "Shared HTTP Basic admin credential still grants full admin authority whenever HTTP_USER/HTTP_PASS are set",
+    "description": "requireBasicAuth sends any Bearer header to requireOpsAdmin, which binds the token to a person in admin_users. It still accepts one shared HTTP_USER/HTTP_PASS Basic pair whenever both variables are set. That pair is not tied to admin_users and passes every requireBasicAuth and requireAdminOrApiKey route: all of /notifications/v2/* (the user explorer with every user's email, and /users/:id with raw FCM device tokens, follows, preferences and activity; campaign and journey sends), the notifications.js admin routes (including /notifications/send to tokens the caller chooses), /send-event, /send-bulk, /send-to-all, /api/notifications/campaign, /image, /admin/tools, /cloudflare, /admin/cloudflare, /admin/standings and the fixtures admin routes. Only /ops refuses Basic. The owner's comment (middleware/auth.js:108-111) says this pair used to ship in the admin's public JavaScript bundle. The in-repo legacy admin source (sources/onde-futebol-admin/src/App.jsx:34-35) does read VITE_API_USER/VITE_API_PASS into client code. render.yaml still declares HTTP_USER/HTTP_PASS for the Render service. The verifier ran the real server.js routes in the sandbox with dummy values (agents/v3-04-middleware-auth-js-requirebasicauth-shar/artifacts/out/check-1.txt). With the pair unset, Basic returned 401. With HTTP_USER=dummyuser and HTTP_PASS=dummypass, the Basic header alone returned 200 on POST /send-to-all, which made one sendEachForMulticast to every audience token [tok-a, tok-b]. It also returned 200 on GET /notifications/v2/users (dummy email) and on GET /notifications/v2/users/u-a (FCM token tok-a), with no admin_users lookup. No auth and a wrong password returned 401, and Basic on /ops/overview returned 401. The owner reports the pair was removed from both servers, but this audit has not observed that. If it is still set on either deployment with the leaked value or any value an outsider holds, that person has full non-ops admin authority: push to every device and export user PII.",
+    "claimed_root_cause": "hasValidBasicAuth (middleware/auth.js:135-141) accepts a static shared credential from the environment as full admin authority, with no principal, admin_users binding, expiry or revocation. The only thing that turns it off is the deployment leaving HTTP_USER or HTTP_PASS unset. The credential is reported to have been exposed in a public client bundle, and source cannot show whether it has been removed or rotated.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/notifications-v2.js",
+        "line": 58,
+        "scope": "router.use(requireBasicAuth)",
+        "description": "Every internet-reachable /notifications/v2/* route, including the user explorer and campaign or journey sends, is gated only by requireBasicAuth."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 120,
+        "scope": "requireBasicAuth",
+        "description": "A header starting with 'Basic ' that passes hasValidBasicAuth calls next() directly. Only the Bearer branch (line 116-118) reaches requireOpsAdmin and its admin_users check."
+      },
+      {
+        "kind": "propagation",
+        "file": "middleware/auth.js",
+        "line": 139,
+        "scope": "hasValidBasicAuth",
+        "description": "Returns true whenever HTTP_USER and HTTP_PASS are both set and the decoded user:pass matches them (constant-time). There is no per-person identity, flag or expiry."
+      },
+      {
+        "kind": "sink",
+        "file": "routes/notifications-v2.js",
+        "line": 384,
+        "scope": "GET /users/:id",
+        "description": "Returns each device's raw fcm_token for any user id, alongside email, follows, preferences and activity (the user explorer at line 324 lists every user's email)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "middleware/auth.js",
+        "line": 108,
+        "description": "Owner comment: Basic with HTTP_USER/HTTP_PASS 'still works while both are set'. The pair 'used to ship inside the admin's public JavaScript bundle'. Unset or rotate it to stop Basic."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 139,
+        "description": "The gate depends only on the two environment variables. Source has no feature flag, expiry or admin_users binding for Basic."
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 212,
+        "description": "requireAdminOrApiKey falls through to requireBasicAuth for any header that is not the service key, so Basic also reaches /send-event, /send-bulk, /send-to-all (routes/fcm.js:242,283,317) and /api/notifications/campaign (routes/campaign.js:138)."
+      },
+      {
+        "file": "routes/fcm.js",
+        "line": 336,
+        "description": "/send-to-all sends the caller's title, body and data to every registered device token collected by getAllFcmTokens."
+      },
+      {
+        "file": "middleware/ops-admin.js",
+        "line": 5,
+        "description": "Server comment: Basic Auth is not enough for /ops because 'its credentials ship inside the admin's JavaScript'. The push and PII routes still accept it."
+      },
+      {
+        "file": "render.yaml",
+        "line": 38,
+        "description": "The Render service definition still declares HTTP_USER and HTTP_PASS (lines 38, 40) as deployment variables."
+      },
+      {
+        "file": "sources/onde-futebol-admin/src/App.jsx",
+        "line": 34,
+        "description": "The legacy in-repo admin client reads API_USER/VITE_API_USER and API_PASS/VITE_API_PASS into browser code at module scope (lines 34-35). Vite inlines these into the built bundle."
+      },
+      {
+        "file": "routes/notifications-v2.js",
+        "line": 324,
+        "description": "GET /users returns userId and email for every user, paginated (line 344-345)."
+      }
+    ],
+    "blockers": [
+      "Whether HTTP_USER and HTTP_PASS are both still set on any running onde-server instance (the Coolify deployment, and the older Render port c9de73e, whose render.yaml still declares both) is a deployment fact. The owner reports they were removed, but this audit has not observed that.",
+      "Whether any set HTTP_USER/HTTP_PASS values equal the values that shipped in a past or current public admin bundle (that is, whether the credential was rotated) is a secret and deployment fact. The deployed admin bundle is not in this repository."
+    ],
+    "validation_plan": {
+      "local": "Done in the sandbox with dummy values (agents/v3-04-middleware-auth-js-requirebasicauth-shar/artifacts/out/check-1.txt). With HTTP_USER/HTTP_PASS unset, Basic returned 401 on /notifications/v2/users and /send-to-all. With dummy values set, Basic alone returned 200 on POST /send-to-all (sendEachForMulticast to [tok-a, tok-b]), on GET /notifications/v2/users (dummy email) and on GET /notifications/v2/users/u-a (FCM token tok-a), with zero admin_users lookups. No auth and a wrong password returned 401, and Basic on /ops/overview returned 401. Source fix: remove the Basic branch from requireBasicAuth (or gate it behind an explicit, default-off, time-boxed flag), drop HTTP_USER/HTTP_PASS from render.yaml and the env docs, and add a regression test that Basic returns 401 on /notifications/v2/users and /send-to-all even with both variables set.",
+      "deployment": "Owner-observed and read-only. In the Coolify and Render dashboards, list the environment variable names (never print the values) for every running onde-server service, including the Render c9de73e port and any old Render services that HANDOFF.md says were consolidated. Confirm HTTP_USER and HTTP_PASS are absent. If either is present, rotate or unset it, then confirm the current admin build sends only Bearer tokens: in a fresh browser profile, search the deployed admin's index.html, env-config.js and JS assets for 'Basic ' header construction and API_USER/API_PASS keys. Compare any candidate value only by SHA-256, and send no push or user-explorer requests to production."
+    }
+  }
+}

@@ -953,6 +953,7 @@
     "reviewed_paths": [
       "middleware/auth.js",
       "middleware/ops-admin.js",
+      "render.yaml",
       "routes/campaign.js",
       "routes/fcm.js",
       "routes/images.js",
@@ -962,7 +963,8 @@
       "routes/page-content.js",
       "server.js",
       "services/ops/coolify.js",
-      "services/own-auth.js"
+      "services/own-auth.js",
+      "sources/onde-futebol-admin/src/App.jsx"
     ],
     "local_checks": [
       {
@@ -1000,6 +1002,36 @@
         "method": "local",
         "result": "With HTTP_USER/HTTP_PASS unset, Basic, no auth and the service key on a Basic-only route all returned 401. A non-admin Bearer returned 403 on both /notifications/v2/users and /send-to-all. An admin Bearer returned 200. With dummy HTTP_USER/HTTP_PASS set, Basic returned 200 on /notifications/v2/users and /notifications/v2/users/u1 and the dummy email came back. A wrong password returned 401, and Basic on /ops/overview returned 401. The 401 carries 'WWW-Authenticate: Bearer, Basic realm=\"Restricted\"'.",
         "artifact": "agents/s09-admin-tier-cors/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-04-middleware-auth-js-requirebasicauth-shar",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "render.yaml",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 3 independent verification of middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+        "method": "source",
+        "result": "needs_validation: Whether HTTP_USER and HTTP_PASS are both still set on any running onde-server instance (the Coolify deployment, and the older Render port c9de73e, whose render.yaml still declares both) is a deployment fact. The owner reports they were removed, but this audit has not observed that.; Whether any set HTTP_USER/HTTP_PASS values equal the values that shipped in a past or current public admin bundle (that is, whether the credential was rotated) is a secret and deployment fact. The deployed admin bundle is not in this repository.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-04-middleware-auth-js-requirebasicauth-shar",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "render.yaml",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 3 independent local reproduction for middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+        "method": "local",
+        "result": "needs_validation: Whether HTTP_USER and HTTP_PASS are both still set on any running onde-server instance (the Coolify deployment, and the older Render port c9de73e, whose render.yaml still declares both) is a deployment fact. The owner reports they were removed, but this audit has not observed that.; Whether any set HTTP_USER/HTTP_PASS values equal the values that shipped in a past or current public admin bundle (that is, whether the credential was rotated) is a secret and deployment fact. The deployed admin bundle is not in this repository.",
+        "artifact": "agents/v3-04-middleware-auth-js-requirebasicauth-shar/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1017,7 +1049,14 @@
         "server.js:66-69 allows http://localhost origins with credentials in production. Restrict them to non-production builds.",
         "server.js:87: a blocked CORS origin calls the callback with an Error, so the request reaches the Express error handler as a 500, not a clean CORS refusal.",
         "Once Basic is retired, drop 'Basic realm' from the WWW-Authenticate challenge (middleware/auth.js:124) so browsers stop prompting for and caching admin credentials."
-      ]
+      ],
+      "phase3": {
+        "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle": {
+          "verifier": "v3-04-middleware-auth-js-requirebasicauth-shar",
+          "decision": "needs_validation",
+          "record_fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+        }
+      }
     }
   },
   {
@@ -1274,6 +1313,47 @@
         "method": "source",
         "result": "01_own_auth.sql:11-12 says to run it 'again on the self-hosted database after the move'. Its CREATE OR REPLACE onde_auth_sign_in (01:84-170) has no email_confirmed_at check, no deleted_at refusal in the identity branch, and stores unverified emails on new users. 02's UNDO note (02:282-283) warns that running 01 drops 03's protections. docs/own-auth.md says production has 01 and 03 and that 'the SQL is in the dump'. Source alone does not show which definition is live after the database move.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-06-own-auth-signaccesstoken-is-anonymous-cl",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent verification of own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+        "method": "source",
+        "result": "needs_validation: Whether anonymous sign-ins are enabled for the project's Supabase Auth (GoTrue configuration, not in this repository). If they are disabled, no anonymous auth.refresh_tokens rows can exist and the carry-over cannot produce the mismatch.; Whether any RLS policy, Storage policy or other consumer of user JWTs uses the is_anonymous claim (or amr) to restrict anonymous users. No such policy is in the in-scope source, and onde-server's own routes use the service-role client and never read the claim. Without such a consumer, the wrong claim crosses no boundary.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-06-own-auth-signaccesstoken-is-anonymous-cl",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 3 independent local reproduction for own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+        "method": "local",
+        "result": "needs_validation: Whether anonymous sign-ins are enabled for the project's Supabase Auth (GoTrue configuration, not in this repository). If they are disabled, no anonymous auth.refresh_tokens rows can exist and the carry-over cannot produce the mismatch.; Whether any RLS policy, Storage policy or other consumer of user JWTs uses the is_anonymous claim (or amr) to restrict anonymous users. No such policy is in the in-scope source, and onde-server's own routes use the service-role client and never read the claim. Without such a consumer, the wrong claim crosses no boundary.",
+        "artifact": "agents/v3-06-own-auth-signaccesstoken-is-anonymous-cl/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-08-own-auth-sql-01-rerun-reverts-sign-in-ha",
+        "reviewed_paths": [
+          "docs/own-auth.md",
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql",
+          "sql/own-auth/03_sign_in_hardening.sql"
+        ],
+        "invariant": "Phase 3 independent verification of own-auth/sql-01/rerun-reverts-sign-in-hardening",
+        "method": "source",
+        "result": "needs_validation: Deployment state is not visible in source. It is unknown which onde_auth_sign_in definition is live on each database the server uses, in particular on the self-hosted database after the planned move, and whether an operator has re-applied, or will re-apply, 01_own_auth.sql there after 03 and 02.; The exploit path also depends on a deployment fact: whether the target database holds, or can still get, accounts with email_confirmed_at null. That would happen if GoTrue email signup without confirmation is enabled, or if the dump contains existing unconfirmed accounts.; The local reproduction needs the SQL files to run against a disposable Postgres. The approved sandbox runner (tools/sandbox.sh) runs only Node harnesses. A Postgres 16 install exists on the host, but running target SQL outside the approved runner is forbidden, so this verifier made no local observation.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1295,7 +1375,19 @@
         "The Discord flow takes the PKCE challenge from the caller and sends prompt=none, and state is not bound to the starting client. A co-resident Android app that claims ondeassistir:// can start its own silent flow and redeem the code. The docs' claim that an intercepted code is unusable without the verifier holds only for flows the real app started. Prefer verified https App Links and drop prompt=none.",
         "Own-session refresh grace path (01:212-223): a second use of the previous token within 30 s replaces refresh_hash without updating previous_hash. This revokes the legitimate holder's newest token instead of detecting theft. The carry-over race branch (02:212-224) also skips the deleted and banned checks for its 30-second window.",
         "Access tokens are not checked against session revocation (no session_id lookup in requireUser or requireOpsAdmin), so logout or a ban takes up to 1 h (ACCESS_TTL_SECONDS) to take effect. requireOpsAdmin also caches per token for 5 min. This matches GoTrue's baseline. There is no 'sign out everywhere' for own sessions."
-      ]
+      ],
+      "phase3": {
+        "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false": {
+          "verifier": "v3-06-own-auth-signaccesstoken-is-anonymous-cl",
+          "decision": "needs_validation",
+          "record_fingerprint": "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false"
+        },
+        "own-auth/sql-01/rerun-reverts-sign-in-hardening": {
+          "verifier": "v3-08-own-auth-sql-01-rerun-reverts-sign-in-ha",
+          "decision": "needs_validation",
+          "record_fingerprint": "own-auth/sql-01/rerun-reverts-sign-in-hardening"
+        }
+      }
     }
   },
   {
@@ -1653,6 +1745,36 @@
         "method": "source",
         "result": "Unchanged since e794c3a. app.py:148 (/preview) and app.py:364 (/preview-summary) pass caller background_url to _open_template (soccer_image_generator.py:210-238; matchday_summary.py:408), which fetches any http(s) URL (line 223) or opens any existing local path (lines 236-237) and composites it into the returned JPEG. Only the Node gates restrict reachability.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-02-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "middleware/auth.js",
+          "routes/images.js",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 3 independent verification of image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+        "method": "source",
+        "result": "needs_validation: Deciding fact: whether HTTP_USER and HTTP_PASS are still both set on any running deployment (Coolify, and Render running c9de73e), and if so, whether they still equal the pair that shipped in the admin's public JS. The owner reports they were removed, but this is not observed. If they are unset or rotated, only admins reach the sink and the finding drops to hardening.; The Python sidecar cannot run in the parent-approved sandbox (Flask/pytz are not available through tools/sandbox.sh). The sidecar-side effects are therefore unobserved: a local image composited into the JPEG, the existence oracle through the 'cannot identify image file' error, and requests.get issued for a caller URL. Locally, the Node path was observed only up to postToFlask, which returned 503 'image generator is not ready' (agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt).; Whether port 5001 on the sidecar can be reached from outside the container is a deployment fact owned by a peer unit (image-generator Flask app reachability).",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-02-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "middleware/auth.js",
+          "routes/images.js",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+        "method": "local",
+        "result": "needs_validation: Deciding fact: whether HTTP_USER and HTTP_PASS are still both set on any running deployment (Coolify, and Render running c9de73e), and if so, whether they still equal the pair that shipped in the admin's public JS. The owner reports they were removed, but this is not observed. If they are unset or rotated, only admins reach the sink and the finding drops to hardening.; The Python sidecar cannot run in the parent-approved sandbox (Flask/pytz are not available through tools/sandbox.sh). The sidecar-side effects are therefore unobserved: a local image composited into the JPEG, the existence oracle through the 'cannot identify image file' error, and requests.get issued for a caller URL. Locally, the Node path was observed only up to postToFlask, which returned 503 'image generator is not ready' (agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt).; Whether port 5001 on the sidecar can be reached from outside the container is a deployment fact owned by a peer unit (image-generator Flask app reachability).",
+        "artifact": "agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -1669,7 +1791,14 @@
         "Admin-only background_url and slide_urls behaviour is not reported as a finding. The sidecar should still enforce its own allowlist (templates/ basename or the template CDN host) so it does not depend on Node gates.",
         "/generate-reel uses the raw body api_football_id (for example ' 123' or '+123' after an integer-cast match) in the R2 key and mkdtemp prefix. It should use matchData.api_football_id from the database row instead. This is admin-only and cannot escape the prefix.",
         "Worst-case reel lock hold through slide_urls is 10 x 20 s fetches, admin-only. An aggregate deadline would tighten it."
-      ]
+      ],
+      "phase3": {
+        "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url": {
+          "verifier": "v3-02-image-generator-soccer-image-generator-p",
+          "decision": "needs_validation",
+          "record_fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+        }
+      }
     }
   },
   {
@@ -2719,7 +2848,9 @@
     "status": "candidate",
     "agent_id": "s02-social-files",
     "reviewed_paths": [
+      "Dockerfile",
       "image-generator/app.py",
+      "image-generator/requirements.txt",
       "image-generator/soccer_image_generator.py",
       "routes/images.js",
       "routes/social.js",
@@ -2752,6 +2883,36 @@
         "method": "source",
         "result": "Unchanged. requests.get(tpl, timeout=15) reads response.content fully, with no byte cap (the timeout covers each read, not the whole download). Image.open(...).convert('RGBA') relies only on Pillow's default MAX_IMAGE_PIXELS. _BoundedCache skips objects larger than 48 MiB but still returns them for decode. The Node proxy times out at GENERATE_TIMEOUT_MS but does not cancel the Flask work.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-03-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "Dockerfile",
+          "image-generator/app.py",
+          "image-generator/requirements.txt",
+          "image-generator/soccer_image_generator.py",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 3 independent verification of image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+        "method": "source",
+        "result": "needs_validation: Lower-trust reach depends on whether the sidecar's unauthenticated 0.0.0.0:5001 listener is reachable from outside the onde-server container on Coolify or Render. The repository exposes only port 3000, and the network placement is not observable. All Node-side entry points need an admin Bearer token or the admin's own HTTP_USER/HTTP_PASS Basic pair, so they are not a lower-trust boundary.; The Python sidecar cannot run in the parent-approved sandbox runner (Flask and pytz are missing, and the host's Pillow and requests are not exposed), so peak memory for a bounded fixture is not observed.; Shared impact depends on deployment facts outside the repository: the container memory limit, whether node and the python3 child share one cgroup, which process the OOM killer selects, the installed Pillow version, and the supervisor's restart behaviour.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-03-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "Dockerfile",
+          "image-generator/app.py",
+          "image-generator/requirements.txt",
+          "image-generator/soccer_image_generator.py",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 3 independent local reproduction for image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+        "method": "local",
+        "result": "needs_validation: Lower-trust reach depends on whether the sidecar's unauthenticated 0.0.0.0:5001 listener is reachable from outside the onde-server container on Coolify or Render. The repository exposes only port 3000, and the network placement is not observable. All Node-side entry points need an admin Bearer token or the admin's own HTTP_USER/HTTP_PASS Basic pair, so they are not a lower-trust boundary.; The Python sidecar cannot run in the parent-approved sandbox runner (Flask and pytz are missing, and the host's Pillow and requests are not exposed), so peak memory for a bounded fixture is not observed.; Shared impact depends on deployment facts outside the repository: the container memory limit, whether node and the python3 child share one cgroup, which process the OOM killer selects, the installed Pillow version, and the supervisor's restart behaviour.",
+        "artifact": "agents/v3-03-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2768,7 +2929,14 @@
         "Admin-only background_url and slide_urls behaviour is not reported as a finding. The sidecar should still enforce its own allowlist (templates/ basename or the template CDN host) so it does not depend on Node gates.",
         "/generate-reel uses the raw body api_football_id (for example ' 123' or '+123' after an integer-cast match) in the R2 key and mkdtemp prefix. It should use matchData.api_football_id from the database row instead. This is admin-only and cannot escape the prefix.",
         "Worst-case reel lock hold through slide_urls is 10 x 20 s fetches, admin-only. An aggregate deadline would tighten it."
-      ]
+      ],
+      "phase3": {
+        "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode": {
+          "verifier": "v3-03-image-generator-soccer-image-generator-p",
+          "decision": "needs_validation",
+          "record_fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+        }
+      }
     }
   },
   {

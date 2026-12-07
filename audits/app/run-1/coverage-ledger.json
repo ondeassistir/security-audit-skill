@@ -1897,6 +1897,7 @@
     "reviewed_paths": [
       "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
@@ -1978,6 +1979,20 @@
         "method": "source",
         "result": "needs_validation: onde-server source and deployed behaviour are outside this repository. It cannot be observed here whether match bells, sport notifications and per-user campaigns are targeted by user_fcm_tokens.user_id, and whether an anonymous /app/heartbeat with only fcm_token clears or overwrites the user_id binding for that token.; No device, emulator or test FCM project is available to observe whether the previous user's pushes arrive after sign-out. Local execution is prohibited in this run.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-05-app-phone-core-session-usersession-kt-se",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+        ],
+        "invariant": "Phase 3 independent verification of app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+        "method": "source",
+        "result": "needs_validation: Whether the deployed GoTrue at login.ondeassistir.tv keeps an unrevoked refresh token usable after the client discards it, and for how long, is not in the repository. This depends on the sessions time-box, inactivity timeout, and refresh-token rotation and reuse-interval settings, and it decides whether any concrete post-sign-out access exists.; Local execution is unavailable this run (no Android SDK, Gradle or Robolectric caches, and fetching them is prohibited), so the JVM unit test that would observe signOut's call sequence cannot be run.; No device or emulator is available to observe the real request sequence, or how often the expired-access state is reached at Sair given the onResume renewal and the 30-second renewal tick.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1996,6 +2011,11 @@
           "verifier": "v3-04-app-phone-appgraph-kt-signout-fcm-token",
           "decision": "needs_validation",
           "record_fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound"
+        },
+        "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation": {
+          "verifier": "v3-05-app-phone-core-session-usersession-kt-se",
+          "decision": "needs_validation",
+          "record_fingerprint": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation"
         }
       }
     }
