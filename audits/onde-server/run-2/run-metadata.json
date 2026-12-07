@@ -80,6 +80,7 @@
   },
   "agent_log": {
     "reconnaissance": 4,
-    "wave1_hunters": 11
+    "wave1_hunters": 11,
+    "post_wave_1_critic": 1
   }
 }

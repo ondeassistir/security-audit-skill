@@ -1,0 +1,139 @@
+{
+  "candidates": [
+    {
+      "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s02-social-files",
+      "title": "Sidecar background_url still opens any local path or fetches any URL; lower-trust reach now depends on the legacy Basic credentials or on sidecar exposure"
+    },
+    {
+      "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s02-social-files",
+      "title": "Sidecar downloads and decodes background_url with no byte, total-time or tight pixel bound"
+    },
+    {
+      "fingerprint": "reel-encoder/server.js:authorised:token-fail-open",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s03-sidecar-encoder",
+      "title": "Reel encoder accepts unauthenticated /compose jobs and writes public R2 objects under caller-chosen keys when REEL_ENCODER_TOKEN is unset"
+    },
+    {
+      "fingerprint": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s03-sidecar-encoder",
+      "title": "Python image-generator sidecar binds 0.0.0.0:5001 with no auth, so any workload on the container network can bypass the Express admin gates and use its URL-fetch and local-file background loader"
+    },
+    {
+      "fingerprint": "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "s04-admin-mounts",
+      "title": "Anonymous GET /standings?ttl=0 does the same forced refresh that was restricted to admins at /admin/standings/refresh"
+    },
+    {
+      "fingerprint": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "s05-paid-proxies-limiter",
+      "title": "Anonymous /match-videos/:id cache misses still run 140 to 380 YouTube search.list calls per request, with no limit and no request coalescing"
+    },
+    {
+      "fingerprint": "routes/public-proxies:anonymous-api-football-no-rate-limit",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s05-paid-proxies-limiter",
+      "title": "Anonymous API-Football proxy routes still make uncached calls with the server key on every request, with no per-client limit except /trophies"
+    },
+    {
+      "fingerprint": "routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s05-paid-proxies-limiter",
+      "title": "Public /standings keeps every caller-chosen league/season string in a process cache that is never evicted"
+    },
+    {
+      "fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s05-paid-proxies-limiter",
+      "title": "Anonymous /api/tennis/tournament/:id spends the operator's RapidAPI tennis quota once per request, with no auth, cache or rate limit"
+    },
+    {
+      "fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s06-injection-cache",
+      "title": "Anonymous /standings?ttl=0 can overwrite the shared standings_cache row with an upstream error payload by using a differently spelled season or league"
+    },
+    {
+      "fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+      "proposed_verdict": "confirmed",
+      "state": "unvalidated_candidate",
+      "hunter": "s07-device-user-scope",
+      "title": "Tokenless /register-fcm-token still binds an attacker's device token to any user_id unless DEVICE_ROUTES_REQUIRE_AUTH=true"
+    },
+    {
+      "fingerprint": "routes/fcm.js:app-heartbeat-anonymous-user-id",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s07-device-user-scope",
+      "title": "Anonymous /app/heartbeat passes a caller-chosen user_id and fcm_token to notif_touch_activity when DEVICE_ROUTES_REQUIRE_AUTH is unset"
+    },
+    {
+      "fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s08-own-auth",
+      "title": "/auth/logout answers 204 for a carried-over Supabase refresh token but leaves it usable at /auth/refresh"
+    },
+    {
+      "fingerprint": "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s08-own-auth",
+      "title": "Access tokens minted by onde-server always claim is_anonymous=false and amr=oauth, including for carried-over anonymous Supabase sessions"
+    },
+    {
+      "fingerprint": "own-auth/sql-01/rerun-reverts-sign-in-hardening",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s08-own-auth",
+      "title": "SQL 01 tells operators to re-run it after the database move, which would reinstate the pre-hardening onde_auth_sign_in"
+    },
+    {
+      "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s09-admin-tier-cors",
+      "title": "Shared HTTP Basic admin credential still grants full admin authority whenever HTTP_USER/HTTP_PASS are set"
+    },
+    {
+      "fingerprint": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s09-admin-tier-cors",
+      "title": "Credentialed CORS trusts every *.lovable.app / *.lovableproject.com site, so a browser-cached admin Basic credential could be used cross-origin"
+    },
+    {
+      "fingerprint": "onde-server:services/campaigns.js:executeCampaign:stored-campaign-row-sent-without-revalidation",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s10-workers-migration",
+      "title": "Campaign scheduler sends any stored campaign or journey row to its audience without re-checking content or author (unchanged at aeab46f)"
+    },
+    {
+      "fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "s10-workers-migration",
+      "title": "Wiki-to-main table copy drops privileges and relies on Wiki's per-table RLS, which may leave migrated public tables writable with the main anon key (unchanged at aeab46f)"
+    }
+  ],
+  "hunter_uncovered_proposals": [],
+  "prior_ledger_gap_summary": "See architecture.md section 7 (Prior coverage)."
+}
