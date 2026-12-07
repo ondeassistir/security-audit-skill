@@ -152,6 +152,79 @@
     }
   },
   {
+    "coverage_id": "image-generator%2Fapp.py%23POST%20%2Fpreview%3B%20POST%20%2Fpreview-summary::caller%20canvas_width%2Fcanvas_height%20to%20Pillow%20allocation%20in%20the%20sidecar::image-generator%2Bservices%2Fimage-generator.js::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Decompression%20and%20representation%20amplification",
+    "canonical_refs": {
+      "surface": "image-generator/app.py#POST /preview; POST /preview-summary",
+      "boundary": "caller canvas_width/canvas_height to Pillow allocation in the sidecar",
+      "subsystem": "image-generator+services/image-generator.js",
+      "attack_class": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Decompression and representation amplification"
+    },
+    "surface": "image-generator/app.py POST /preview (app.py:104-144) and POST /preview-summary (app.py:314-354) canvas_width/canvas_height, reached directly on the sidecar port (app.py:386, host 0.0.0.0) and through the admin/Basic paths /api/social/summary-preview (routes/social.js:826-857 -> services/image-generator.js:293-315) and /image/preview",
+    "boundary": "Caller-chosen integer canvas dimensions versus Pillow canvas allocation and LANCZOS resize (soccer_image_generator.py:269,309) in the shared sidecar process, which has no auth of its own",
+    "subsystem": "image-generator sidecar + services/image-generator.js",
+    "attack_class": "Decompression and representation amplification",
+    "starting_paths": [
+      "image-generator/app.py",
+      "image-generator/soccer_image_generator.py",
+      "image-generator/matchday_summary.py",
+      "services/image-generator.js",
+      "routes/social.js",
+      "routes/images.js"
+    ],
+    "ordinary_attack_class_block": "ATTACK-CLASSES.md#Resource and file handling",
+    "selected_companion_blocks": [
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Core discipline",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Decompression and representation amplification",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Pre-authentication work imbalance",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Universal moves",
+      "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Validation rules",
+      "CLOUD-AND-DEPLOYMENT.md#Unexpected service or management-plane reachability"
+    ],
+    "excluded_blocks": [
+      {
+        "block": "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md#Unbounded buffering and cardinality",
+        "reason": "background_url download/decode size is owned by the existing sidecar buffering unit (candidate image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode)."
+      },
+      {
+        "block": "CLOUD-AND-DEPLOYMENT.md#Metadata and internal-service reachability",
+        "reason": "background_url SSRF/local-path open is owned by existing candidates (_open_template:caller-background-path-or-url, app.py:app.run:host-0.0.0.0-unauthenticated); this unit checks only the canvas-size bound and who can reach it."
+      },
+      {
+        "block": "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+        "reason": "No RPC framework, broker or queue; FCM is reached only through firebase-admin sends."
+      },
+      {
+        "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+        "reason": "No CI, release or signing pipeline in the repository; Docker build-context inclusion is assigned under CLOUD-AND-DEPLOYMENT."
+      },
+      {
+        "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+        "reason": "No native or unsafe code in scope; ffmpeg and Pillow are third-party binaries invoked with argument arrays."
+      },
+      {
+        "block": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+        "reason": "No app code in this repository; the Android app is audited separately in audits/app/run-1."
+      }
+    ],
+    "prior_status": "prior_needs_validation",
+    "attempts": [],
+    "wave": 2,
+    "status": "in_progress",
+    "agent_id": "s12-sidecar-canvas",
+    "reviewed_paths": [],
+    "local_checks": [],
+    "result_fingerprints": [],
+    "unresolved": [],
+    "prior_fingerprints": [
+      "image-generator/app.py:preview:unbounded-canvas-size"
+    ],
+    "prior_agent": null,
+    "bookkeeping": {
+      "origin": "post-wave-1 coverage critic",
+      "critic_reason": "Run-1 needs_validation image-generator/app.py:preview:unbounded-canvas-size is not checked by any run-2 unit. architecture.md section 7 says the sidecar caps are unchanged in source, and app.py:142-144 and 353-354 still do int(width), int(height) with no upper bound. The s01-social-gate unit (routes/social.js#router::...Anthropic/ElevenLabs/sidecar invocations) checked only that /api/social is admin-gated and deferred the canvas bound to peer units. The s02 buffering unit excluded it with the stale run-1 reason that it is 'already a candidate', but there is no run-2 candidate for it. Reachability is now via direct sidecar access (0.0.0.0:5001, no auth), env-conditional Basic on /image/preview, or admin. The lead needs a source/local revalidation and a disposition (carried, fixed, or reduced-reach)."
+    }
+  },
+  {
     "coverage_id": "melhores-momentos::outside%20run%20scope::melhores-momentos::ATTACK-CLASSES.md%23Wildcard",
     "canonical_refs": {
       "surface": "melhores-momentos",

@@ -1,0 +1,5 @@
+{
+  "s12-sidecar-canvas": [
+    "image-generator%2Fapp.py%23POST%20%2Fpreview%3B%20POST%20%2Fpreview-summary::caller%20canvas_width%2Fcanvas_height%20to%20Pillow%20allocation%20in%20the%20sidecar::image-generator%2Bservices%2Fimage-generator.js::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Decompression%20and%20representation%20amplification"
+  ]
+}

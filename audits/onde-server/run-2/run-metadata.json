@@ -81,6 +81,10 @@
   "agent_log": {
     "reconnaissance": 4,
     "wave1_hunters": 11,
-    "post_wave_1_critic": 1
-  }
+    "post_wave_1_critic": 1,
+    "wave2_hunters": 1
+  },
+  "critic_notes": [
+    "post-wave-1 critic: 1 missing unit accepted (sidecar canvas-size bound, run-1 lead unchecked), 0 reassignments; 28 prior leads marked addressed."
+  ]
 }
