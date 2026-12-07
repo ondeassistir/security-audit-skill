@@ -3803,6 +3803,26 @@
         "method": "source",
         "result": "needs_validation: Main project's pg_default_acl for the restoring role in schema public is a deployment fact not visible in the repository. Supabase's usual default grants ALL on tables to anon, authenticated and service_role.; The relrowsecurity flag and policies of each Wiki table at dump time are not visible in source. If every copied table had RLS enabled with no permissive anon/authenticated write policy, the end state is safe.; Which of match_details, broadcasts, transfers, team_statistics, teams_leagues_season, seasons, match_youtube_videos and the fixtures_league_* tables were actually MIGRATE (vs MERGE/SKIP) is decided at run time by wiki_mig.compare_report and to_regclass, and is not visible in source.; Any later RLS or grant fixes applied through the Supabase dashboard or migrations outside this repository cannot be seen here.; The approved sandbox (tools/sandbox.sh) runs only Node harnesses, so no approved isolated Postgres instance exists. A local pg_dump/pg_restore run would in any case confirm only generic default-ACL behaviour, not the decisive deployment state.",
         "artifact": null
+      },
+      {
+        "agent_id": "v5-20-sql-wiki-migration-03-copy-tables-sh-pg",
+        "reviewed_paths": [
+          "db.js",
+          "routes/transfers.js",
+          "server.js",
+          "services/own-auth.js",
+          "services/youtube.js",
+          "sql/fixtures-single-table/README.md",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/wiki-migration/03_copy_tables.sh",
+          "sql/wiki-migration/04_verify.sql",
+          "sql/wiki-migration/05_cleanup.sql",
+          "sql/wiki-migration/README.md"
+        ],
+        "invariant": "Phase 5 independent record verification of sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3824,6 +3844,13 @@
           "verifier": "v3-19-sql-wiki-migration-03-copy-tables-sh-pg",
           "decision": "needs_validation",
           "record_fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+        }
+      },
+      "phase5": {
+        "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants": {
+          "verifier": "v5-20-sql-wiki-migration-03-copy-tables-sh-pg",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }

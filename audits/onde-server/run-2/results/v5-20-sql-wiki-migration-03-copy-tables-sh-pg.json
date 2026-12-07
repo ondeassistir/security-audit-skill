@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "sql/wiki-migration/03_copy_tables.sh:pg_restore:no-privileges-migrated-tables-inherit-main-anon-default-grants"
+}
