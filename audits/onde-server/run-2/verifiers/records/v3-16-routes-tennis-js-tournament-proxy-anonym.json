@@ -1,0 +1,80 @@
+{
+  "verdict": "needs_validation",
+  "fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+  "title": "Anonymous /api/tennis/tournament/:id spends the operator's RapidAPI tennis quota once per request, with no auth, cache or rate limit",
+  "description": "This route is unchanged since run 1 (N14 has not been addressed). At aeab46f, server.js:176 mounts the tennis router with no auth or rate-limit middleware. The only global middleware are cors and express.json. cors (server.js:64) accepts any request that has no Origin header, and express.json only parses the body. On every request, routes/tennis.js reads the server-held TENNIS_API_KEY (or the VITE_TENNIS_API_KEY fallback). It then builds https://<TENNIS_API_HOST>/api/tennis/tournament/${id} from the caller's unvalidated id and fetches it with x-rapidapi-key. Nothing checks the caller first. There is no cache lookup, no deduplication and no per-client limit. The shared rateLimit in middleware/auth.js:223 is still defined, but nothing mounts it. I reproduced this independently in the sandbox through the real server.js router, with a dummy key and a recording fetch stub (agents/v3-16-routes-tennis-js-tournament-proxy-anonym/artifacts/out/check-1.txt). 40 identical anonymous requests from one IP, sent with no headers, returned 40x 200 and made 40 upstream fetches to tennisapi1.p.rapidapi.com. 5 distinct ids made 5 more. All 45 calls carried the server key, and none returned 429. This matches the hunter's check-3 (50+10). The real-world effect is not visible in source, and there are two possibilities. Under a hard-capped plan, an attacker can use up the quota and break the admin tournament import (sources/onde-futebol-admin/src/App.jsx:6276) until the quota resets. Under an overage plan, the attacker runs up the operator's RapidAPI bill. Either outcome needs two things in the current Coolify deployment: the key is set there, and no edge rate limit sits in front of /api/tennis. The tennis key also shipped in the admin bundle before 23a2f83. That is a separate issue from this route.",
+  "claimed_root_cause": "routes/tennis.js:16-42 fetches https://<host>/api/tennis/tournament/${id} with x-rapidapi-key set to TENNIS_API_KEY (or VITE_TENNIS_API_KEY) on every request. Nothing comes before that call: no auth check, no id validation, no cache and no per-client limit. server.js:176 mounts the router bare. middleware/auth.js:223 rateLimit is defined but mounted nowhere.",
+  "trace": [
+    {
+      "kind": "entrypoint",
+      "file": "server.js",
+      "line": 176,
+      "scope": "app.use('/api/tennis', tennisRouter)",
+      "description": "The tennis router is mounted with no auth or rate-limit middleware. The only global middleware before it are cors (it accepts requests with no Origin) and express.json (it only parses bodies)."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/tennis.js",
+      "line": 17,
+      "scope": "router.get('/tournament/:id')",
+      "description": "id comes from the decoded path parameter, and nothing checks its format, type or length."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/tennis.js",
+      "line": 19,
+      "scope": "router.get('/tournament/:id')",
+      "description": "The server-held TENNIS_API_KEY (or the VITE_TENNIS_API_KEY fallback) is read on every request, and nothing checks the caller. Without a key, the route returns 500 at line 25 and makes no upstream call."
+    },
+    {
+      "kind": "propagation",
+      "file": "routes/tennis.js",
+      "line": 33,
+      "scope": "router.get('/tournament/:id')",
+      "description": "The upstream URL is built from the configured host and the caller's id. There is no cache lookup or deduplication before it."
+    },
+    {
+      "kind": "sink",
+      "file": "routes/tennis.js",
+      "line": 36,
+      "scope": "router.get('/tournament/:id')",
+      "description": "fetch to the RapidAPI tennis host with x-rapidapi-key set to the server key (line 39). This is one paid upstream call per anonymous request."
+    }
+  ],
+  "evidence": [
+    {
+      "file": "routes/tennis.js",
+      "line": 39,
+      "description": "x-rapidapi-key: tennisApiKey is attached to every call the route proxies, whoever the caller is."
+    },
+    {
+      "file": "middleware/auth.js",
+      "line": 223,
+      "description": "rateLimit (100/min per user or IP) is defined, but server.js and routes/ never mount it. The only route-level limiters are in own-auth.js and the /trophies ipRateLimit."
+    },
+    {
+      "file": "server.js",
+      "line": 64,
+      "description": "The cors origin callback allows any request without an Origin header, so scripted clients reach the route with no restriction."
+    },
+    {
+      "file": "sources/onde-futebol-admin/src/App.jsx",
+      "line": 6276,
+      "description": "The only in-repo caller is the admin's tournament-import form. It sends a plain GET to /api/tennis/tournament/${id} with no credentials, so quota exhaustion would break this admin feature."
+    },
+    {
+      "file": ".env.example",
+      "line": 46,
+      "description": "TENNIS_API_KEY is part of the documented server configuration. The legacy render.yaml:56 provisions it too. Whether the Coolify deployment sets it is not visible."
+    }
+  ],
+  "blockers": [
+    "The RapidAPI tennis plan's request quota, and whether calls over it are hard-blocked or billed as overage, are not in the repository. This decides whether the impact is denial of the admin tournament import or operator spend.",
+    "Whether TENNIS_API_KEY or VITE_TENNIS_API_KEY is set for onde-server in the current Coolify deployment is not visible. Without a key, the route returns 500 and makes no upstream call.",
+    "Whether an edge layer (Cloudflare, or Traefik middleware in Coolify) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source."
+  ],
+  "validation_plan": {
+    "local": "Already observed in agents/v3-16-routes-tennis-js-tournament-proxy-anonym/artifacts/out/check-1.txt. Setup: parent sandbox, real server.js router, TENNIS_API_KEY=dummy-tennis-key-v316, recording fetch stub, no network. 40 identical anonymous GET /api/tennis/tournament/2363 requests from IP 198.51.100.9 with no headers returned 40x 200 and made 40 fetches to https://tennisapi1.p.rapidapi.com/api/tennis/tournament/2363. 5 distinct ids made 5 more. All 45 calls carried the dummy server key, and none returned 429. This matches agents/s05-paid-proxies-limiter/artifacts/out/check-3.txt. Regression test after the fix, with the same harness: (1) an anonymous request returns 401/403 and makes zero upstream fetches; (2) a non-numeric id returns 400 and makes zero fetches; (3) repeated identical ids make at most one upstream fetch within the cache TTL; (4) requests over the per-client limit return 429 and make no fetch.",
+    "deployment": "All checks are read-only and done by the owner. Nobody probes the live service. (1) In Coolify, check whether TENNIS_API_KEY or VITE_TENNIS_API_KEY is set on the onde-server API application. (2) In the RapidAPI developer dashboard for the tennis subscription, record the plan quota, whether overage is billed or hard-blocked, current usage, and any unexplained volume to /api/tennis/tournament/*. (3) In the Cloudflare and Coolify/Traefik configuration, check for any rate-limit, WAF or cache rule covering /api/tennis/*. If the key is set and no edge limit exists, the impact is operator spend on an overage plan, or loss of admin tournament imports until reset on a hard-capped plan."
+  }
+}

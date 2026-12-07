@@ -2395,9 +2395,11 @@
     "status": "candidate",
     "agent_id": "s05-paid-proxies-limiter",
     "reviewed_paths": [
+      ".env.example",
       "middleware/auth.js",
       "routes/tennis.js",
-      "server.js"
+      "server.js",
+      "sources/onde-futebol-admin/src/App.jsx"
     ],
     "local_checks": [
       {
@@ -2421,6 +2423,34 @@
         "method": "source",
         "result": "server.js:176 mounts tennisRouter with no middleware. middleware/auth.js:223 rateLimit is still defined but mounted nowhere. ipRateLimit (middleware/client-ip.js) is used only by /trophies.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-16-routes-tennis-js-tournament-proxy-anonym",
+        "reviewed_paths": [
+          ".env.example",
+          "middleware/auth.js",
+          "routes/tennis.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 3 independent verification of routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+        "method": "source",
+        "result": "needs_validation: The RapidAPI tennis plan's request quota, and whether calls over it are hard-blocked or billed as overage, are not in the repository. This decides whether the impact is denial of the admin tournament import or operator spend.; Whether TENNIS_API_KEY or VITE_TENNIS_API_KEY is set for onde-server in the current Coolify deployment is not visible. Without a key, the route returns 500 and makes no upstream call.; Whether an edge layer (Cloudflare, or Traefik middleware in Coolify) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source.",
+        "artifact": null
+      },
+      {
+        "agent_id": "v3-16-routes-tennis-js-tournament-proxy-anonym",
+        "reviewed_paths": [
+          ".env.example",
+          "middleware/auth.js",
+          "routes/tennis.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 3 independent local reproduction for routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+        "method": "local",
+        "result": "needs_validation: The RapidAPI tennis plan's request quota, and whether calls over it are hard-blocked or billed as overage, are not in the repository. This decides whether the impact is denial of the admin tournament import or operator spend.; Whether TENNIS_API_KEY or VITE_TENNIS_API_KEY is set for onde-server in the current Coolify deployment is not visible. Without a key, the route returns 500 and makes no upstream call.; Whether an edge layer (Cloudflare, or Traefik middleware in Coolify) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source.",
+        "artifact": "agents/v3-16-routes-tennis-js-tournament-proxy-anonym/artifacts/out/check-1.txt"
       }
     ],
     "result_fingerprints": [
@@ -2437,7 +2467,14 @@
         "ipRateLimit (middleware/client-ip.js:37-40) calls hits.clear() when 20,000 live keys exist, which resets every client's counter at once. A client with many source addresses (an IPv6 range) could use this to periodically reset all /trophies budgets. Evicting the oldest entries instead, or keying IPv6 by /64, would be safer.",
         "routes/own-auth.js:28-40 prunes its map only when it exceeds 10,000 entries and only removes expired entries, so within one window it grows with the number of distinct appended addresses. This is bounded by real source IPs under the documented topology.",
         "The Render deployment runs an older commit with none of these fixes (deployment-observations.md). Production traffic from the Android app and admin still reaches it, so the fixes verified here do not cover that live surface."
-      ]
+      ],
+      "phase3": {
+        "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend": {
+          "verifier": "v3-16-routes-tennis-js-tournament-proxy-anonym",
+          "decision": "needs_validation",
+          "record_fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+        }
+      }
     }
   },
   {
@@ -2969,6 +3006,18 @@
         "method": "local",
         "result": "The callback, taken verbatim from server.js, ALLOWED https://attacker-demo.lovable.app, https://x.y.lovableproject.com, https://evil.onde-admin.pages.dev and http://localhost:3000. It BLOCKED https://onde-admin.pages.dev.evil.test, https://lovable.app.evil.test, https://evil.example and null. The same check showed that Basic (with dummy env) reads /notifications/v2/users, and that a 401 carries a Basic challenge.",
         "artifact": "agents/s09-admin-tier-cors/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v3-17-server-js-cors-lovable-wildcard-credenti",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/notifications-v2.js",
+          "server.js"
+        ],
+        "invariant": "Phase 3 independent verification of server.js:cors:lovable-wildcard-credentialed-with-cached-basic",
+        "method": "source",
+        "result": "needs_validation: Deployment configuration: whether HTTP_USER and HTTP_PASS are both set on any running instance (Coolify or the older Render port). The owner reports they were removed; this audit has not observed it.; Deployed usage: whether any admin has ever entered the Basic credential in a browser's native auth prompt for the API origin, so that it is cached as an HTTP auth entry. Credentials sent only as an Authorization header from admin JavaScript are not cached and are not ambient.; Third-party platform and browser behavior: whether an arbitrary third party can publish a page under *.lovable.app or *.lovableproject.com, and whether current browsers attach cached HTTP Basic auth entries to fetch(..., {credentials:'include'}) cross-origin. No browser is available in the sandbox, and the cors stand-in is a no-op, so the real response headers cannot be observed locally.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2984,7 +3033,14 @@
         "server.js:66-69 allows http://localhost origins with credentials in production. Restrict them to non-production builds.",
         "server.js:87: a blocked CORS origin calls the callback with an Error, so the request reaches the Express error handler as a 500, not a clean CORS refusal.",
         "Once Basic is retired, drop 'Basic realm' from the WWW-Authenticate challenge (middleware/auth.js:124) so browsers stop prompting for and caching admin credentials."
-      ]
+      ],
+      "phase3": {
+        "server.js:cors:lovable-wildcard-credentialed-with-cached-basic": {
+          "verifier": "v3-17-server-js-cors-lovable-wildcard-credenti",
+          "decision": "needs_validation",
+          "record_fingerprint": "server.js:cors:lovable-wildcard-credentialed-with-cached-basic"
+        }
+      }
     }
   },
   {
