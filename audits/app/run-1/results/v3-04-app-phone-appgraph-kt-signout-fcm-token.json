@@ -1,0 +1,106 @@
+{
+  "decision": "needs_validation",
+  "record": {
+    "verdict": "needs_validation",
+    "fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+    "title": "Sign-out leaves the device's FCM token bound to the signed-out user",
+    "description": "When a user signs out (Perfil → Sair), the app clears only local session state and in-memory rows. It does not call FirebaseMessaging.deleteToken, and it sends onde-server no unregister or unbind request. Nothing in app/src/main does either. While the user was signed in, PushTokens.register sent POST /register-fcm-token {user_id, fcm_token, device_type, language}, which bound this device's token to that user. After sign-out, PushTokens.register sends nothing because DeviceRoutes.post returns null when the body is null. The heartbeat sends only fcm_token, device_type and app_version. On the device, MyFirebaseMessagingService.onMessageReceived shows campaign, sport and soccer pushes without checking whether anyone is signed in. The repository's own docs say sport pushes pick their audience from user_sport_favorites rows by user_id and are sent to the tokens from /register-fcm-token. If onde-server works that way and does not clear the binding on an anonymous heartbeat, the previous user's personal pushes keep arriving on the signed-out device and are visible to whoever uses it next. Examples are bells for followed teams or drivers, sport alerts and per-user campaigns. They show followed teams or fixtures and campaign content, which is low-sensitivity data. The binding changes only if another account later signs in with notifications allowed, because the server upserts on fcm_token according to the hunter. That upsert is not visible in this repository.",
+    "claimed_root_cause": "AppGraph.signOut and SessionManager.signOut (UserSession.kt:330-355) clear only local state: the session store, in-memory rows and the analytics logout. No lifecycle step undoes the push-token binding that PushTokens.register created. The app never deletes the Firebase token and never asks onde-server to remove the user_fcm_tokens user binding. The FCM receive path has no client-side check that the user is still signed in.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileViewModel.kt",
+        "line": 171,
+        "scope": "ProfileViewModel.signOut",
+        "description": "The user taps Sair (ProfileScreen.kt:615), which calls graph.signOut()."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "line": 351,
+        "scope": "AppGraph.signOut",
+        "description": "Calls session.signOut(), then refreshes the user's in-memory rows with null. There is no push-token step."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 330,
+        "scope": "SessionManager.signOut",
+        "description": "Clears the store, sets the session to null, emits AccountEvent.SignedOut and revokes the auth session (own-auth /logout, or GoTrue logout when the access token is still unexpired). Nothing touches the FCM token or user_fcm_tokens."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+        "line": 30,
+        "scope": "PushTokens.register",
+        "description": "While the user was signed in, this bound the token to user_id through POST /register-fcm-token. After sign-out, the body lambda returns null for a null userId, so nothing is sent."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+        "line": 29,
+        "scope": "DeviceRoutes.post",
+        "description": "A null body returns null before any request is made, so no rebind or unbind is sent."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+        "line": 56,
+        "scope": "AppHeartbeat.onForeground",
+        "description": "After sign-out, the heartbeat reports only fcm_token, device_type and app_version, with no bearer token. Whether the server drops the user binding on this anonymous heartbeat is not visible in this repository."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+        "line": 76,
+        "scope": "MyFirebaseMessagingService.onMessageReceived",
+        "description": "Shows campaign (line 86), sport (line 98) and soccer pushes without checking session state. Any push still sent to the device token because of the old user binding is displayed on the signed-out device."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+        "line": 352,
+        "description": "`session.signOut()` is followed only by null refreshes of pins, subscriptions, follows, preferred team, sports favorites, heart teams and the filmes library and lists. No FirebaseMessaging.deleteToken or unregister call exists anywhere in app/src/main: a grep for deleteToken, unregister-token and user_fcm_tokens finds none."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 332,
+        "description": "store.clear() and the auth logout are the only server and storage effects of SessionManager.signOut. There is no push-token cleanup."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+        "line": 36,
+        "description": "The registration body carries user_id with fcm_token, device_type and language, which creates the binding from this user to this device."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+        "line": 38,
+        "description": "user_id is added only when it is non-blank, so a signed-out heartbeat carries only the fcm_token."
+      },
+      {
+        "file": "docs/sports-notifications.md",
+        "line": 158,
+        "description": "The repository's design doc says sport pushes pick their audience from user_sport_favorites by user_id and are sent to the tokens from /register-fcm-token. This is a doc statement of server design, not server source."
+      },
+      {
+        "file": "docs/campaign-notifications.md",
+        "line": 43,
+        "description": "Documents that when signed out, token registration sends nothing and the heartbeat goes with no token or user_id. No unbind on sign-out is documented."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+        "line": 86,
+        "description": "CampaignPush, SportPush and soccer notifications are shown without any session or user check. The only gates are filmesOnly mode and per-kind alert preferences."
+      }
+    ],
+    "blockers": [
+      "onde-server source and deployed behaviour are outside this repository. It cannot be observed here whether match bells, sport notifications and per-user campaigns are targeted by user_fcm_tokens.user_id, and whether an anonymous /app/heartbeat with only fcm_token clears or overwrites the user_id binding for that token.",
+      "No device, emulator or test FCM project is available to observe whether the previous user's pushes arrive after sign-out. Local execution is prohibited in this run."
+    ],
+    "validation_plan": {
+      "local": "Source-check onde-server's routes/fcm.js (the /register-fcm-token upsert key and any /unregister-token route), the /app/heartbeat handler (whether a body without user_id updates or nulls user_fcm_tokens.user_id for that fcm_token), and the send paths for soccer bells, sport_notification_events and per-user campaigns or journeys. Confirm that they select tokens by user_id and do not re-check session or last-heartbeat ownership.",
+      "deployment": "Owner-observed and non-destructive, with a dummy account and a test device. Sign in, allow notifications and follow a test team (or target the dummy user with a test campaign, isTest=true). Confirm the user_fcm_tokens row for the device token carries the dummy user_id. Sign out, bring the app to the foreground so the anonymous heartbeat is sent, then re-inspect that row. Send a user-targeted test campaign or trigger the followed team's bell and record whether it is shown on the signed-out device. Delete the test row afterwards."
+    }
+  }
+}

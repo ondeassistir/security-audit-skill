@@ -1799,6 +1799,7 @@
     "status": "candidate",
     "agent_id": "a06-signout",
     "reviewed_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
@@ -1806,10 +1807,13 @@
       "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
       "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileViewModel.kt",
       "app/src/main/java/tv/ondeassistir/onde/widget/HeartLive.kt",
       "app/src/main/java/tv/ondeassistir/onde/widget/HeartWidgetConfigActivity.kt",
       "app/src/main/java/tv/ondeassistir/onde/widget/WidgetUpdater.kt",
-      "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt"
+      "app/src/main/java/tv/ondeassistir/onde/widget/core/WidgetData.kt",
+      "docs/campaign-notifications.md",
+      "docs/sports-notifications.md"
     ],
     "local_checks": [
       {
@@ -1860,6 +1864,24 @@
         "method": "source",
         "result": "AppGraph.signOut refreshes pins, subscriptions, followed teams and players, preferred team, sports favorites, heart teams, filmes library and lists with null. The avatar collector clears the avatar when userId becomes null (AppGraph.kt:268-279). Per-user effects in init are keyed by distinctUntilChanged userId. changePassword refuses a session for another userId (UserSession.kt:256). No cross-account leak found here.",
         "artifact": null
+      },
+      {
+        "agent_id": "v3-04-app-phone-appgraph-kt-signout-fcm-token",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/AppGraph.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AppHeartbeat.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/DeviceRoutes.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/PushTokens.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/profile/ProfileViewModel.kt",
+          "docs/campaign-notifications.md",
+          "docs/sports-notifications.md"
+        ],
+        "invariant": "Phase 3 independent verification of app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+        "method": "source",
+        "result": "needs_validation: onde-server source and deployed behaviour are outside this repository. It cannot be observed here whether match bells, sport notifications and per-user campaigns are targeted by user_fcm_tokens.user_id, and whether an anonymous /app/heartbeat with only fcm_token clears or overwrites the user_id binding for that token.; No device, emulator or test FCM project is available to observe whether the previous user's pushes arrive after sign-out. Local execution is prohibited in this run.",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1872,7 +1894,14 @@
         "SessionStore.webSignOutPending is set at sign-out but never read anywhere: the WebView shell it served is gone (MainActivity is now only a link router). Remove it. Also consider calling WebStorage/CookieManager removeAll at sign-out, so that WebView storage left by older shell versions (possibly holding a website session) does not outlive sign-out or travel in backups.",
         "SessionManager.signOut clears the local store before contacting the server. That is good for local state, but a failed or skipped server logout is silent. Consider retrying revocation later, or refreshing first so a usable access token exists for /logout.",
         "Per-device preferences in OndeAppPrefs (sport alert settings, app mode, Filmes country, time zone, muted matches, last auth method) survive sign-out and carry over to the next account. This is low sensitivity and not a boundary finding."
-      ]
+      ],
+      "phase3": {
+        "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound": {
+          "verifier": "v3-04-app-phone-appgraph-kt-signout-fcm-token",
+          "decision": "needs_validation",
+          "record_fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound"
+        }
+      }
     }
   },
   {
