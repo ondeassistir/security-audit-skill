@@ -1,0 +1,62 @@
+{
+  "candidates": [
+    {
+      "fingerprint": "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "a01-callback",
+      "title": "Any app or web page can sign the device into an attacker's account through ondeassistir://callback (login CSRF / session fixation)"
+    },
+    {
+      "fingerprint": "app:PhoneActivity.route:extras-copy:EXTRA_RECOVERY-skips-current-password",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "a02-router-extras",
+      "title": "Any app or web page can open the 'new password' sheet, which skips the current-password check, by passing EXTRA_RECOVERY through the exported MainActivity"
+    },
+    {
+      "fingerprint": "campaignpush-extras-override-campaign-link-openexternal",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "a03-fcm",
+      "title": "A campaign push's custom keys overwrite the vetted EXTRA_LINK, so a tap opens any URI scheme through openExternal"
+    },
+    {
+      "fingerprint": "app:phone/core/session/UserSession.kt:SessionManager.signOut:expired-access-token-skips-refresh-token-revocation",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "a06-signout",
+      "title": "Sign-out does not revoke the Supabase refresh token when the access token has already expired"
+    },
+    {
+      "fingerprint": "app:phone/AppGraph.kt:signOut:fcm-token-not-unbound",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "a06-signout",
+      "title": "Sign-out leaves the device's FCM token bound to the signed-out user"
+    },
+    {
+      "fingerprint": "app/core/session/AuthApi.authorizeUrl:implicit-flow-custom-scheme-token-delivery",
+      "proposed_verdict": "needs_validation",
+      "state": "unvalidated_candidate",
+      "hunter": "a07-signin-flows",
+      "title": "Supabase browser sign-in and password-reset links return bearer access and refresh tokens to the unclaimed ondeassistir:// custom scheme without PKCE"
+    }
+  ],
+  "hunter_uncovered_proposals": [
+    {
+      "surface": "Wear ChannelLauncher: DB/API-sourced broadcast.appPackage and broadcast.link launched via getLaunchIntentForPackage and ACTION_VIEW with any URI scheme",
+      "boundary": "server/API data (api.ondeassistir.tv partidas) to intents launched on the watch",
+      "subsystem": "wear/src/main/java/tv/ondeassistir/onde/wear/presentation",
+      "attack_class": "DESKTOP-MOBILE-AND-LOCAL-IPC.md#File-open and intent authority confusion",
+      "starting_paths": [
+        "wear/src/main/java/tv/ondeassistir/onde/wear/presentation/ChannelLauncher.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/RemoteMatchRepository.kt",
+        "wear/src/main/java/tv/ondeassistir/onde/wear/data/MatchDto.kt"
+      ],
+      "reason": "The peer intent-authority unit covers app/src/main/java/.../widget and the phone/TV ChannelLauncher, not the separate wear-module ChannelLauncher (no scheme allowlist on webIntent, line 44). That is a different attack class from this IPC peer-authentication unit.",
+      "proposed_by": "a04-wear"
+    }
+  ],
+  "prior_ledger_gap_summary": "See architecture.md section 7 (Prior coverage)."
+}

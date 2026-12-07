@@ -59,6 +59,10 @@
   "agent_log": {
     "reconnaissance": 4,
     "wave1_hunters": 12,
-    "post_wave_1_critic": 1
-  }
+    "post_wave_1_critic": 1,
+    "final_clean_critic": 1
+  },
+  "critic_notes": [
+    "post-wave-1 critic: no missing units, no reassignments; a04's uncovered Wear ChannelLauncher proposal not accepted (owned and reviewed by a09-webview-widgets)."
+  ]
 }
