@@ -1,0 +1,22 @@
+{
+  "v5-01-image-generator-app-py-app-run-host-0-0": "a2ec97ddbdf1ef025",
+  "v5-02-image-generator-app-py-preview-unbounded": "a767f3a31b22ba126",
+  "v5-03-image-generator-soccer-image-generator-p": "ac69dd7c75d949357",
+  "v5-04-image-generator-soccer-image-generator-p": "aefa2ab5f338df9a5",
+  "v5-05-middleware-auth-js-requirebasicauth-shar": "a123a3c0156397054",
+  "v5-06-onde-server-services-campaigns-js-execut": "acd23e631a48bacff",
+  "v5-07-own-auth-signaccesstoken-is-anonymous-cl": "a3b4eb2e167fe782f",
+  "v5-08-own-auth-signout-supabase-refresh-token": "a4b5b2e3e55866f41",
+  "v5-09-own-auth-sql-01-rerun-reverts-sign-in-ha": "ab0a199437882d769",
+  "v5-10-reel-encoder-server-js-authorised-token": "a814adfbe61610bfa",
+  "v5-11-routes-fcm-js-app-heartbeat-anonymous-us": "afd274019a2cdb410",
+  "v5-12-routes-fcm-js-register-fcm-token-anonymo": "a5413e5adf35fcb02",
+  "v5-13-routes-public-proxies-anonymous-api-foot": "aa4a190eb28c776cf",
+  "v5-14-routes-standings-js-getcachedstandings-u": "a5553e71a21b53033",
+  "v5-15-routes-standings-js-memorycache-unbounde": "a4078b120e3365178",
+  "v5-16-routes-standings-js-publicrouter-get-roo": "a99ac7c7721af43d3",
+  "v5-17-routes-tennis-js-tournament-proxy-anonym": "a8c3379cd6ff854dc",
+  "v5-18-server-js-cors-lovable-wildcard-credenti": "a9d0c2ed698849400",
+  "v5-19-services-youtube-js-match-videos-anonymo": "a5f3b488fd6b143bc",
+  "v5-20-sql-wiki-migration-03-copy-tables-sh-pg": "af9534aa8ad71e487"
+}

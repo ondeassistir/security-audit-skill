@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated"
+}

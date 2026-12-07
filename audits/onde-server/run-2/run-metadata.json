@@ -83,9 +83,13 @@
     "wave1_hunters": 11,
     "post_wave_1_critic": 1,
     "wave2_hunters": 1,
-    "post_wave_2_critic": 1
+    "post_wave_2_critic": 1,
+    "final_clean_critic": 1,
+    "phase3_verifiers": 20,
+    "phase5_verifiers": 20
   },
   "critic_notes": [
     "post-wave-1 critic: 1 missing unit accepted (sidecar canvas-size bound, run-1 lead unchecked), 0 reassignments; 28 prior leads marked addressed."
-  ]
+  ],
+  "coverage_status": "complete: post-wave-1 critic added 1 unit (wave 2); post-wave-2 and distinct final-clean critics returned no missing units or reassignments"
 }

@@ -175,6 +175,36 @@
         "method": "local",
         "result": "needs_validation: Whether the production reel-encoder Coolify app has a non-empty REEL_ENCODER_TOKEN in its runtime environment. This is a deployment setting not in the repository. With a non-empty token, the local check shows /compose returns 401 to callers without the secret and issues no PutObject.; Whether https://api.ondeassistir.tv/reel-encoder, or another externally reachable address such as a published host port 8080, currently routes to the reel-encoder container. The README states this route, but no proxy configuration is committed.; Secondary: whether R2 stores keys that contain '..' segments literally, so that public URL clients normalise the path and resolve it to a different object, or whether R2 normalises the key. This decides only whether apiFootballId can affect objects outside social-media/reels/. Overwriting other match reels and social-media/reels/multi/ combined reels needs no such fact.",
         "artifact": "agents/v3-09-reel-encoder-server-js-authorised-token/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-01-image-generator-app-py-app-run-host-0-0",
+        "reviewed_paths": [
+          "Dockerfile",
+          "docs/coolify-deploy.md",
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "render.yaml",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/app.py:app.run:host-0.0.0.0-unauthenticated",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-10-reel-encoder-server-js-authorised-token",
+        "reviewed_paths": [
+          "reel-encoder/README.md",
+          "reel-encoder/server.js",
+          "reel-encoder/worker/index.js",
+          "services/reel-compose.js",
+          "services/reel.js"
+        ],
+        "invariant": "Phase 5 independent record verification of reel-encoder/server.js:authorised:token-fail-open",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -204,6 +234,18 @@
           "verifier": "v3-09-reel-encoder-server-js-authorised-token",
           "decision": "needs_validation",
           "record_fingerprint": "reel-encoder/server.js:authorised:token-fail-open"
+        }
+      },
+      "phase5": {
+        "image-generator/app.py:app.run:host-0.0.0.0-unauthenticated": {
+          "verifier": "v5-01-image-generator-app-py-app-run-host-0-0",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "reel-encoder/server.js:authorised:token-fail-open": {
+          "verifier": "v5-10-reel-encoder-server-js-authorised-token",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -765,6 +807,18 @@
         "method": "local",
         "result": "confirmed: Flag unset (check-1.txt): T1 and T2 each returned 201 'Token registered successfully'. Each made a single supabase upsert on user_fcm_tokens with user_id=11111111-1111-4111-8111-111111111111 (the victim), fcm_token=attacker-device-token-dummy and onConflict fcm_token. T3 returned 403 with no DB call. T4 upserted under the attacker's own id. Flag=true (check-2.txt): T1 and T2 returned 401 with no DB call; T3 returned 403; T4 returned 201 under the attacker's id. The env flag is the only thing standing between an anonymous request and the victim-owned upsert. Downstream push delivery was not re-run here; the recipient selection by user_id is shown in source (services/audience.js:272-275) and was observed in run 1.",
         "artifact": "agents/v3-11-routes-fcm-js-register-fcm-token-anonymo/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "v5-12-routes-fcm-js-register-fcm-token-anonymo",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fcm.js",
+          "services/audience.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/fcm.js:register-fcm-token-anonymous-user-id-binding",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -795,6 +849,13 @@
           "verifier": "v3-11-routes-fcm-js-register-fcm-token-anonymo",
           "decision": "confirmed",
           "record_fingerprint": "routes/fcm.js:register-fcm-token-anonymous-user-id-binding"
+        }
+      },
+      "phase5": {
+        "routes/fcm.js:register-fcm-token-anonymous-user-id-binding": {
+          "verifier": "v5-12-routes-fcm-js-register-fcm-token-anonymo",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1019,6 +1080,36 @@
         "method": "local",
         "result": "confirmed: Anonymous BR miss: 200, cached=false, 140 search calls. Anonymous all-7-region miss through /videos: 200, 380 search calls. Two concurrent identical DE,FR requests: 80 search calls and 2 cache upserts. Fresh cache row: cached=true, 0 calls. Upstream quotaExceeded on IT: 200, 20 failing search calls, and one upsert caching {highlights:[],goals:[],interview:[],analysis:[]} under region IT. Every call carried the server API key (agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt).",
         "artifact": "agents/v3-18-services-youtube-js-match-videos-anonymo/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-13-routes-public-proxies-anonymous-api-foot",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "routes/fixtures-rounds.js",
+          "routes/fixtures.js",
+          "routes/leagues.js",
+          "routes/players.js",
+          "routes/predictions.js",
+          "routes/standings.js",
+          "routes/trophies.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/public-proxies:anonymous-api-football-no-rate-limit",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
+      },
+      {
+        "agent_id": "v5-15-routes-standings-js-memorycache-unbounde",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/standings.js:memoryCache-unbounded-unvalidated-keys",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1056,6 +1147,18 @@
           "verifier": "v3-18-services-youtube-js-match-videos-anonymo",
           "decision": "confirmed",
           "record_fingerprint": "services/youtube.js:match-videos-anonymous-cache-miss-search-fanout"
+        }
+      },
+      "phase5": {
+        "routes/public-proxies:anonymous-api-football-no-rate-limit": {
+          "verifier": "v5-13-routes-public-proxies-anonymous-api-foot",
+          "decision": "verified",
+          "applied": "verified"
+        },
+        "routes/standings.js:memoryCache-unbounded-unvalidated-keys": {
+          "verifier": "v5-15-routes-standings-js-memorycache-unbounde",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1325,6 +1428,21 @@
         "method": "local",
         "result": "needs_validation: Whether HTTP_USER and HTTP_PASS are both still set on any running onde-server instance (the Coolify deployment, and the older Render port c9de73e, whose render.yaml still declares both) is a deployment fact. The owner reports they were removed, but this audit has not observed that.; Whether any set HTTP_USER/HTTP_PASS values equal the values that shipped in a past or current public admin bundle (that is, whether the credential was rotated) is a secret and deployment fact. The deployed admin bundle is not in this repository.",
         "artifact": "agents/v3-04-middleware-auth-js-requirebasicauth-shar/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-05-middleware-auth-js-requirebasicauth-shar",
+        "reviewed_paths": [
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "render.yaml",
+          "routes/fcm.js",
+          "routes/notifications-v2.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 5 independent record verification of middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1348,6 +1466,13 @@
           "verifier": "v3-04-middleware-auth-js-requirebasicauth-shar",
           "decision": "needs_validation",
           "record_fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+        }
+      },
+      "phase5": {
+        "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle": {
+          "verifier": "v5-05-middleware-auth-js-requirebasicauth-shar",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -1675,6 +1800,19 @@
         "method": "local",
         "result": "needs_validation: Website sign-out behaviour (client code not in either local repository): does the ondeassistir.tv website ever send POST /auth/logout to onde-server with a Supabase Auth refresh token that has not been carried over? The local Android source (/home/user/audit-src/app at 0e3d1440, UserSession.kt:330-357 and OwnAuthSessionTest.kt:132-136) sends only onde-issued or already carried-over tokens to onde's /auth/logout and sends Supabase sessions to GoTrue /auth/v1/logout?scope=local. Whether that local checkout matches the shipped build is also not established.; Deployment fact: is GoTrue's /auth/v1/logout still served for the production database? If GoTrue is removed as docs/own-auth.md plans, the app's Supabase-session sign-out fails silently (UserSession.kt:348-355). That would be a related gap in the client, not this server root cause, and onde's /auth/logout would be the only server sign-out left for such tokens.",
         "artifact": "agents/v3-07-own-auth-signout-supabase-refresh-token/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-07-own-auth-signaccesstoken-is-anonymous-cl",
+        "reviewed_paths": [
+          "routes/own-auth.js",
+          "services/own-auth.js",
+          "sql/own-auth/01_own_auth.sql",
+          "sql/own-auth/02_discord_and_supabase_sessions.sql"
+        ],
+        "invariant": "Phase 5 independent record verification of own-auth/signAccessToken/is_anonymous-claim-hardcoded-false",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -1712,6 +1850,13 @@
           "verifier": "v3-07-own-auth-signout-supabase-refresh-token",
           "decision": "needs_validation",
           "record_fingerprint": "own-auth/signOut/supabase-refresh-token-not-revoked"
+        }
+      },
+      "phase5": {
+        "own-auth/signAccessToken/is_anonymous-claim-hardcoded-false": {
+          "verifier": "v5-07-own-auth-signaccesstoken-is-anonymous-cl",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2101,6 +2246,21 @@
         "method": "local",
         "result": "needs_validation: Deciding fact: whether HTTP_USER and HTTP_PASS are still both set on any running deployment (Coolify, and Render running c9de73e), and if so, whether they still equal the pair that shipped in the admin's public JS. The owner reports they were removed, but this is not observed. If they are unset or rotated, only admins reach the sink and the finding drops to hardening.; The Python sidecar cannot run in the parent-approved sandbox (Flask/pytz are not available through tools/sandbox.sh). The sidecar-side effects are therefore unobserved: a local image composited into the JPEG, the existence oracle through the 'cannot identify image file' error, and requests.get issued for a caller URL. Locally, the Node path was observed only up to postToFlask, which returned 503 'image generator is not ready' (agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt).; Whether port 5001 on the sidecar can be reached from outside the container is a deployment fact owned by a peer unit (image-generator Flask app reachability).",
         "artifact": "agents/v3-02-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-03-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "middleware/auth.js",
+          "routes/images.js",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2123,6 +2283,13 @@
           "verifier": "v3-02-image-generator-soccer-image-generator-p",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+        }
+      },
+      "phase5": {
+        "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url": {
+          "verifier": "v5-03-image-generator-soccer-image-generator-p",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2250,6 +2417,18 @@
         "method": "local",
         "result": "needs_validation: The standings_cache DDL (column types and primary or unique key) is not in the repository; it is only listed in analysis/onde-futebol — Server Codebase Analysis.md:96, with no schema. With text columns, '02024' gets its own row and the victim row is untouched. With a surrogate primary key, the upsert inserts a duplicate instead of replacing the row. Only integer columns with a (league_id, season) conflict key give the claimed overwrite.; Whether API-Football answers a malformed value (season=02024, ' 2024', a zero-padded league) with HTTP 200 and an errors or empty body, rather than a non-2xx status or correctly normalized data, is a provider fact. The same fact decides whether a quota or other error body arrives with HTTP 200 on the correctly spelled key. Both local runs simulated this answer.",
         "artifact": "agents/v3-13-routes-standings-js-getcachedstandings-u/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-14-routes-standings-js-getcachedstandings-u",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2271,6 +2450,13 @@
           "verifier": "v3-13-routes-standings-js-getcachedstandings-u",
           "decision": "needs_validation",
           "record_fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key"
+        }
+      },
+      "phase5": {
+        "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key": {
+          "verifier": "v5-14-routes-standings-js-getcachedstandings-u",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2388,6 +2574,18 @@
         "method": "local",
         "result": "confirmed: With a warm cache, the anonymous requests without ttl made no fetch: the first did one standings_cache select, the second made zero calls. Each of the two anonymous ttl=0 requests returned 200 with the upstream body. Despite the warm cache, each recorded one fetch GET https://v3.football.api-sports.io/standings?league=71&season=2024 and one standings_cache.upsert. The anonymous POST /admin/standings/refresh returned 401 with zero calls (agents/v3-15-routes-standings-js-publicrouter-get-roo/artifacts/out/check-1.txt). Quota exhaustion was not tested.",
         "artifact": "agents/v3-15-routes-standings-js-publicrouter-get-roo/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-16-routes-standings-js-publicrouter-get-roo",
+        "reviewed_paths": [
+          "routes/fixtures-rounds.js",
+          "routes/standings.js",
+          "server.js"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2411,6 +2609,13 @@
           "verifier": "v3-15-routes-standings-js-publicrouter-get-roo",
           "decision": "confirmed",
           "record_fingerprint": "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh"
+        }
+      },
+      "phase5": {
+        "routes/standings.js:publicRouter-GET-root:ttl0-forced-refresh-bypasses-admin-refresh": {
+          "verifier": "v5-16-routes-standings-js-publicrouter-get-roo",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -2532,6 +2737,20 @@
         "method": "local",
         "result": "needs_validation: The RapidAPI tennis plan's request quota, and whether calls over it are hard-blocked or billed as overage, are not in the repository. This decides whether the impact is denial of the admin tournament import or operator spend.; Whether TENNIS_API_KEY or VITE_TENNIS_API_KEY is set for onde-server in the current Coolify deployment is not visible. Without a key, the route returns 500 and makes no upstream call.; Whether an edge layer (Cloudflare, or Traefik middleware in Coolify) applies a per-IP rate limit, bot rule or cache to /api/tennis/* is not visible in source.",
         "artifact": "agents/v3-16-routes-tennis-js-tournament-proxy-anonym/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-17-routes-tennis-js-tournament-proxy-anonym",
+        "reviewed_paths": [
+          ".env.example",
+          "middleware/auth.js",
+          "routes/tennis.js",
+          "server.js",
+          "sources/onde-futebol-admin/src/App.jsx"
+        ],
+        "invariant": "Phase 5 independent record verification of routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -2554,6 +2773,13 @@
           "verifier": "v3-16-routes-tennis-js-tournament-proxy-anonym",
           "decision": "needs_validation",
           "record_fingerprint": "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend"
+        }
+      },
+      "phase5": {
+        "routes/tennis.js:tournament-proxy:anonymous-uncached-rapidapi-spend": {
+          "verifier": "v5-17-routes-tennis-js-tournament-proxy-anonym",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }
@@ -3357,6 +3583,21 @@
         "method": "local",
         "result": "needs_validation: Lower-trust reach depends on whether the sidecar's unauthenticated 0.0.0.0:5001 listener is reachable from outside the onde-server container on Coolify or Render. The repository exposes only port 3000, and the network placement is not observable. All Node-side entry points need an admin Bearer token or the admin's own HTTP_USER/HTTP_PASS Basic pair, so they are not a lower-trust boundary.; The Python sidecar cannot run in the parent-approved sandbox runner (Flask and pytz are missing, and the host's Pillow and requests are not exposed), so peak memory for a bounded fixture is not observed.; Shared impact depends on deployment facts outside the repository: the container memory limit, whether node and the python3 child share one cgroup, which process the OOM killer selects, the installed Pillow version, and the supervisor's restart behaviour.",
         "artifact": "agents/v3-03-image-generator-soccer-image-generator-p/artifacts/out/check-1.txt"
+      },
+      {
+        "agent_id": "v5-04-image-generator-soccer-image-generator-p",
+        "reviewed_paths": [
+          "Dockerfile",
+          "image-generator/app.py",
+          "image-generator/requirements.txt",
+          "image-generator/soccer_image_generator.py",
+          "server.js",
+          "services/image-generator.js"
+        ],
+        "invariant": "Phase 5 independent record verification of image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+        "method": "source",
+        "result": "verified: verified. record checks passed",
+        "artifact": null
       }
     ],
     "result_fingerprints": [
@@ -3379,6 +3620,13 @@
           "verifier": "v3-03-image-generator-soccer-image-generator-p",
           "decision": "needs_validation",
           "record_fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+        }
+      },
+      "phase5": {
+        "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode": {
+          "verifier": "v5-04-image-generator-soccer-image-generator-p",
+          "decision": "verified",
+          "applied": "verified"
         }
       }
     }

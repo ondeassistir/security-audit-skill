@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "routes/standings.js:getCachedStandings:unnormalized-league-season-shared-cache-key"
+}

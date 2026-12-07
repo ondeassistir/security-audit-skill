@@ -1,0 +1,4 @@
+{
+  "decision": "verified",
+  "fingerprint": "middleware/auth.js:requireBasicAuth:shared-admin-credential-in-client-bundle"
+}
