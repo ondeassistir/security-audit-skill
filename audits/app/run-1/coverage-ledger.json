@@ -1103,12 +1103,70 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "a03-fcm",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/SportAlerts.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/SportNotifications.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a03-fcm",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/CampaignPush.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/AndroidPhoneActions.kt"
+        ],
+        "invariant": "A campaign push's tap may only open the link that passed CampaignPush.destination's http/https gate. Unknown push keys must not overwrite the app's internal intent extras.",
+        "method": "source",
+        "result": "Violated. CampaignPush.parse keeps every unknown data key as an extra (CampaignPush.kt:85). CampaignNotifications.openIntent writes those extras after it sets EXTRA_PATH or EXTRA_LINK (CampaignNotifications.kt:108-115), so a key named tv.ondeassistir.onde.phone.extra.CAMPAIGN_LINK or ...extra.PATH replaces the vetted value. Only EXTRA_TYPE, the campaign and journey ids, the fixture id and isTest are re-set afterwards. On a tap, PhoneActivity.notificationOpened passes EXTRA_LINK to openExternal (PhoneActivity.kt:198-199), which sends ACTION_VIEW with any scheme (AndroidPhoneActions.kt:48-66). That skips the http/https check at CampaignPush.kt:50. In context only, onde-server's buildPushData spreads the admin's content.data into the push data (onde-server services/push.js:72-74), so a campaign author's custom keys reach the device.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a03-fcm",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/CampaignNotifications.kt"
+        ],
+        "invariant": "Push-supplied extras must not drive sign-in, recovery or session state in PhoneActivity.signInReturned.",
+        "method": "source",
+        "result": "Contained. FCM data values are always strings. EXTRA_RECOVERY and EXTRA_SIGNED_IN are read with getBooleanExtra, so a string value reads as false. The worst result is the 'recovery link expired' or 'sign-in failed' snackbar plus a refresh() (PhoneActivity.kt:216-251). EXTRA_OWN_CODE reaches redeemOwnCode, but that call needs a pending PKCE verifier (UserSession.kt:305), and the attacker's code is bound to the attacker's own challenge. A push therefore cannot switch the device's account. An injected EXTRA_PATH only selects an in-app page.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a03-fcm",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/MyFirebaseMessagingService.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/SportNotifications.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/data/notifications/SportAlerts.kt"
+        ],
+        "invariant": "The sport and soccer push paths must open only app-owned destinations, with scheme-restricted image fetches.",
+        "method": "source",
+        "result": "Mostly held. Sport pushes take a path that must start with '/' (into EXTRA_PATH) and an https-only image (SportAlerts.kt:79-90), and their intent carries no push extras (SportNotifications.kt:130-135). Legacy soccer pushes build a fixed-host URL, https://www.ondeassistir.tv/match_details?id=..., and the matchId can only change its query or fragment (MyFirebaseMessagingService.kt:317-321). Gaps: the soccer matchImageUrl reaches Coil with no scheme check (MyFirebaseMessagingService.kt:137, 500-509), and the sport image decode has no byte or pixel bound (SportNotifications.kt:139-154). Both are recorded as hardening. Forwarding to the watch (MyFirebaseMessagingService.kt:455-493) belongs to the Wear peer unit.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "campaignpush-extras-override-campaign-link-openexternal"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "CampaignNotifications.openIntent should put push.extras under a namespaced Bundle (or drop keys that start with tv.ondeassistir.onde.) before it sets its own extras. openExternal should also enforce an http/https (plus known-app) scheme allowlist regardless of the caller.",
+        "The legacy soccer path passes matchImageUrl to Coil with no scheme check (MyFirebaseMessagingService.kt:137, 503-509), so file:, content: or android.resource URIs would be decoded into the notification icon. Restrict it to https, as CampaignPush and SportPush do.",
+        "SportNotifications.download decodes an https image with BitmapFactory.decodeStream with no byte or pixel bound (SportNotifications.kt:139-154). Use the app's sized Coil loader as CampaignNotifications does.",
+        "CampaignPush accepts http:// image URLs and External links (CampaignPush.kt:50, 76), and the app allows cleartext. A network attacker can swap the campaign image, or the page an http campaign link opens. Require https.",
+        "The soccer push path logs the full data payload at Log.d (MyFirebaseMessagingService.kt:82). This is stripped in phone release builds, but debug and test builds expose push content in logcat."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FVersionChecker.kt%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2FSplashScreenActivity.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2FNativeUiSwitch.kt::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2F%28root%29::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Install%2C%20update%2C%20and%20repair%20path%20trust",
