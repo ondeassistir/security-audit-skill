@@ -305,12 +305,79 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "a01-callback",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
-    "unresolved": []
+    "reviewed_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a01-callback",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt"
+        ],
+        "invariant": "Only the app's own browser sign-in may deliver a callback, or the callback route must check that the app started the flow",
+        "method": "source",
+        "result": "MainActivity is exported and has a BROWSABLE VIEW filter for scheme ondeassistir, host callback (AndroidManifest.xml:164-188). It calls PhoneActivity.route (MainActivity.kt:229/235), which calls NativeAuthCallback.take on intent.data (PhoneActivity.kt:333) before any check. Any installed app or any web page can invoke the callback route.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a01-callback",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/StoredSession.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt"
+        ],
+        "invariant": "The callback's session must be adopted only when it answers a pending sign-in this app started, bound by state/nonce or PKCE",
+        "method": "source",
+        "result": "No binding exists. authorizeUrl (AuthApi.kt:158-159) sends no state and no PKCE challenge (implicit flow). take() writes any fragment session that has a non-empty access_token and refresh_token. For type=recovery it does so before any started check (NativeAuthCallback.kt:55-57). Otherwise it writes the session at line 61 whether or not takeOAuthStarted returned true; startedHere only decides which UI outcome is returned (line 62). StoredSession.from only base64-decodes sub and exp (UserSession.kt:427-434). SessionStore.write replaces the current session and clears the pending web sign-out (SessionStore.kt:23-27).",
+        "artifact": null
+      },
+      {
+        "agent_id": "a01-callback",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+        ],
+        "invariant": "The adopted injected session must not be bound to the victim's device-level resources without the user's consent",
+        "method": "source",
+        "result": "PhoneActivity.onResume calls graph.refreshSession (PhoneActivity.kt:166-169). The session collector then runs followUp.run for a new userId, which covers consent and push-token registration (PhoneActivity.kt:90-97). The device's FCM token and all later writes (favorites, follows, reviews, settings) therefore go to the injected account. With type=recovery, passwordRecoveryReturned (UserSession.kt:229-232) opens the NewPasswordSheet for the injected account.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a01-callback",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt"
+        ],
+        "invariant": "An own_code callback (Discord through onde-server) must be redeemable only with the verifier of a sign-in this app started",
+        "method": "source",
+        "result": "Holds client-side. redeemOwnCode needs takeOwnVerifier, which is single-use and limited to a 15-minute window (SessionStore.kt:67-73; UserSession.kt:303-305). With no pending sign-in it throws no_pending_sign_in. An injected code from the attacker's own flow is bound to the attacker's code_challenge, so it should fail against the victim's verifier. That depends on onde-server enforcing PKCE, which is a server-side fact outside this unit. An injected own_error or own_code still consumes the started mark (NativeAuthCallback.kt:49), which only cancels a pending sign-in.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption"
+    ],
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "An injected ondeassistir://callback?own_error=x (or own_code) calls takeOAuthStarted and cancels a user's pending native sign-in. This only causes a spurious 'sign-in failed' message (NativeAuthCallback.kt:48-50).",
+        "After the fix, also show which account a callback signed in to (email) and ask for confirmation before replacing an existing signed-in session.",
+        "Suggested fix for the candidate: write the callback session only when takeOAuthStarted(now) is true, or better, when a stored state/PKCE verifier from beginOAuth matches. Handle recovery the same way: accept type=recovery only when requestPasswordReset recorded a pending reset within a time window, and never overwrite a different signed-in account without confirmation."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2FAndroidManifest.xml%23usesCleartextTraffic%3B%20app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FAndroidPhoneActions.kt%23openExternal::platform%20TLS%20defaults%3B%20URL%20scheme%20checks::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fcore%2Fnet::WEB-PROTOCOL-AND-AUTH.md%23API-key%20exposure%20and%20unsafe%20transport",
@@ -953,12 +1020,81 @@
     "prior_status": "none",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "covered",
     "agent_id": "a05-storage-backup",
-    "reviewed_paths": [],
-    "local_checks": [],
+    "reviewed_paths": [
+      "app/proguard-rules.pro",
+      "app/release/app-release1.1.1.aab",
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/core/storage/KeyValueStore.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/platform/FirebaseTelemetry.kt",
+      "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/EmailSignIn.kt",
+      "app/src/main/res/xml/backup_rules.xml",
+      "app/src/main/res/xml/data_extraction_rules.xml",
+      "wear/src/main/AndroidManifest.xml"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "a05-storage-backup",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/storage/KeyValueStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+          "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt"
+        ],
+        "invariant": "Session secrets (access token, refresh token, PKCE verifier) must be stored where only the app's own UID can read them.",
+        "method": "source",
+        "result": "SessionStore.write (SessionStore.kt:23-27) puts the whole encoded session (access and refresh token) under supabase_session, and the access token alone under supabase_access_token, in SharedPreferences OndeAppPrefs. The PKCE verifier goes under own_auth_pkce_verifier (line 63-64). Every opener uses Context.MODE_PRIVATE (KeyValueStore.kt:23, VersionChecker.kt:64,78). No MODE_WORLD_*, external storage, or clipboard writes are present in app/ or wear/. The FileProvider exposes cache-path only, and the session is not there. The file is plaintext, but only the app UID can read it, so no other app or user can read it directly.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a05-storage-backup",
+        "reviewed_paths": [
+          "app/src/main/AndroidManifest.xml",
+          "app/src/main/res/xml/backup_rules.xml",
+          "app/src/main/res/xml/data_extraction_rules.xml",
+          "wear/src/main/AndroidManifest.xml",
+          "app/release/app-release1.1.1.aab"
+        ],
+        "invariant": "Backup and device transfer must not move session credentials to a reader with less authority than the signed-in user.",
+        "method": "source",
+        "result": "AndroidManifest.xml:64-67 sets allowBackup=true, fullBackupContent=@xml/backup_rules and dataExtractionRules=@xml/data_extraction_rules. Both rule files are template stubs with every include and exclude commented out, and there is no device-transfer element. So by default all of OndeAppPrefs, including the refresh token, is in Google cloud backup (API 23-30 via full-backup-content, API 31+ via the empty cloud-backup), in device-to-device transfer, and in adb backup on API 26-30. The committed release AAB manifests contain the same allowBackup, dataExtractionRules and fullBackupContent attributes. wear/src/main/AndroidManifest.xml:14 also sets allowBackup=true. Every reader of these copies is the same Google account or device owner: cloud backup is tied to the user's account and encrypted with the screen lock on API 28+; device transfer and adb backup need the device unlocked and the user to confirm on the device; adb backup of app data is unavailable for targetSdk 31+ on Android 12+. No lower-trust reader is established, so this is hardening (exclude the session keys from backup), not a finding.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a05-storage-backup",
+        "reviewed_paths": [
+          "app/proguard-rules.pro",
+          "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/platform/FirebaseTelemetry.kt",
+          "app/src/main/java/tv/ondeassistir/onde/phone/ui/auth/EmailSignIn.kt"
+        ],
+        "invariant": "Tokens, verifiers and passwords must not be written to logcat or Crashlytics, which have broader readers and longer retention.",
+        "method": "source",
+        "result": "proguard-rules.pro strips Log.v/d/i in release. The surviving Log.w/e calls that mention auth or tokens log only fixed text or error codes: VersionChecker.kt accessToken hook fallback, EmailSignIn.kt:122 logs the GoTrue error code only, and VersionChecker.kt:68,81 are Log.d with no token value. FirebaseTelemetry sends screen and event names and user properties to Crashlytics custom keys, and recordException sends Throwables. No token is put into URLs (no access_token= or token= query construction found), so it is unlikely to show up in exception messages. No secret reaches logs in source.",
+        "artifact": null
+      },
+      {
+        "agent_id": "a05-storage-backup",
+        "reviewed_paths": [
+          "app/src/main/java/tv/ondeassistir/onde/VersionChecker.kt"
+        ],
+        "invariant": "Secrets hardcoded in the client must not carry authority beyond public, RLS-gated access.",
+        "method": "source",
+        "result": "VersionChecker.kt:32 embeds a Supabase key whose JWT payload is role=anon. Supabase intends this key to be public, and its power rests on server RLS (owned by the SupabaseRest/RLS peer unit). No service_role key or other secret is in the reviewed storage paths.",
+        "artifact": null
+      }
+    ],
     "result_fingerprints": [],
-    "unresolved": []
+    "unresolved": [],
+    "bookkeeping": {
+      "hardening": [
+        "Exclude the session keys from backup and device transfer. They are supabase_session, supabase_access_token, own_auth_pkce_verifier and supabase_native_oauth_started_at, and all live in sharedpref OndeAppPrefs.xml. Either move them into their own prefs file and add <exclude domain=\"sharedpref\" path=\"OndeSession.xml\"/> under both full-backup-content and data-extraction-rules cloud-backup/device-transfer, or set allowBackup=false. Today the template rule files (res/xml/backup_rules.xml, res/xml/data_extraction_rules.xml) back up the refresh token by default, and a restore brings a live refresh token to the new device.",
+        "wear/src/main/AndroidManifest.xml:14 sets allowBackup=true with no rules. Apply the same explicit exclusions if the watch ever stores session or user data.",
+        "Session tokens are plaintext in MODE_PRIVATE SharedPreferences. Optional defense in depth: wrap the refresh token with an Android Keystore AES-GCM key that is non-exportable, so it cannot be restored onto another device. Keystore keys are not backed up, so a restored session would fail closed and the user would sign in again."
+      ]
+    }
   },
   {
     "coverage_id": "app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform%2FStreamVideo.kt%3B%20YouTubeVideo.kt::WebView%20settings%20and%20navigation::app%2Fsrc%2Fmain%2Fjava%2Ftv%2Fondeassistir%2Fonde%2Fphone%2Fplatform::DESKTOP-MOBILE-AND-LOCAL-IPC.md%23Navigation-origin%20to%20bridge%20confusion",

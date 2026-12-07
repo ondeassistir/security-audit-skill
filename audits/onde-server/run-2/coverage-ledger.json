@@ -1279,17 +1279,82 @@
     "prior_status": "prior_confirmed_changed_source",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "s02-social-files",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "image-generator/app.py",
+      "image-generator/matchday_summary.py",
+      "image-generator/soccer_image_generator.py",
+      "middleware/auth.js",
+      "middleware/ops-admin.js",
+      "routes/images.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel-compose.js",
+      "services/reel.js",
+      "services/short-video.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s02-social-files",
+        "reviewed_paths": [
+          "server.js",
+          "routes/social.js",
+          "routes/images.js",
+          "middleware/auth.js",
+          "middleware/ops-admin.js",
+          "services/reel.js",
+          "services/reel-compose.js"
+        ],
+        "invariant": "Lower-trust callers cannot reach the slide_urls fetch or the sidecar background_url, and slide URLs are limited to the operator's R2 social-media/ prefix with a size cap, deadline and no redirects",
+        "method": "local",
+        "result": "In-process dispatch through the real server.js middleware: anonymous POST /api/social/template-preview, /summary-preview and /generate-reel-multi return 401 and a non-admin user token returns 403, with no fetch in either case. Basic credentials are refused on /api/social (401), but with HTTP_USER/HTTP_PASS set, Basic gets through requireBasicAuth on POST /image/preview and reaches previewImage with background_url. It stopped at 503 only because the sidecar is disabled in the sandbox. allowedSlideUrl rejects an off-origin host, http:, file:, userinfo@, a suffix-host trick, ../, %2e%2e and backslash. It accepts only same-origin paths under /social-media/; %252e%252e stays literal inside that prefix. resolveSlideImages passes redirect:'error' and an abort signal, and rejects a declared 16 MiB body and a streamed 16x1 MiB body at 15 MiB. Run-1 confirmed records services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch and :unbounded-slide-download-holds-reel-lock are closed.",
+        "artifact": "agents/s02-social-files/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "s02-social-files",
+        "reviewed_paths": [
+          "routes/social.js",
+          "services/reel.js",
+          "services/reel-compose.js",
+          "services/short-video.js"
+        ],
+        "invariant": "R2 object keys and tmp paths built from caller input stay inside their prefix",
+        "method": "source",
+        "result": "generateMultiReel keys go through sanitiseReelKey ([A-Za-z0-9._-], max 80 chars, reel-compose.js:593-597). /generate-summary uses groupingSlug before uploadToR2. /generate-reel passes the raw api_football_id into social-media/reels/${id}.mp4 (reel-compose.js:563) and into mkdtemp, but only after a matches row matches it with .eq (social.js:691-695), so only values that cast to an existing integer id reach it. This is admin-only and cannot escape the prefix. The short-video video_url pull is excluded per assignment (refresh-token gated).",
+        "artifact": null
+      },
+      {
+        "agent_id": "s02-social-files",
+        "reviewed_paths": [
+          "image-generator/app.py",
+          "image-generator/soccer_image_generator.py",
+          "image-generator/matchday_summary.py",
+          "services/image-generator.js"
+        ],
+        "invariant": "Sidecar background_url is limited to the operator's template store or bundled templates",
+        "method": "source",
+        "result": "Unchanged since e794c3a. app.py:148 (/preview) and app.py:364 (/preview-summary) pass caller background_url to _open_template (soccer_image_generator.py:210-238; matchday_summary.py:408), which fetches any http(s) URL (line 223) or opens any existing local path (lines 236-237) and composites it into the returned JPEG. Only the Node gates restrict reachability.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+    ],
     "unresolved": [],
     "prior_fingerprints": [
       "services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch",
       "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
     ],
-    "prior_agent": "h02-social-files"
+    "prior_agent": "h02-social-files",
+    "bookkeeping": {
+      "hardening": [
+        "Admin-only background_url and slide_urls behaviour is not reported as a finding. The sidecar should still enforce its own allowlist (templates/ basename or the template CDN host) so it does not depend on Node gates.",
+        "/generate-reel uses the raw body api_football_id (for example ' 123' or '+123' after an integer-cast match) in the R2 key and mkdtemp prefix. It should use matchData.api_football_id from the database row instead. This is admin-only and cannot escape the prefix.",
+        "Worst-case reel lock hold through slide_urls is 10 x 20 s fetches, admin-only. An aggregate deadline would tighten it."
+      ]
+    }
   },
   {
     "coverage_id": "routes%2Fstandings.js%23GET%20%2F%3B%20routes%2Ffixtures-rounds.js%23GET%20%2F%3B%20routes%2Ffilmes.js%23router::standings_cache%20%2F%20rounds_cache%20upsert%20and%20in-memory%20caches::routes%20%28public%20cache%20writers%29::WEB-PROTOCOL-AND-AUTH.md%23Web%20cache%20poisoning%20through%20unkeyed%20input",
@@ -2298,17 +2363,60 @@
     "prior_status": "prior_confirmed_changed_source",
     "attempts": [],
     "wave": 1,
-    "status": "in_progress",
+    "status": "candidate",
     "agent_id": "s02-social-files",
-    "reviewed_paths": [],
-    "local_checks": [],
-    "result_fingerprints": [],
+    "reviewed_paths": [
+      "image-generator/app.py",
+      "image-generator/soccer_image_generator.py",
+      "routes/images.js",
+      "routes/social.js",
+      "server.js",
+      "services/image-generator.js",
+      "services/reel.js"
+    ],
+    "local_checks": [
+      {
+        "agent_id": "s02-social-files",
+        "reviewed_paths": [
+          "services/reel.js",
+          "routes/social.js",
+          "server.js"
+        ],
+        "invariant": "Node slide downloads are bounded per item and in aggregate, and lower-trust callers cannot trigger them",
+        "method": "local",
+        "result": "Same run as the first unit's check. The per-slide cap is 15 MiB (declared and streamed bodies both rejected), with a 20 s AbortSignal timeout and no redirects. Slide count is capped at MAX_REEL_SLIDES=10 (social.js:1114; reel.js:710), so the worst case is about 150 MiB on tmp disk and 200 s holding the reel lock. Only a signed-in admin can trigger it; anonymous callers get 401 and non-admin users 403. This closes the run-1 Node-side record.",
+        "artifact": "agents/s02-social-files/artifacts/out/check-2.txt"
+      },
+      {
+        "agent_id": "s02-social-files",
+        "reviewed_paths": [
+          "image-generator/soccer_image_generator.py",
+          "image-generator/app.py",
+          "services/image-generator.js",
+          "routes/images.js"
+        ],
+        "invariant": "Sidecar background download and decode are bounded in bytes, pixels and total time",
+        "method": "source",
+        "result": "Unchanged. requests.get(tpl, timeout=15) reads response.content fully, with no byte cap (the timeout covers each read, not the whole download). Image.open(...).convert('RGBA') relies only on Pillow's default MAX_IMAGE_PIXELS. _BoundedCache skips objects larger than 48 MiB but still returns them for decode. The Node proxy times out at GENERATE_TIMEOUT_MS but does not cancel the Flask work.",
+        "artifact": null
+      }
+    ],
+    "result_fingerprints": [
+      "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+    ],
     "unresolved": [],
     "prior_fingerprints": [
       "services/reel.js:resolveSlideImages:unbounded-slide-download-holds-reel-lock",
       "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
     ],
-    "prior_agent": "h13-download-bounds"
+    "prior_agent": "h13-download-bounds",
+    "bookkeeping": {
+      "hardening": [
+        "Admin-only background_url and slide_urls behaviour is not reported as a finding. The sidecar should still enforce its own allowlist (templates/ basename or the template CDN host) so it does not depend on Node gates.",
+        "/generate-reel uses the raw body api_football_id (for example ' 123' or '+123' after an integer-cast match) in the R2 key and mkdtemp prefix. It should use matchData.api_football_id from the database row instead. This is admin-only and cannot escape the prefix.",
+        "Worst-case reel lock hold through slide_urls is 10 x 20 s fetches, admin-only. An aggregate deadline would tighten it."
+      ]
+    }
   },
   {
     "coverage_id": "sources::outside%20run%20scope::sources::ATTACK-CLASSES.md%23Wildcard",

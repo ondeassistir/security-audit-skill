@@ -1,0 +1,28 @@
+Missing Firebase environment variables: FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL
+   Set FIREBASE_SERVICE_ACCOUNT_BASE64 instead to supply all of them at once.
+   FCM notifications will not work until these are configured
+[reel] ffmpeg binary: ffmpeg
+anon template-preview: POST /api/social/template-preview -> 401 {"error":"Sign in to the admin panel to use this."} fetches=[]
+anon summary-preview: POST /api/social/summary-preview -> 401 {"error":"Sign in to the admin panel to use this."} fetches=[]
+anon generate-reel-multi: POST /api/social/generate-reel-multi -> 401 {"error":"Sign in to the admin panel to use this."} fetches=[]
+non-admin user template-preview: POST /api/social/template-preview -> 403 {"error":"Only admins can use the operations dashboard."} fetches=[]
+basic creds template-preview (social gate ignores Basic): POST /api/social/template-preview -> 401 {"error":"Sign in to the admin panel to use this."} fetches=[]
+[routes/images] preview failed: image generator is not ready
+basic creds /image/preview (HTTP_USER/HTTP_PASS set): POST /image/preview -> 503 {"error":"image generator is not ready"} fetches=[]
+anon /image/preview: POST /image/preview -> 401 {"error":"Sign in to the admin panel to use this."} fetches=[]
+R2_PUBLIC_BASE_URL default = https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/summary/p1.jpg" -> "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/summary/p1.jpg"
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/../secret.jpg" -> null
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/%2e%2e/secret.jpg" -> null
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/%252e%252e/secret.jpg" -> "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/%252e%252e/secret.jpg"
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media\\..\\x.jpg" -> null
+allowedSlideUrl "https://PUB-F578B01B7154492E884D36C89DAF8D8B.R2.DEV/social-media/p1.jpg" -> "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/p1.jpg"
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev:443/social-media/p1.jpg" -> "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/p1.jpg"
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev@169.254.169.254/social-media/p1.jpg" -> null
+allowedSlideUrl "https://169.254.169.254/social-media/p1.jpg" -> null
+allowedSlideUrl "https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev.evil.example/social-media/p1.jpg" -> null
+allowedSlideUrl "http://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/p1.jpg" -> null
+allowedSlideUrl "file:///etc/passwd" -> null
+declared 16MiB ERR slide 1: image is larger than 15728640 bytes [{"url":"https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/p1.jpg","redirect":"error","hasSignal":true}]
+streamed 16 x 1MiB (no length) ERR slide 1: image is larger than 15728640 bytes [{"url":"https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/p1.jpg","redirect":"error","hasSignal":true}]
+small 1KiB OK {"imagePaths":["/home/user/security-audit-skill/audits/onde-server/run-2/agents/s02-social-files/scratch/run/t-14hzJk/slide-00.jpg"],"source":"url"} [{"url":"https://pub-f578b01b7154492e884d36c89daf8d8b.r2.dev/social-media/p1.jpg","redirect":"error","hasSignal":true}]

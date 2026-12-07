@@ -1,0 +1,92 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "app:NativeAuthCallback.take:unbound-implicit-callback-session-adoption",
+    "title": "Any app or web page can sign the device into an attacker's account through ondeassistir://callback (login CSRF / session fixation)",
+    "description": "The exported, BROWSABLE ondeassistir://callback route takes access_token and refresh_token from the URI fragment and saves them as the app-wide session. It does this with no state, nonce, PKCE or pending-sign-in check, and also when the user never started a sign-in. An attacker signs in to their own Supabase account, copies their own tokens into a link, and gets the victim to open it from a web page or another app. The victim's own session is silently replaced. The app then runs its sign-in follow-up for the attacker's account, which includes registering the device's FCM push token. After that, the victim's favorites, follows, reviews and settings are written to the attacker's account, where the attacker can read them by signing in. A type=recovery fragment takes an earlier, unconditional branch and also opens the 'Criar nova senha' sheet for the attacker's account.",
+    "claimed_root_cause": "NativeAuthCallback.take writes StoredSession.fromCallbackFragment to SessionStore whenever the fragment has both tokens: unconditionally for type=recovery (line 55-57), and otherwise at line 61 before checking startedHere. The Supabase sign-in uses the implicit flow (AuthApi.authorizeUrl, no state or PKCE). Nothing ties the callback to a sign-in or reset this app started, or to the account the user meant.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app/src/main/AndroidManifest.xml",
+        "line": 183,
+        "scope": "MainActivity intent-filter",
+        "description": "Exported MainActivity accepts VIEW + BROWSABLE ondeassistir://callback from any app or web page."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/MainActivity.kt",
+        "line": 229,
+        "scope": "MainActivity.onCreate",
+        "description": "The caller's intent goes to PhoneActivity.route unchanged."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 333,
+        "scope": "PhoneActivity.route",
+        "description": "NativeAuthCallback.take(from, intent.data) runs for the caller-supplied URI."
+      },
+      {
+        "kind": "propagation",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 53,
+        "scope": "NativeAuthCallback.take",
+        "description": "The fragment's access_token/refresh_token become a StoredSession. StoredSession.from only base64-decodes sub/exp."
+      },
+      {
+        "kind": "sink",
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 61,
+        "scope": "NativeAuthCallback.take",
+        "description": "store.write(session) replaces the app-wide session whether or not a native sign-in was started (startedHere is checked only afterwards). The recovery branch at line 56 writes before even that."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 55,
+        "description": "A type=recovery session is written and PasswordRecovery is returned with no started check."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/platform/NativeAuthCallback.kt",
+        "line": 60,
+        "description": "takeOAuthStarted is checked, but its result does not gate the store.write on the next line."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/AuthApi.kt",
+        "line": 158,
+        "description": "authorizeUrl builds /authorize?provider=..&redirect_to=ondeassistir://callback with no state or code_challenge, so the callback has nothing to verify."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/SessionStore.kt",
+        "line": 23,
+        "description": "write() overwrites supabase_session and supabase_access_token and clears the pending web sign-out, replacing the victim's session."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 427,
+        "description": "decodeJwtClaims only parses sub/exp, with no issuer or signature binding. A genuine token from the attacker's own account is accepted by design."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/PhoneActivity.kt",
+        "line": 94,
+        "description": "When the session's userId changes, followUp.run(userId, token) runs consent and push-token registration for the injected account."
+      },
+      {
+        "file": "app/src/main/java/tv/ondeassistir/onde/phone/core/session/UserSession.kt",
+        "line": 229,
+        "description": "passwordRecoveryReturned sets recovering for whatever session the callback stored."
+      }
+    ],
+    "blockers": [
+      "Local execution is prohibited this run (no Android SDK, emulator, Gradle or Robolectric), so the adoption could not be observed on a device.",
+      "Whether onde-server's push-token registration binds the device token to the caller's JWT subject, and which rows Supabase RLS lets the injected account write, are server or deployment facts not visible in this repository.",
+      "The confirmed branch needs a bounded local observed result, which is unavailable."
+    ],
+    "validation_plan": {
+      "local": "On an emulator with a debug build and a dummy Supabase project: sign in as dummy user A. From a second app, or adb shell am start -a android.intent.action.VIEW -d 'ondeassistir://callback#access_token=<dummy user B access token>&refresh_token=<B refresh token>&expires_in=3600', invoke the callback without starting any sign-in. Check that OndeAppPrefs supabase_session now holds B's sub, the UI shows B signed in, and a favorite added afterwards belongs to B. Repeat with &type=recovery appended and check that the new-password sheet opens for B. Regression: after the fix, both invocations must leave A's session unchanged.",
+      "deployment": "Owner check: confirm that onde-server's push-token registration stores the device token under the JWT subject of the request. Confirm that the GoTrue redirect allowlist for login.ondeassistir.tv includes ondeassistir://callback, the only route the legitimate flow uses. Consider moving the Supabase browser sign-in to PKCE (flow_type=pkce, code exchange with a stored verifier) and recovery to the code-entry path (verifyRecoveryCode)."
+    }
+  }
+]

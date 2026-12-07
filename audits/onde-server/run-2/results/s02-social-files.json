@@ -1,0 +1,249 @@
+{
+  "units": [
+    {
+      "coverage_id": "routes%2Fsocial.js%23router::services%2Freel.js%23fetch%20slide_urls%3B%20image-generator%2Fsoccer_image_generator.py%23background_url%3B%20services%2Freel-compose.js%23R2%20key::routes%2Fsocial.js::ATTACK-CLASSES.md%23Resource%20and%20file%20handling",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "server.js",
+        "routes/social.js",
+        "routes/images.js",
+        "middleware/auth.js",
+        "middleware/ops-admin.js",
+        "services/reel.js",
+        "services/reel-compose.js",
+        "services/short-video.js",
+        "services/image-generator.js",
+        "image-generator/app.py",
+        "image-generator/soccer_image_generator.py",
+        "image-generator/matchday_summary.py",
+        "image-generator/cover.py"
+      ],
+      "checks": [
+        {
+          "agent_id": "s02-social-files",
+          "reviewed_paths": [
+            "server.js",
+            "routes/social.js",
+            "routes/images.js",
+            "middleware/auth.js",
+            "middleware/ops-admin.js",
+            "services/reel.js",
+            "services/reel-compose.js"
+          ],
+          "invariant": "Lower-trust callers cannot reach the slide_urls fetch or the sidecar background_url, and slide URLs are limited to the operator's R2 social-media/ prefix with a size cap, deadline and no redirects",
+          "method": "local",
+          "result": "In-process dispatch through the real server.js middleware: anonymous POST /api/social/template-preview, /summary-preview and /generate-reel-multi return 401 and a non-admin user token returns 403, with no fetch in either case. Basic credentials are refused on /api/social (401), but with HTTP_USER/HTTP_PASS set, Basic gets through requireBasicAuth on POST /image/preview and reaches previewImage with background_url. It stopped at 503 only because the sidecar is disabled in the sandbox. allowedSlideUrl rejects an off-origin host, http:, file:, userinfo@, a suffix-host trick, ../, %2e%2e and backslash. It accepts only same-origin paths under /social-media/; %252e%252e stays literal inside that prefix. resolveSlideImages passes redirect:'error' and an abort signal, and rejects a declared 16 MiB body and a streamed 16x1 MiB body at 15 MiB. Run-1 confirmed records services/reel.js:resolveSlideImages:unrestricted-slide-url-fetch and :unbounded-slide-download-holds-reel-lock are closed.",
+          "artifact": "agents/s02-social-files/artifacts/out/check-2.txt"
+        },
+        {
+          "agent_id": "s02-social-files",
+          "reviewed_paths": [
+            "routes/social.js",
+            "services/reel.js",
+            "services/reel-compose.js",
+            "services/short-video.js"
+          ],
+          "invariant": "R2 object keys and tmp paths built from caller input stay inside their prefix",
+          "method": "source",
+          "result": "generateMultiReel keys go through sanitiseReelKey ([A-Za-z0-9._-], max 80 chars, reel-compose.js:593-597). /generate-summary uses groupingSlug before uploadToR2. /generate-reel passes the raw api_football_id into social-media/reels/${id}.mp4 (reel-compose.js:563) and into mkdtemp, but only after a matches row matches it with .eq (social.js:691-695), so only values that cast to an existing integer id reach it. This is admin-only and cannot escape the prefix. The short-video video_url pull is excluded per assignment (refresh-token gated).",
+          "artifact": null
+        },
+        {
+          "agent_id": "s02-social-files",
+          "reviewed_paths": [
+            "image-generator/app.py",
+            "image-generator/soccer_image_generator.py",
+            "image-generator/matchday_summary.py",
+            "services/image-generator.js"
+          ],
+          "invariant": "Sidecar background_url is limited to the operator's template store or bundled templates",
+          "method": "source",
+          "result": "Unchanged since e794c3a. app.py:148 (/preview) and app.py:364 (/preview-summary) pass caller background_url to _open_template (soccer_image_generator.py:210-238; matchday_summary.py:408), which fetches any http(s) URL (line 223) or opens any existing local path (lines 236-237) and composites it into the returned JPEG. Only the Node gates restrict reachability.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url"
+      ],
+      "unresolved": []
+    },
+    {
+      "coverage_id": "services%2Freel.js%23resolveSlideImages%3B%20image-generator%2Fsoccer_image_generator.py%23_open_template::caller-chosen%20remote%20resource%20size%20to%20Node%20and%20sidecar%20memory::services%2Freel.js%2Bimage-generator::RESOURCE-EXHAUSTION-AND-AVAILABILITY.md%23Unbounded%20buffering%20and%20cardinality",
+      "disposition": "candidate",
+      "reviewed_paths": [
+        "services/reel.js",
+        "routes/social.js",
+        "routes/images.js",
+        "server.js",
+        "image-generator/soccer_image_generator.py",
+        "image-generator/app.py",
+        "services/image-generator.js"
+      ],
+      "checks": [
+        {
+          "agent_id": "s02-social-files",
+          "reviewed_paths": [
+            "services/reel.js",
+            "routes/social.js",
+            "server.js"
+          ],
+          "invariant": "Node slide downloads are bounded per item and in aggregate, and lower-trust callers cannot trigger them",
+          "method": "local",
+          "result": "Same run as the first unit's check. The per-slide cap is 15 MiB (declared and streamed bodies both rejected), with a 20 s AbortSignal timeout and no redirects. Slide count is capped at MAX_REEL_SLIDES=10 (social.js:1114; reel.js:710), so the worst case is about 150 MiB on tmp disk and 200 s holding the reel lock. Only a signed-in admin can trigger it; anonymous callers get 401 and non-admin users 403. This closes the run-1 Node-side record.",
+          "artifact": "agents/s02-social-files/artifacts/out/check-2.txt"
+        },
+        {
+          "agent_id": "s02-social-files",
+          "reviewed_paths": [
+            "image-generator/soccer_image_generator.py",
+            "image-generator/app.py",
+            "services/image-generator.js",
+            "routes/images.js"
+          ],
+          "invariant": "Sidecar background download and decode are bounded in bytes, pixels and total time",
+          "method": "source",
+          "result": "Unchanged. requests.get(tpl, timeout=15) reads response.content fully, with no byte cap (the timeout covers each read, not the whole download). Image.open(...).convert('RGBA') relies only on Pillow's default MAX_IMAGE_PIXELS. _BoundedCache skips objects larger than 48 MiB but still returns them for decode. The Node proxy times out at GENERATE_TIMEOUT_MS but does not cancel the Flask work.",
+          "artifact": null
+        }
+      ],
+      "candidate_fingerprints": [
+        "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode"
+      ],
+      "unresolved": []
+    }
+  ],
+  "candidates": [
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+      "title": "Sidecar background_url still opens any local path or fetches any URL; lower-trust reach now depends on the legacy Basic credentials or on sidecar exposure",
+      "description": "The /api/social mount now requires requireOpsAdmin, which closes the anonymous route through /api/social/template-preview and /summary-preview (verified locally). The sidecar itself is unchanged: _open_template fetches any http(s) URL, including internal and metadata hosts, or opens any existing local file, and composites the result into the JPEG returned to the caller. POST /image/preview still forwards background_url and is gated by requireBasicAuth. That gate accepts HTTP Basic whenever HTTP_USER and HTTP_PASS are both set, and auth.js says that pair used to ship in the admin's public JavaScript bundle. With those variables set, a holder of the leaked pair reaches the sink (verified up to previewImage). Admin-only use is not counted as a finding.",
+      "claimed_root_cause": "The sidecar has no allowlist for background_url (no scheme or host restriction, no confinement of local paths to image-generator/templates/). It relies only on the Node-side gate, and one of those gates (requireBasicAuth on /image) still accepts a previously public Basic credential pair under an environment condition.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "server.js",
+          "line": 177,
+          "scope": "app.use('/image', requireBasicAuth, imagesRouter)",
+          "description": "/image is gated by requireBasicAuth, which accepts Basic when HTTP_USER/HTTP_PASS are set (middleware/auth.js:120,135-139)"
+        },
+        {
+          "kind": "propagation",
+          "file": "routes/images.js",
+          "line": 59,
+          "scope": "router.post('/preview')",
+          "description": "Passes caller background_url to previewImage"
+        },
+        {
+          "kind": "propagation",
+          "file": "services/image-generator.js",
+          "line": 355,
+          "scope": "previewImage",
+          "description": "Forwards background_url unchanged to Flask /preview"
+        },
+        {
+          "kind": "propagation",
+          "file": "image-generator/app.py",
+          "line": 148,
+          "scope": "preview",
+          "description": "background = body.get('background_url') is used as template_path"
+        },
+        {
+          "kind": "sink",
+          "file": "image-generator/soccer_image_generator.py",
+          "line": 223,
+          "scope": "_open_template",
+          "description": "requests.get on any http(s) URL, or Image.open on any existing local path (line 237)"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "server.js",
+          "line": 173,
+          "description": "/api/social gate: everything except GET template-backgrounds requires requireOpsAdmin, which closes the anonymous /api/social path"
+        },
+        {
+          "file": "middleware/auth.js",
+          "line": 120,
+          "description": "requireBasicAuth accepts Basic credentials when the environment pair is set; the comment at line 108 says the pair shipped in public JS"
+        },
+        {
+          "file": "image-generator/soccer_image_generator.py",
+          "line": 236,
+          "description": "os.path.exists(tpl) followed by Image.open(tpl), with no directory confinement"
+        },
+        {
+          "file": "image-generator/app.py",
+          "line": 364,
+          "description": "/preview-summary passes background_url to the same opener through matchday_summary.py:408"
+        }
+      ],
+      "blockers": [
+        "Whether HTTP_USER and HTTP_PASS are still set on the Coolify and Render deployments is a deployment fact; the owner's remediation log says they were removed, and that is unobserved.",
+        "The sidecar (Flask/pytz) cannot run in the parent sandbox, so the fetch, local-file composite and error-oracle behaviour on the Python side remain unobserved.",
+        "Direct reachability of the sidecar on 0.0.0.0:5001 is owned by a peer unit (image-generator Flask app reachability)."
+      ],
+      "validation_plan": {
+        "local": "In a sandbox that has Flask, pytz and Pillow, call app.test_client().post('/preview') with match_data/positions and background_url set to a dummy local PNG outside templates/ and to a loopback fixture URL. Confirm that the dummy image is composited and the fixture is fetched. Then add a regression that rejects anything except https on the template CDN host or a basename under templates/.",
+        "deployment": "Owner checks whether HTTP_USER and HTTP_PASS are unset on every running instance (Coolify and Render), and whether port 5001 is published or reachable from outside the container."
+      }
+    },
+    {
+      "proposed_verdict": "needs_validation",
+      "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+      "title": "Sidecar downloads and decodes background_url with no byte, total-time or tight pixel bound",
+      "description": "_open_template reads the whole background_url response into memory, with only a per-read 15 s timeout, and decodes it to RGBA under Pillow's default pixel limit (about 89 MP, roughly 358 MB RGBA) in the shared sidecar, which also renders the scheduled cards. Node's proxy timeout does not cancel the Flask work. Since the /api/social gate, lower-trust reach exists only through Basic on /image/preview when HTTP_USER/HTTP_PASS are set, or through direct sidecar exposure. Admin-triggered use is self-inflicted.",
+      "claimed_root_cause": "There is no Content-Length or streamed byte cap, no total deadline and no explicit pixel or dimension limit before convert('RGBA') on a caller-chosen URL.",
+      "trace": [
+        {
+          "kind": "entrypoint",
+          "file": "routes/images.js",
+          "line": 59,
+          "scope": "router.post('/preview')",
+          "description": "Basic-gated (env-conditional) route forwards background_url"
+        },
+        {
+          "kind": "propagation",
+          "file": "image-generator/app.py",
+          "line": 148,
+          "scope": "preview",
+          "description": "Caller background_url becomes the template"
+        },
+        {
+          "kind": "sink",
+          "file": "image-generator/soccer_image_generator.py",
+          "line": 223,
+          "scope": "_open_template",
+          "description": "requests.get(tpl, timeout=15).content is buffered in full, then Image.open(...).convert('RGBA') at line 231"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "image-generator/soccer_image_generator.py",
+          "line": 60,
+          "description": "_BoundedCache.put skips caching objects over 48 MiB but still returns them for decode; this does not bound the download"
+        },
+        {
+          "file": "services/image-generator.js",
+          "line": 171,
+          "description": "Node aborts its own fetch on timeout; the Flask render continues"
+        }
+      ],
+      "blockers": [
+        "The same env-conditional reach applies (HTTP_USER/HTTP_PASS presence on deployments is unobserved), and sidecar exposure is owned by a peer.",
+        "The Python sidecar cannot run in the parent sandbox, so peak memory for a bounded fixture is unobserved.",
+        "The container memory limit and the supervisor's restart behaviour on Coolify and Render are outside the repository."
+      ],
+      "validation_plan": {
+        "local": "With Flask, pytz and Pillow in an isolated sandbox with a low RLIMIT_AS, serve a small compressed PNG declaring large dimensions from a loopback fixture and call /preview. Record the decode attempt and peak RSS. Add a regression for a byte cap (stream with iter_content), a total deadline, and Image.MAX_IMAGE_PIXELS or a dimension check before convert.",
+        "deployment": "Owner reports the sidecar container memory limit, whether HTTP_USER/HTTP_PASS are set, and whether a sidecar OOM takes down onde-server or only restarts the child."
+      }
+    }
+  ],
+  "hardening": [
+    "Admin-only background_url and slide_urls behaviour is not reported as a finding. The sidecar should still enforce its own allowlist (templates/ basename or the template CDN host) so it does not depend on Node gates.",
+    "/generate-reel uses the raw body api_football_id (for example ' 123' or '+123' after an integer-cast match) in the R2 key and mkdtemp prefix. It should use matchData.api_football_id from the database row instead. This is admin-only and cannot escape the prefix.",
+    "Worst-case reel lock hold through slide_urls is 10 x 20 s fetches, admin-only. An aggregate deadline would tighten it."
+  ],
+  "uncovered": []
+}

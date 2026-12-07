@@ -1,0 +1,128 @@
+[
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "image-generator/soccer_image_generator.py:_open_template:caller-background-path-or-url",
+    "title": "Sidecar background_url still opens any local path or fetches any URL; lower-trust reach now depends on the legacy Basic credentials or on sidecar exposure",
+    "description": "The /api/social mount now requires requireOpsAdmin, which closes the anonymous route through /api/social/template-preview and /summary-preview (verified locally). The sidecar itself is unchanged: _open_template fetches any http(s) URL, including internal and metadata hosts, or opens any existing local file, and composites the result into the JPEG returned to the caller. POST /image/preview still forwards background_url and is gated by requireBasicAuth. That gate accepts HTTP Basic whenever HTTP_USER and HTTP_PASS are both set, and auth.js says that pair used to ship in the admin's public JavaScript bundle. With those variables set, a holder of the leaked pair reaches the sink (verified up to previewImage). Admin-only use is not counted as a finding.",
+    "claimed_root_cause": "The sidecar has no allowlist for background_url (no scheme or host restriction, no confinement of local paths to image-generator/templates/). It relies only on the Node-side gate, and one of those gates (requireBasicAuth on /image) still accepts a previously public Basic credential pair under an environment condition.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "server.js",
+        "line": 177,
+        "scope": "app.use('/image', requireBasicAuth, imagesRouter)",
+        "description": "/image is gated by requireBasicAuth, which accepts Basic when HTTP_USER/HTTP_PASS are set (middleware/auth.js:120,135-139)"
+      },
+      {
+        "kind": "propagation",
+        "file": "routes/images.js",
+        "line": 59,
+        "scope": "router.post('/preview')",
+        "description": "Passes caller background_url to previewImage"
+      },
+      {
+        "kind": "propagation",
+        "file": "services/image-generator.js",
+        "line": 355,
+        "scope": "previewImage",
+        "description": "Forwards background_url unchanged to Flask /preview"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "background = body.get('background_url') is used as template_path"
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "scope": "_open_template",
+        "description": "requests.get on any http(s) URL, or Image.open on any existing local path (line 237)"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "server.js",
+        "line": 173,
+        "description": "/api/social gate: everything except GET template-backgrounds requires requireOpsAdmin, which closes the anonymous /api/social path"
+      },
+      {
+        "file": "middleware/auth.js",
+        "line": 120,
+        "description": "requireBasicAuth accepts Basic credentials when the environment pair is set; the comment at line 108 says the pair shipped in public JS"
+      },
+      {
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 236,
+        "description": "os.path.exists(tpl) followed by Image.open(tpl), with no directory confinement"
+      },
+      {
+        "file": "image-generator/app.py",
+        "line": 364,
+        "description": "/preview-summary passes background_url to the same opener through matchday_summary.py:408"
+      }
+    ],
+    "blockers": [
+      "Whether HTTP_USER and HTTP_PASS are still set on the Coolify and Render deployments is a deployment fact; the owner's remediation log says they were removed, and that is unobserved.",
+      "The sidecar (Flask/pytz) cannot run in the parent sandbox, so the fetch, local-file composite and error-oracle behaviour on the Python side remain unobserved.",
+      "Direct reachability of the sidecar on 0.0.0.0:5001 is owned by a peer unit (image-generator Flask app reachability)."
+    ],
+    "validation_plan": {
+      "local": "In a sandbox that has Flask, pytz and Pillow, call app.test_client().post('/preview') with match_data/positions and background_url set to a dummy local PNG outside templates/ and to a loopback fixture URL. Confirm that the dummy image is composited and the fixture is fetched. Then add a regression that rejects anything except https on the template CDN host or a basename under templates/.",
+      "deployment": "Owner checks whether HTTP_USER and HTTP_PASS are unset on every running instance (Coolify and Render), and whether port 5001 is published or reachable from outside the container."
+    }
+  },
+  {
+    "proposed_verdict": "needs_validation",
+    "fingerprint": "image-generator/soccer_image_generator.py:_open_template:unbounded-background-download-and-decode",
+    "title": "Sidecar downloads and decodes background_url with no byte, total-time or tight pixel bound",
+    "description": "_open_template reads the whole background_url response into memory, with only a per-read 15 s timeout, and decodes it to RGBA under Pillow's default pixel limit (about 89 MP, roughly 358 MB RGBA) in the shared sidecar, which also renders the scheduled cards. Node's proxy timeout does not cancel the Flask work. Since the /api/social gate, lower-trust reach exists only through Basic on /image/preview when HTTP_USER/HTTP_PASS are set, or through direct sidecar exposure. Admin-triggered use is self-inflicted.",
+    "claimed_root_cause": "There is no Content-Length or streamed byte cap, no total deadline and no explicit pixel or dimension limit before convert('RGBA') on a caller-chosen URL.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "routes/images.js",
+        "line": 59,
+        "scope": "router.post('/preview')",
+        "description": "Basic-gated (env-conditional) route forwards background_url"
+      },
+      {
+        "kind": "propagation",
+        "file": "image-generator/app.py",
+        "line": 148,
+        "scope": "preview",
+        "description": "Caller background_url becomes the template"
+      },
+      {
+        "kind": "sink",
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 223,
+        "scope": "_open_template",
+        "description": "requests.get(tpl, timeout=15).content is buffered in full, then Image.open(...).convert('RGBA') at line 231"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "image-generator/soccer_image_generator.py",
+        "line": 60,
+        "description": "_BoundedCache.put skips caching objects over 48 MiB but still returns them for decode; this does not bound the download"
+      },
+      {
+        "file": "services/image-generator.js",
+        "line": 171,
+        "description": "Node aborts its own fetch on timeout; the Flask render continues"
+      }
+    ],
+    "blockers": [
+      "The same env-conditional reach applies (HTTP_USER/HTTP_PASS presence on deployments is unobserved), and sidecar exposure is owned by a peer.",
+      "The Python sidecar cannot run in the parent sandbox, so peak memory for a bounded fixture is unobserved.",
+      "The container memory limit and the supervisor's restart behaviour on Coolify and Render are outside the repository."
+    ],
+    "validation_plan": {
+      "local": "With Flask, pytz and Pillow in an isolated sandbox with a low RLIMIT_AS, serve a small compressed PNG declaring large dimensions from a loopback fixture and call /preview. Record the decode attempt and peak RSS. Add a regression for a byte cap (stream with iter_content), a total deadline, and Image.MAX_IMAGE_PIXELS or a dimension check before convert.",
+      "deployment": "Owner reports the sidecar container memory limit, whether HTTP_USER/HTTP_PASS are set, and whether a sidecar OOM takes down onde-server or only restarts the child."
+    }
+  }
+]
